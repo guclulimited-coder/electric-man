@@ -10,4 +10,4 @@ jobs:
           K: ${{ secrets.EM_ASC_PRIVATE_KEY }}
           KID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
           ISS: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
-        run: python3 durum.py 2>&1 | grep -v -i key || true
+        run: API_PRIVATE_KEY="$K" API_KEY_ID="$KID" python3 br_asc.py submit 1.7.6 45 2>&1 | grep -v -i 'private' || true
