@@ -5,12 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HızırUsta – Elektrikçi Asistanı</title>
 <meta name="description" content="Elektrikçiler için hesaplar, teklif, puantaj ve belge tarama.">
-<meta name="theme-color" content="#fff4e2">
+<meta name="theme-color" content="#fff4e2"><meta name="color-scheme" content="light">
 <style>
 @page{margin:12mm}
-:root{--bg:#fffaf3;--kart:#fff;--yazi:#1d2433;--soluk:#667085;--cizgi:#f0e4d2;--ana:#1673e6;--vurgu:#ff9f1c;--iyi:#1f8a4c;--kotu:#c0392b;--alan:#f8f9fb}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--kart:#181c24;--yazi:#eef0f4;--soluk:#9aa2b1;--cizgi:#2a303c;--ana:#e9edf5;--alan:#11151c}}
-:root[data-theme="dark"]{--bg:#0f1218;--kart:#181c24;--yazi:#eef0f4;--soluk:#9aa2b1;--cizgi:#2a303c;--ana:#e9edf5;--alan:#11151c}
+:root{color-scheme:light;--bg:#fffaf3;--kart:#fff;--yazi:#1d2433;--soluk:#667085;--cizgi:#f0e4d2;--ana:#1673e6;--vurgu:#ff9f1c;--iyi:#1f8a4c;--kotu:#c0392b;--alan:#f8f9fb}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#fff4e2,#e9f5ff);color:#1d2433;border-bottom:1px solid #f3e3c8;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
@@ -564,7 +562,7 @@ function ayarEkrani(){
   const f = depo.al('firma', {});
   ekran.innerHTML = `<div class="kart"><h2>Firma bilgileri</h2><p class="alt-baslik">Tekliflerin üstünde görünür.</p>
     <label>Firma veya usta adı</label><input id="ad" value="${kacis(f.ad || '')}"><label>Telefon</label><input id="tel" type="tel" value="${kacis(f.tel || '')}">
-    <label>Adres</label><input id="adres" value="${kacis(f.adres || '')}"><label>Vergi dairesi ve numarası</label><input id="vergi" value="${kacis(f.vergi || '')}">
+    <label>Adres</label><input id="adres" value="${kacis(f.adres || '')}"><div class="satir"><div><label>Vergi dairesi</label><input id="vd" value="${kacis(f.vd ?? (f.vergi || '').split(/[-–\/]/)[0].trim())}"></div><div><label>Vergi numarası</label><input id="vno" inputmode="numeric" value="${kacis(f.vno ?? ((f.vergi || '').match(/\d{6,}/) || [''])[0])}"></div></div>
     <label>Logo</label><input id="logo" type="file" accept="image/*">${f.logo ? `<img src="${f.logo}" alt="" style="max-height:60px;margin-top:8px">` : ''}
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
@@ -572,7 +570,7 @@ function ayarEkrani(){
     <div class="not" style="text-align:center">HızırUsta · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili elektrikçinindir.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
-  $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vergi'].forEach(k => f[k] = $('#' + k).value.trim()); depo.koy('firma', f); toast('Kaydedildi'); };
+  $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vd', 'vno'].forEach(k => f[k] = $('#' + k).value.trim()); f.vergi = [f.vd && f.vd + ' V.D.', f.vno && 'VKN ' + f.vno].filter(Boolean).join(' · '); depo.koy('firma', f); toast('Kaydedildi'); };
   paketBagla(() => git(aktifSekme));
   aboneBagla();
 }
