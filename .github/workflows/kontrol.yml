@@ -5,9 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: pip install -q pyjwt cryptography
-      - env:
-          K: ${{ secrets.EM_ASC_PRIVATE_KEY }}
-          KID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
-          ISS: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
-        run: API_PRIVATE_KEY="$K" API_KEY_ID="$KID" python3 br_asc.py submit 1.7.6 45 2>&1 | grep -v -i 'private' || true
+      - run: bash indir.sh 2>&1 | tail -80
+      - uses: actions/upload-artifact@v4
+        with: { name: birimfiyat, path: out, retention-days: 2 }
