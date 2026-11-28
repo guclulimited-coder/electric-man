@@ -268,11 +268,15 @@ def build():
 build()
 
 
-# ---------------------------------------------------------------- abonelik: Usta Paketi (aylık, 249,99 TL, yalnız Türkiye)
-SUB = None
-@step('subscription group + product')
-def sub_create():
-    global SUB
+# ---------------------------------------------------------------- abonelikler: Usta Paketi (yalnız Türkiye)
+# (ürün, ad, süre, TL, seviye: 1 en üst)
+PAKETLER = [('usta_paketi_yillik', 'Usta Paketi (yıllık)', 'ONE_YEAR', 2499.99, 1),
+            ('usta_paketi_aylik', 'Usta Paketi (aylık)', 'ONE_MONTH', 249.99, 2),
+            ('usta_paketi_haftalik', 'Usta Paketi (haftalık)', 'ONE_WEEK', 99.99, 3)]
+GID = None
+@step('subscription group')
+def sub_group():
+    global GID
     groups = get_all(f'/v1/apps/{APP}/subscriptionGroups')
     g = next((x for x in groups if x['attributes'].get('referenceName') == 'Usta Paketi'), None)
     if not g:
@@ -282,31 +286,38 @@ def sub_create():
     if not get_all(f'/v1/subscriptionGroups/{GID}/subscriptionGroupLocalizations'):
         api('POST', '/v1/subscriptionGroupLocalizations', {'data': {'type': 'subscriptionGroupLocalizations', 'attributes': {'name': 'Usta Paketi', 'locale': 'tr'},
             'relationships': {'subscriptionGroup': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})
-    subs = get_all(f'/v1/subscriptionGroups/{GID}/subscriptions')
-    s = next((x for x in subs if x['attributes'].get('productId') == SUB_ID), None)
-    if not s:
-        s = api('POST', '/v1/subscriptions', {'data': {'type': 'subscriptions', 'attributes': {
-            'name': 'Usta Paketi (aylık)', 'productId': SUB_ID, 'subscriptionPeriod': 'ONE_MONTH', 'familySharable': False, 'groupLevel': 1,
-            'reviewNote': 'Unlocks Teklif (quotes) and Puantaj (timesheet) and removes ads. Open the Teklif tab (after the 3-day in-app trial, or tap "3 gün ücretsiz dene" then wait) or Firmam > Paketim to subscribe. Restore Purchases is on the same screens.'},
-            'relationships': {'group': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})['data']
-    SUB = s['id']
-    return f"group {GID} sub {SUB} state={s['attributes'].get('state')}"
-sub_create()
+    return GID
+sub_group()
+SUBS = []
 
-if SUB:
-    @step('subscription text tr')
-    def sub_text():
+def paket(pid, ad, sure, tl, seviye):
+    SUB = None
+    @step(f'{pid} product')
+    def create():
+        nonlocal SUB
+        subs = get_all(f'/v1/subscriptionGroups/{GID}/subscriptions')
+        s = next((x for x in subs if x['attributes'].get('productId') == pid), None)
+        if not s:
+            s = api('POST', '/v1/subscriptions', {'data': {'type': 'subscriptions', 'attributes': {
+                'name': ad, 'productId': pid, 'subscriptionPeriod': sure, 'familySharable': False, 'groupLevel': seviye,
+                'reviewNote': 'Unlocks Teklif (quotes) and Puantaj (timesheet) and removes ads. Open the Teklif tab or Firmam > Paketim; weekly, monthly and yearly options are shown with price, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.'},
+                'relationships': {'group': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})['data']
+        SUB = s['id']
+        return f"{SUB} state={s['attributes'].get('state')}"
+    create()
+    if not SUB:
+        return
+    SUBS.append(SUB)
+    def text():
         have = get_all(f'/v1/subscriptions/{SUB}/subscriptionLocalizations')
-        attrs = {'name': 'Usta Paketi (aylık)', 'description': 'Logolu teklif, puantaj ve reklamsız kullanım'}
+        attrs = {'name': ad, 'description': 'Logolu teklif, puantaj ve reklamsız kullanım'}
         if have:
             api('PATCH', f"/v1/subscriptionLocalizations/{have[0]['id']}", {'data': {'type': 'subscriptionLocalizations', 'id': have[0]['id'], 'attributes': attrs}})
         else:
             api('POST', '/v1/subscriptionLocalizations', {'data': {'type': 'subscriptionLocalizations', 'attributes': dict(attrs, locale='tr'),
                 'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}})
-    sub_text()
-
-    @step('subscription availability: Türkiye')
-    def sub_avail():
+    step(f'{pid} text')(text)()
+    def avail():
         try:
             if api('GET', f'/v1/subscriptions/{SUB}/subscriptionAvailability').get('data'):
                 return 'already set'
@@ -315,29 +326,25 @@ if SUB:
         api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': False},
             'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}},
                               'availableTerritories': {'data': [{'type': 'territories', 'id': 'TUR'}]}}}})
-    sub_avail()
-
-    @step('subscription price 249,99 TL')
-    def sub_price():
+    step(f'{pid} availability')(avail)()
+    def price():
         cur = api('GET', f'/v1/subscriptions/{SUB}/prices?include=subscriptionPricePoint,territory&limit=50')
         if cur.get('data'):
             return 'already set ' + ','.join(x['attributes']['customerPrice'] for x in cur.get('included', []) if x['type'] == 'subscriptionPricePoints')
         url, pt = f'/v1/subscriptions/{SUB}/pricePoints?filter[territory]=TUR&limit=200', None
         while url and not pt:
             r = api('GET', url)
-            pt = next((p for p in r['data'] if abs(float(p['attributes']['customerPrice']) - 249.99) < 0.001), None)
+            pt = next((p for p in r['data'] if abs(float(p['attributes']['customerPrice']) - tl) < 0.001), None)
             url = (r.get('links') or {}).get('next')
         if not pt:
-            raise ApiError('no 249.99 TRY price point')
+            raise ApiError(f'no {tl} TRY price point')
         api('POST', '/v1/subscriptionPrices', {'data': {'type': 'subscriptionPrices', 'attributes': {'startDate': None, 'preserveCurrentPrice': False},
             'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}},
                               'subscriptionPricePoint': {'data': {'type': 'subscriptionPricePoints', 'id': pt['id']}},
                               'territory': {'data': {'type': 'territories', 'id': 'TUR'}}}}})
         return 'set ' + pt['attributes']['customerPrice']
-    sub_price()
-
-    @step('subscription review screenshot')
-    def sub_shot():
+    step(f'{pid} price')(price)()
+    def shot():
         f = os.path.join(os.path.dirname(SHOTS.rstrip('/')), 'abonelik-inceleme.png')
         try:
             if api('GET', f'/v1/subscriptions/{SUB}/appStoreReviewScreenshot').get('data'):
@@ -345,14 +352,17 @@ if SUB:
         except ApiError:
             pass
         upload_asset('subscriptionAppStoreReviewScreenshots', 'subscription', 'subscriptions', SUB, f)
-    sub_shot()
-
+    step(f'{pid} review screenshot')(shot)()
+    def state():
+        return api('GET', f'/v1/subscriptions/{SUB}')['data']['attributes'].get('state')
+    step(f'{pid} state')(state)()
     if os.environ.get('SUBMIT') == '1':
-        @step('subscription submission (goes with the app version)')
-        def sub_submit():
-            api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
-                'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}})
-        sub_submit()
+        step(f'{pid} submission')(lambda: api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
+            'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}}))()
+
+if GID:
+    for pk in PAKETLER:
+        paket(*pk)
 
 if os.environ.get('SUBMIT') == '1':
     @step('SUBMIT app version for review')

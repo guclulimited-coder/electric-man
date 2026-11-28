@@ -95,6 +95,10 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
   #belge table.pt th,#belge table.pt td{border:1px solid #bbb;padding:2px;font-size:8pt;text-align:center;min-width:0;height:auto}
   #belge table.pt .ad{text-align:left;position:static}
 }
+.paketler{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.paket{position:relative;border:2px solid #e3e6ec;border-radius:14px;background:#fff;padding:16px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit;cursor:pointer}
+.paket.secili{border-color:#f5a00f;background:#fff8ea}.paket b{font-size:15px}.paket .fy{font-size:17px;font-weight:800;margin-top:4px}.paket .sr{font-size:12px;color:#6b7280}
+.paket .rozet-k{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#f5a00f;color:#111;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -134,9 +138,9 @@ const Paket = {
   get kalanGun(){ const b = depo.al('denemeBas', 0); if (!b) return 0; return Math.max(0, this.DENEME_GUN - Math.floor((Date.now() - b) / 864e5)); },
   get denemeBasladi(){ return !!depo.al('denemeBas', 0); },
   denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
-  async satinAl(){
+  async satinAl(id = 'usta_paketi_aylik'){
     if (window.EMNative && window.EMNative.call){
-      try { const r = await window.EMNative.call({action: 'subscribe', id: 'usta_paketi_aylik'}); if (r && r.ok){ depo.koy('abone', true); rozet(); return true; } } catch(e){}
+      try { const r = await window.EMNative.call({action: 'subscribe', id}); if (r && r.ok){ depo.koy('abone', true); rozet(); return true; } } catch(e){}
       toast('Satın alma tamamlanmadı'); return false;
     }
     toast('Abonelik telefon uygulamasından alınır'); return false;
@@ -238,8 +242,18 @@ let taslak = null;
 const BIRIMLER = ['adet', 'm', 'm²', 'kg', 'top', 'paket', 'takım', 'gün', 'saat', 'iş'];
 
 /* Abonelik bilgisi: otomatik yenileme, koşullar, gizlilik, geri yükleme (mağaza kuralı) */
+const PAKETLER = [
+  {id: 'usta_paketi_haftalik', ad: 'Haftalık', fiyat: '99,99 ₺', sure: 'hafta'},
+  {id: 'usta_paketi_aylik', ad: 'Aylık', fiyat: '249,99 ₺', sure: 'ay'},
+  {id: 'usta_paketi_yillik', ad: 'Yıllık', fiyat: '2.499,99 ₺', sure: 'yıl', one: '%17 ucuz'}];
+function paketSecim(){
+  return `<div class="paketler">${PAKETLER.map(p => `<button class="paket${p.id === 'usta_paketi_yillik' ? ' secili' : ''}" data-paket="${p.id}">${p.one ? `<span class="rozet-k">${p.one}</span>` : ''}<b>${p.ad}</b><span class="fy">${p.fiyat}</span><span class="sr">/ ${p.sure}</span></button>`).join('')}</div>`;
+}
+function paketBagla(sonra){
+  document.querySelectorAll('[data-paket]').forEach(b => b.onclick = async () => { if (await Paket.satinAl(b.dataset.paket) && sonra) sonra(); });
+}
 function aboneBilgi(){
-  return `<div class="not" style="text-align:center;margin-top:10px">Usta Paketi (aylık): 249,99 ₺ / ay. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse her ay otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
+  return `<div class="not" style="text-align:center;margin-top:10px">Usta Paketi: haftalık 99,99 ₺, aylık 249,99 ₺ veya yıllık 2.499,99 ₺. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
   ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a></div>`;
 }
 function aboneBagla(){
@@ -253,10 +267,10 @@ function aboneBagla(){
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
   ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>Usta Paketi</h2><p class="alt-baslik">${neIcin} Usta Paketi'nde.<br>Logolu teklif, aylık puantaj, ödeme hesabı ve WhatsApp'tan gönderme.</p>
-  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<button class="dugme tam" id="al">Abone ol · aylık 249,99 ₺</button><div class="not">Deneme süreniz bitti.</div>`}${aboneBilgi()}</div>`;
+  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
   aboneBagla();
   const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
-  const a = $('#al'); if (a) a.onclick = async () => { if (await Paket.satinAl()) git(aktifSekme); };
+  paketBagla(() => git(aktifSekme));
 }
 
 function teklifEkrani(t){
@@ -554,12 +568,12 @@ function ayarEkrani(){
     <label>Logo</label><input id="logo" type="file" accept="image/*">${f.logo ? `<img src="${f.logo}" alt="" style="max-height:60px;margin-top:8px">` : ''}
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
-    ${depo.al('abone', false) ? '' : `<button class="dugme ikincil" id="abone">Usta Paketi · aylık 249,99 ₺</button>`}${aboneBilgi()}</div>
+    ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
     <div class="not" style="text-align:center">HızırUsta · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili elektrikçinindir.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
   $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vergi'].forEach(k => f[k] = $('#' + k).value.trim()); depo.koy('firma', f); toast('Kaydedildi'); };
-  const a = $('#abone'); if (a) a.onclick = () => Paket.satinAl();
+  paketBagla(() => git(aktifSekme));
   aboneBagla();
 }
 

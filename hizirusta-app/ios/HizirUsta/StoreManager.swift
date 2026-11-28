@@ -32,7 +32,7 @@ import StoreKit
     func status(id: String, reply: @escaping (Any?, String?) -> Void) async {
         var active = false
         for await r in Transaction.currentEntitlements {
-            if case .verified(let t) = r, t.productID == id, t.revocationDate == nil, (t.expirationDate ?? .distantFuture) > Date() { active = true }
+            if case .verified(let t) = r, (t.productID == id || t.productID.hasPrefix("usta_paketi")), t.revocationDate == nil, (t.expirationDate ?? .distantFuture) > Date() { active = true }
         }
         reply(["ok": active, "active": active], nil)
     }

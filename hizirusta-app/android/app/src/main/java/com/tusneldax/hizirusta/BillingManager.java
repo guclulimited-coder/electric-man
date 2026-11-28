@@ -24,7 +24,7 @@ import java.util.List;
 /** Google Play aboneliği: Usta Paketi (usta_paketi_aylik). Satın alınınca onaylanır; durum her açılışta Play'den okunur. */
 final class BillingManager implements PurchasesUpdatedListener {
     private final BillingClient client;
-    private ProductDetails details;
+    private final java.util.Map<String, ProductDetails> cache = new java.util.HashMap<>();
     private Cb buyCb;
 
     BillingManager(Activity act) {
@@ -46,12 +46,12 @@ final class BillingManager implements PurchasesUpdatedListener {
     }
 
     private void query(String id, Cb cb) {
-        if (details != null && details.getProductId().equals(id)) { cb.done(null, details); return; }
+        ProductDetails hazir = cache.get(id); if (hazir != null) { cb.done(null, hazir); return; }
         QueryProductDetailsParams.Product p = QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(BillingClient.ProductType.SUBS).build();
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(Collections.singletonList(p)).build(), (r, result) -> {
             List<ProductDetails> l = result.getProductDetailsList();
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || l.isEmpty()) { cb.done("PRODUCT_UNAVAILABLE", null); return; }
-            details = l.get(0); cb.done(null, details);
+            cache.put(id, l.get(0)); cb.done(null, l.get(0));
         });
     }
 
@@ -114,7 +114,7 @@ final class BillingManager implements PurchasesUpdatedListener {
         connected(() -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(), (r, list) -> {
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { cb.done("STATUS_UNAVAILABLE", null); return; }
             boolean active = false;
-            for (Purchase p : list) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && p.getProducts().contains(id)) { active = true; acknowledge(p); }
+            for (Purchase p : list) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && (p.getProducts().contains(id) || p.getProducts().stream().anyMatch(x -> x.startsWith("usta_paketi")))) { active = true; acknowledge(p); }
             cb.done(null, ok(active));
         }), cb);
     }
