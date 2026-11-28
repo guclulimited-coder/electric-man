@@ -8,8 +8,10 @@
   <rect width="1024" height="1024" fill="url(#z)"/>
   <rect width="1024" height="1024" fill="url(#p)"/>
   <g filter="url(#g)">
-    <rect x="250" y="230" width="132" height="564" rx="40" fill="#ffffff"/>
-    <rect x="642" y="230" width="132" height="564" rx="40" fill="#ffffff"/>
-    <path fill="url(#s)" stroke="#fff" stroke-width="22" stroke-linejoin="round" d="M372 420 L612 420 L528 498 L652 498 L652 604 L412 604 L496 526 L372 526 Z"/>
+    <text x="400" y="725" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="620" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round">S</text>
+    <g transform="translate(715 600) rotate(0)">
+      <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#s)" stroke="#fff" stroke-width="20" transform="rotate(35)"/>
+      <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#s)" stroke="#fff" stroke-width="20" transform="rotate(-35)"/>
+    </g>
   </g>
 </svg>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HızırUsta – Elektrikçi Asistanı</title>
+<title>SantiyeX – Tüm şantiye cebinde</title>
 <meta name="description" content="Elektrikçiler için hesaplar, teklif, puantaj ve belge tarama.">
 <meta name="theme-color" content="#fff4e2"><meta name="color-scheme" content="light">
 <style>
@@ -100,7 +100,7 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
 </style>
 </head>
 <body>
-<header><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="lgz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset=".55" stop-color="#FFA62B"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient><linearGradient id="lgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FB6FF"/><stop offset="1" stop-color="#1673E6"/></linearGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#lgz)"/><rect x="250" y="230" width="132" height="564" rx="40" fill="#fff"/><rect x="642" y="230" width="132" height="564" rx="40" fill="#fff"/><path fill="url(#lgs)" stroke="#fff" stroke-width="22" stroke-linejoin="round" d="M372 420 L612 420 L528 498 L652 498 L652 604 L412 604 L496 526 L372 526 Z"/></svg><h1>HızırUsta</h1><span class="rozet" id="paketRozet">Ücretsiz</span></header>
+<header><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><defs> <linearGradient id="lgz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset=".55" stop-color="#FFA62B"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient> <linearGradient id="lgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FB6FF"/><stop offset="1" stop-color="#1673E6"/></linearGradient> <radialGradient id="lgp" cx=".28" cy=".2" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient> <filter id="lgg" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#B4500A" flood-opacity=".35"/></filter> </defs> <rect width="1024" height="1024" rx="230" fill="url(#lgz)"/> <rect width="1024" height="1024" rx="230" fill="url(#lgp)"/> <g filter="url(#lgg)"> <text x="400" y="725" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="620" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round">S</text> <g transform="translate(715 600) rotate(0)"> <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#lgs)" stroke="#fff" stroke-width="20" transform="rotate(35)"/> <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#lgs)" stroke="#fff" stroke-width="20" transform="rotate(-35)"/> </g> </g></svg><h1>SantiyeX</h1><span class="rozet" id="paketRozet">Ücretsiz</span></header>
 <main id="ekran"></main>
 <nav class="alt" id="altMenu">
   <button data-s="hesap" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg>Hesaplar</button>
@@ -551,7 +551,7 @@ function radarEkrani(){
     } else if ('Magnetometer' in window){
       try { const s = new Magnetometer({frequency: 60}); s.onreading = () => ornekAl([s.x, s.y, s.z]); s.onerror = e => { $('#rNot').textContent = 'Algılayıcı açılamadı: izin verilmedi veya desteklenmiyor.'; }; s.start(); radarDur = () => s.stop(); }
       catch(e){ $('#rNot').textContent = 'Algılayıcı açılamadı.'; return; }
-    } else { $('#rNot').textContent = 'Bu bölüm HızırUsta telefon uygulamasında çalışır; tarayıcı pusula algılayıcısına erişemez.'; return; }
+    } else { $('#rNot').textContent = 'Bu bölüm SantiyeX telefon uygulamasında çalışır; tarayıcı pusula algılayıcısına erişemez.'; return; }
     calisiyor = true; radar.ayarla(); $('#rBasla').textContent = 'Durdur'; toast('Ortam alanı öğreniliyor…');
   };
 }
@@ -567,7 +567,7 @@ function ayarEkrani(){
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
-    <div class="not" style="text-align:center">HızırUsta · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili elektrikçinindir.</div>`;
+    <div class="not" style="text-align:center">SantiyeX · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili mühendis ve ustanındır.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
   $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vd', 'vno'].forEach(k => f[k] = $('#' + k).value.trim()); f.vergi = [f.vd && f.vd + ' V.D.', f.vno && 'VKN ' + f.vno].filter(Boolean).join(' · '); depo.koy('firma', f); toast('Kaydedildi'); };

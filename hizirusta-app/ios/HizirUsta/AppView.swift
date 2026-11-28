@@ -87,7 +87,7 @@ struct AppView: UIViewRepresentable {
             case "magStart": let ok = startMag(); replyHandler(ok ? ["ok": true] : nil, ok ? nil : "NO_SENSOR")
             case "magStop": stopMag(); replyHandler(["ok": true], nil)
             case "shareFile": shareFile(body, root, replyHandler)
-            case "print": printPage(body["name"] as? String ?? "HizirUsta", replyHandler)
+            case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")
             }
         }

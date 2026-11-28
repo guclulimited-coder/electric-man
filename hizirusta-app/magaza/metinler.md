@@ -1,12 +1,12 @@
-# HızırUsta — mağaza metinleri (Türkçe, 25 Kasım 2026)
+# SantiyeX — mağaza metinleri (Türkçe; ad 29 Kasım 2026'da HızırUsta'dan SantiyeX oldu)
 
 ## Google Play
-**Uygulama adı (30):** HızırUsta: Elektrikçi Asistanı
+**Uygulama adı (30):** SantiyeX: Şantiye Asistanı
 
-**Kısa açıklama (80):** Kablo kesiti, sigorta, teklif, puantaj ve belge tarama. Elektrikçinin asistanı.
+**Kısa açıklama (80):** Tüm şantiye cebinde: hesap, teklif, puantaj, proje ve belge tarama.
 
 **Tam açıklama:**
-HızırUsta, sahada çalışan elektrikçiler için hazırlanmış cep asistanıdır. Hesabı, teklifi, puantajı ve evrak işini tek uygulamada toplar.
+SantiyeX, şantiyede çalışan usta, elektrikçi ve mühendisler için hazırlanmış cep asistanıdır. Tüm şantiye cebinde: hesap, teklif, puantaj, proje ve evrak işi tek uygulamada.
 
 ⚡ YÖNETMELİĞE UYGUN HESAPLAR
 • Kablo kesiti ve sigorta seçimi: güç, hat uzunluğu, döşeme şekli, ortam sıcaklığı ve yan yana devre sayısına göre
@@ -16,8 +16,8 @@ HızırUsta, sahada çalışan elektrikçiler için hazırlanmış cep asistanı
 • Topraklama: çubuk elektrot direnci ve kaçak akım rölesi kontrolü
 • Ohm kanunu
 
-📐 PROJEDEN ÖLÇÜ
-Proje dosyasını (DXF) aç, kablo güzergâhına dokun, toplam metreyi bul ve doğrudan kablo hesabına aktar. Ölçek ayarı ve katman gizleme dahil.
+📐 DWG VE DXF PROJE
+Proje dosyasını (DWG veya DXF) aç; ölç, not al, çiz, katmanları yönet ve PDF olarak paylaş. Kablo güzergâhının metresini doğrudan hesaba aktar.
 
 🧾 LOGOLU TEKLİF
 Malzeme ve işçilik kalemlerini gir, iskonto ve KDV otomatik hesaplansın. Firma logolu teklifi PDF olarak kaydet ya da WhatsApp'tan müşterine gönder. Tekliflerin ve iş durumların (onaylandı, bitti, ödendi) tek listede.
@@ -33,14 +33,14 @@ Telefonun pusula algılayıcısıyla duvardaki demiri ve o an akım çeken kablo
 Önemli: Bu bölüm bir güvenlik aracı değildir ve gerilim ölçmez. Yüksüz kablolar bulunamaz. Çalışmaya başlamadan önce sigortayı kapatın ve gerilimi ölçü aletiyle kontrol edin.
 
 💳 ÜCRETLER
-Hesaplar ücretsizdir (reklamlı). Teklif ve puantaj Usta Paketi'ndedir: ilk 3 gün ücretsiz (reklamlı), sonra aylık 249,99 TL. Usta Paketi'nde reklam yoktur. Abonelik her ay yenilenir; Google Play hesabınızdan istediğiniz zaman iptal edebilirsiniz.
+Hesaplar ücretsizdir (reklamlı). Teklif ve puantaj Usta Paketi'ndedir: ilk 3 gün ücretsiz (reklamlı), sonra haftalık 99,99 TL, aylık 249,99 TL veya yıllık 2.499,99 TL. Usta Paketi'nde reklam yoktur. Abonelik seçilen süre sonunda otomatik yenilenir; Google Play hesabınızdan istediğiniz zaman iptal edebilirsiniz.
 
 Hesap sonuçları yol göstericidir; son karar yetkili elektrikçinindir.
 
 ## App Store
-**Ad (30):** HızırUsta: Elektrikçi Asistanı
-**Alt başlık (30):** Hesap, teklif, puantaj, tarama
-**Anahtar kelimeler (100):** elektrik,elektrikçi,kablo,kesit,sigorta,gerilim düşümü,teklif,puantaj,tarayıcı,pdf,topraklama
+**Ad (30):** SantiyeX: Şantiye Asistanı
+**Alt başlık (30):** Tüm şantiye cebinde
+**Anahtar kelimeler (100):** şantiye,inşaat,elektrik,elektrikçi,teklif,puantaj,metraj,keşif,dwg,kablo,sigorta,tarayıcı,pdf
 **Tanıtım metni (170):** Kablo kesiti, sigorta, logolu teklif, puantaj ve belge tarama tek uygulamada. Hesaplar ücretsiz, ilk 3 gün bütün özellikler açık.
 **Açıklama:** Google Play tam açıklamasının aynısı ("Google Play hesabınızdan" yerine "Apple hesabınızın ayarlarından").
 

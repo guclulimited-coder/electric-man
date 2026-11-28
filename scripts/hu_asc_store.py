@@ -102,15 +102,15 @@ def upload_asset(create_type, rel_name, rel_type, rel_id, path):
 # ---------------------------------------------------------------- texts (Türkçe tek dil; yalnız Türkiye)
 MD = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hizirusta-app', 'magaza', 'metinler.md'), encoding='utf-8').read()
 DESC = MD.split('**Tam açıklama:**', 1)[1].split('## App Store', 1)[0].strip().replace('Google Play hesabınızdan', 'Apple hesabınızın ayarlarından')
-DESC += ('\n\nUsta Paketi (aylık abonelik): 249,99 TL / ay. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir; '
+DESC += ('\n\nUsta Paketi (otomatik yenilenen abonelik): haftalık 99,99 TL, aylık 249,99 TL veya yıllık 2.499,99 TL. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir; '
          'ücret Apple hesabınızdan alınır. Aboneliği Apple hesabınızın ayarlarından yönetebilir ve iptal edebilirsiniz.\n'
          'Kullanım Koşulları: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\n'
          'Gizlilik: ' + SITE + '/gizlilik.html')
 import re as _re
 DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
-T = dict(name='HızırUsta: Elektrikçi Asistanı', subtitle='Hesap, teklif, puantaj, tarama',
-         keywords='elektrik,elektrikçi,kablo,kesit,sigorta,gerilim düşümü,teklif,puantaj,tarayıcı,pdf,topraklama',
-         promo='Kablo kesiti, sigorta, logolu teklif, puantaj ve belge tarama tek uygulamada. Hesaplar ücretsiz, ilk 3 gün bütün özellikler açık.',
+T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Tüm şantiye cebinde',
+         keywords='şantiye,inşaat,elektrik,elektrikçi,teklif,puantaj,metraj,keşif,dwg,kablo,sigorta,tarayıcı,pdf',
+         promo='Tüm şantiye cebinde: hesaplar, logolu teklif, puantaj, DWG proje ve belge tarama. Hesaplar ücretsiz, ilk 3 gün bütün özellikler açık.',
          description=DESC)
 REVIEW_NOTES = ('No account or sign-in. Calculators are free (with ads). Quotes (Teklif) and timesheet (Puantaj) are in the auto-renewable '
                 'subscription "Usta Paketi" (usta_paketi_aylik, monthly). First use of these tabs offers a 3-day in-app trial without payment; '

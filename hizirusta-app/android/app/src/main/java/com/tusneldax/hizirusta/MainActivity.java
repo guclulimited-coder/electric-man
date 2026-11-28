@@ -227,7 +227,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 case "magStart": main.post(() -> { boolean ok = startMag(); reply(proxy, rid, ok ? null : "NO_SENSOR", ok ? jsonOf("ok", true) : null); }); return;
                 case "magStop": main.post(() -> { stopMag(); reply(proxy, rid, null, jsonOf("ok", true)); }); return;
                 case "shareFile": shareFile(m, proxy, rid); return;
-                case "print": { String ad = m.optString("name", "HizirUsta"); main.post(() -> {
+                case "print": { String ad = m.optString("name", "SantiyeX"); main.post(() -> {
                     try { android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
                         pm.print(ad, web.createPrintDocumentAdapter(ad), new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
                         reply(proxy, rid, null, jsonOf("ok", true)); } catch (Exception e) { reply(proxy, rid, "PRINT_FAILED", null); } }); return; }
