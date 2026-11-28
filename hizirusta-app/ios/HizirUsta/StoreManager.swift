@@ -25,6 +25,10 @@ import StoreKit
             }
         } catch { reply(nil, "BUY_FAILED") }
     }
+    func restore(id: String, reply: @escaping (Any?, String?) -> Void) async {
+        try? await AppStore.sync()
+        await status(id: id, reply: reply)
+    }
     func status(id: String, reply: @escaping (Any?, String?) -> Void) async {
         var active = false
         for await r in Transaction.currentEntitlements {

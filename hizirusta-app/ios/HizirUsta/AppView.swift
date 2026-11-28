@@ -78,6 +78,7 @@ struct AppView: UIViewRepresentable {
                 ads.show(kind: body["kind"] as? String ?? "", from: root, reply: replyHandler)
             case "subscribe": Task { await store.subscribe(id: body["id"] as? String ?? "", reply: replyHandler) }
             case "subStatus": Task { await store.status(id: body["id"] as? String ?? "", reply: replyHandler) }
+            case "subRestore": Task { await store.restore(id: body["id"] as? String ?? "", reply: replyHandler) }
             case "subPrice": Task { await store.price(id: body["id"] as? String ?? "", reply: replyHandler) }
             case "magStart": let ok = startMag(); replyHandler(ok ? ["ok": true] : nil, ok ? nil : "NO_SENSOR")
             case "magStop": stopMag(); replyHandler(["ok": true], nil)

@@ -237,10 +237,24 @@ const yeniTeklif = () => ({id: Date.now().toString(36), no: depo.al('sonNo', 0) 
 let taslak = null;
 const BIRIMLER = ['adet', 'm', 'm²', 'kg', 'top', 'paket', 'takım', 'gün', 'saat', 'iş'];
 
+/* Abonelik bilgisi: otomatik yenileme, koşullar, gizlilik, geri yükleme (mağaza kuralı) */
+function aboneBilgi(){
+  return `<div class="not" style="text-align:center;margin-top:10px">Usta Paketi (aylık): 249,99 ₺ / ay. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse her ay otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
+  ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a></div>`;
+}
+function aboneBagla(){
+  const g = $('#geriYukle'); if (!g) return;
+  g.onclick = async e => { e.preventDefault();
+    if (!(window.EMNative && window.EMNative.call)){ toast('Telefon uygulamasında çalışır'); return; }
+    try { const r = await window.EMNative.call({action: 'subRestore', id: 'usta_paketi_aylik'}).catch(() => window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}));
+      if (r && r.active){ depo.koy('abone', true); rozet(); toast('Usta Paketi geri yüklendi'); git(aktifSekme); } else toast('Etkin abonelik bulunamadı');
+    } catch(e){ toast('Geri yükleme tamamlanmadı'); } };
+}
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
   ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>Usta Paketi</h2><p class="alt-baslik">${neIcin} Usta Paketi'nde.<br>Logolu teklif, aylık puantaj, ödeme hesabı ve WhatsApp'tan gönderme.</p>
-  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<button class="dugme tam" id="al">Abone ol · aylık 249,99 ₺</button><div class="not">Deneme süreniz bitti.</div>`}</div>`;
+  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<button class="dugme tam" id="al">Abone ol · aylık 249,99 ₺</button><div class="not">Deneme süreniz bitti.</div>`}${aboneBilgi()}</div>`;
+  aboneBagla();
   const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
   const a = $('#al'); if (a) a.onclick = async () => { if (await Paket.satinAl()) git(aktifSekme); };
 }
@@ -540,12 +554,13 @@ function ayarEkrani(){
     <label>Logo</label><input id="logo" type="file" accept="image/*">${f.logo ? `<img src="${f.logo}" alt="" style="max-height:60px;margin-top:8px">` : ''}
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
-    ${depo.al('abone', false) ? '' : `<button class="dugme ikincil" id="abone">Usta Paketi · aylık 249,99 ₺</button>`}</div>
+    ${depo.al('abone', false) ? '' : `<button class="dugme ikincil" id="abone">Usta Paketi · aylık 249,99 ₺</button>`}${aboneBilgi()}</div>
     <div class="not" style="text-align:center">HızırUsta · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili elektrikçinindir.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
   $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vergi'].forEach(k => f[k] = $('#' + k).value.trim()); depo.koy('firma', f); toast('Kaydedildi'); };
   const a = $('#abone'); if (a) a.onclick = () => Paket.satinAl();
+  aboneBagla();
 }
 
 /* ---------- Gezinme ---------- */
