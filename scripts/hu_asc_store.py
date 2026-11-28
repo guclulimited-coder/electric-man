@@ -106,6 +106,8 @@ DESC += ('\n\nUsta Paketi (aylık abonelik): 249,99 TL / ay. Abonelik, dönem bi
          'ücret Apple hesabınızdan alınır. Aboneliği Apple hesabınızın ayarlarından yönetebilir ve iptal edebilirsiniz.\n'
          'Kullanım Koşulları: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\n'
          'Gizlilik: ' + SITE + '/gizlilik.html')
+import re as _re
+DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
 T = dict(name='HızırUsta: Elektrikçi Asistanı', subtitle='Hesap, teklif, puantaj, tarama',
          keywords='elektrik,elektrikçi,kablo,kesit,sigorta,gerilim düşümü,teklif,puantaj,tarayıcı,pdf,topraklama',
          promo='Kablo kesiti, sigorta, logolu teklif, puantaj ve belge tarama tek uygulamada. Hesaplar ücretsiz, ilk 3 gün bütün özellikler açık.',
@@ -157,7 +159,7 @@ def age():
             'profanityOrCrudeHumor': 'NONE', 'sexualContentGraphicAndNudity': 'NONE', 'sexualContentOrNudity': 'NONE',
             'violenceCartoonOrFantasy': 'NONE', 'violenceRealistic': 'NONE', 'violenceRealisticProlongedGraphicOrSadistic': 'NONE',
             'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'messagingAndChat': False, 'userGeneratedContent': False,
-            'advertising': True, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False}
+            'advertising': True, 'socialMedia': False, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False}
     attrs = {k: v for k, v in want.items() if k in d['attributes']}
     api('PATCH', f"/v1/ageRatingDeclarations/{d['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': d['id'], 'attributes': attrs}})
     return 'set ' + ','.join(sorted(attrs)) + ' | unknown fields: ' + ','.join(k for k in d['attributes'] if k not in want)
@@ -235,6 +237,7 @@ def price():
                       'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free['id']}}}}]})
 price()
 
+TERR_ALL = [t['id'] for t in get_all('/v1/territories?limit=200')]
 TERR = ['TUR']
 
 @step('availability: Türkiye only')
@@ -246,9 +249,9 @@ def availability():
         pass
     api('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
         'relationships': {'app': {'data': {'type': 'apps', 'id': APP}},
-                          'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': f'${{{t}}}'} for t in TERR]}}},
-        'included': [{'type': 'territoryAvailabilities', 'id': f'${{{t}}}', 'attributes': {'available': True},
-                      'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in TERR]})
+                          'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': f'${{{t}}}'} for t in TERR_ALL]}}},
+        'included': [{'type': 'territoryAvailabilities', 'id': f'${{{t}}}', 'attributes': {'available': t in TERR},
+                      'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in TERR_ALL]})
     return f'{len(TERR)} territories'
 availability()
 
