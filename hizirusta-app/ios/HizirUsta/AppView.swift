@@ -30,6 +30,10 @@ struct AppView: UIViewRepresentable {
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "em")
         let shim = "(()=>{window.EMNative=Object.freeze({platform:'ios',call:o=>window.webkit.messageHandlers.em.postMessage(o)});})();"
         config.userContentController.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // TestFlight (deneme dağıtımı) kurulumlarında Usta Paketi açık: testçiler ödeme ekranına takılmasın. Mağaza sürümünü etkilemez.
+        if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" {
+            config.userContentController.addUserScript(WKUserScript(source: "window.HU_TESTFLIGHT=true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.isOpaque = false
         view.backgroundColor = UIColor(red: 0.96, green: 0.96, blue: 0.97, alpha: 1)
