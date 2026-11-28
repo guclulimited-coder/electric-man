@@ -160,7 +160,7 @@ export function kur(o){
     kap.innerHTML = `<style>
       #cizici .ust{display:flex;align-items:center;gap:6px;padding:8px 10px}#cizici .ust .bos2{flex:1}
       #cizici .cz-d{width:42px;height:42px;border:0;border-radius:10px;background:#15181f;color:#fff;display:grid;place-items:center;flex:none}
-      #cizici .cz-d svg{width:22px;height:22px}#cizici .cz-d.on{background:#fca311;color:#14213d}#cizici .cz-d:disabled{opacity:.35}
+      #cizici .cz-d svg{width:22px;height:22px}#cizici .cz-d.on{background:#ff9f1c;color:#fff}#cizici .cz-d:disabled{opacity:.35}
       #cizici .alt{background:#0d0f14;border-top:1px solid #222}
       #cizici .araclar{display:flex;gap:8px;padding:10px;overflow-x:auto}
       #cizici .arac{min-width:62px;height:54px;border:0;border-radius:14px;background:#1b1f28;color:#dfe5ee;font:600 11px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;padding:0 8px}

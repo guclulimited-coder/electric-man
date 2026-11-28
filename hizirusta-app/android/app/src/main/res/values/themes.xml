@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@color/lacivert</item>
         <item name="android:statusBarColor">@color/lacivert</item>
         <item name="android:navigationBarColor">@color/lacivert</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
-    <color name="lacivert">#14213D</color>
+    <color name="lacivert">#FFF4E2</color>
 </resources>
