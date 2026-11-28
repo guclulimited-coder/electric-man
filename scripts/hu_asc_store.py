@@ -159,7 +159,7 @@ def age():
             'profanityOrCrudeHumor': 'NONE', 'sexualContentGraphicAndNudity': 'NONE', 'sexualContentOrNudity': 'NONE',
             'violenceCartoonOrFantasy': 'NONE', 'violenceRealistic': 'NONE', 'violenceRealisticProlongedGraphicOrSadistic': 'NONE',
             'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'messagingAndChat': False, 'userGeneratedContent': False,
-            'advertising': True, 'socialMedia': False, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False}
+            'advertising': True, 'socialMedia': False, 'sharedLocation': False, 'datingAndRelationships': False, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False}
     attrs = {k: v for k, v in want.items() if k in d['attributes']}
     api('PATCH', f"/v1/ageRatingDeclarations/{d['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': d['id'], 'attributes': attrs}})
     return 'set ' + ','.join(sorted(attrs)) + ' | unknown fields: ' + ','.join(k for k in d['attributes'] if k not in want)
