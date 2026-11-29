@@ -1,4 +1,4 @@
-name: Sayfa kontrolu
+name: DWG canli deneme
 on:
   push:
     branches: [magaza-durum]
@@ -9,7 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in gizlilik.html hesap-silme.html; do
-            k=$(curl -sL -o /tmp/s -w "%{http_code}" https://electricman.tusneldax.com/hizirusta/$u)
-            echo "::notice::$u $k topluluk=$(grep -c 'Topluluk hesab' /tmp/s)"
-          done
+          U=https://hizirusta-dwg.guclu-limited.workers.dev
+          for f in example_2018 example_2000; do curl -sfL -o /tmp/$f.dwg https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/$f.dwg; done
+          for n in 1 2 3 4 5 6; do for f in example_2018 example_2000; do
+            S=$(date +%s%N); K=$(curl -s -X POST -H 'X-HU: 1' --data-binary @/tmp/$f.dwg $U/cevir -o /tmp/c.json -w "%{http_code}")
+            echo "::notice::$n $f: $K $(( ($(date +%s%N) - S) / 1000000 )) ms motor=$(python3 -c "import json;d=json.load(open('/tmp/c.json'));print(d.get('motor'), d.get('hata',''), d.get('kutu',''))")"
+          done; sleep 20; done
