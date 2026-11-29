@@ -10,6 +10,6 @@ jobs:
     steps:
       - run: |
           for u in gizlilik.html hesap-silme.html; do
-            k=$(curl -s -o /tmp/s -w "%{http_code}" https://electricman.tusneldax.com/hizirusta/$u)
+            k=$(curl -sL -o /tmp/s -w "%{http_code}" https://electricman.tusneldax.com/hizirusta/$u)
             echo "::notice::$u $k topluluk=$(grep -c 'Topluluk hesab' /tmp/s)"
           done
