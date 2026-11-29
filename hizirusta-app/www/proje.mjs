@@ -36,6 +36,7 @@ export function kur(o){
     let liste = [];
     try { liste = await VT.liste(); } catch(e){}
     liste.sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih));
+    if (liste.some(p => p.tur === 'ham' && !p.hata)) setTimeout(arkaPlan, 0);
     const goster = liste.filter(p => (sekme === 'son' || p.fav) && (!arama || (p.ad + ' ' + (p.klasor || '')).toLocaleLowerCase('tr').includes(arama)));
     ekran.innerHTML = `<button class="geri">‹ Hesaplar</button>
     <div class="kart" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1;margin:0">Projeler</h2><button class="dugme" id="pAc" style="padding:9px 14px">+ Proje aç</button></div>
@@ -43,7 +44,7 @@ export function kur(o){
       <input id="pAra" placeholder="Projelerde ara" value="${kacis(arama)}" style="margin-top:10px">
       <input type="file" id="pDosya" accept=".dwg,.dxf,.pdf,.rar,.zip,application/acad,image/vnd.dwg,application/dxf,image/vnd.dxf,application/pdf,application/zip,application/x-rar-compressed,application/vnd.rar,application/octet-stream" hidden></div>
     <div id="pListe">${goster.length ? goster.map(p => `<div class="kart pr" data-id="${p.id}" style="display:flex;gap:12px;padding:10px;align-items:center;cursor:pointer;margin-bottom:8px">
-        ${p.tur === 'pdf' ? '<div style="width:96px;height:68px;border-radius:8px;background:#fde8e6;color:#c0392b;display:grid;place-items:center;font-weight:800;flex:none">PDF</div>' : `<img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">`}
+        ${p.tur === 'pdf' ? '<div style="width:96px;height:68px;border-radius:8px;background:#fde8e6;color:#c0392b;display:grid;place-items:center;font-weight:800;flex:none">PDF</div>' : p.tur === 'ham' ? `<div style="width:96px;height:68px;border-radius:8px;background:#eef5ff;color:#1673e6;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;text-align:center">${p.hata ? 'Açılamadı' : 'Hazırlanıyor…'}</div>` : `<img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">`}
         <div style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px">${p.fav ? '★ ' : ''}${kacis(p.ad)}</b>
         <span class="not" style="margin:2px 0 0;display:block">${p.tur === 'pdf' ? 'PDF · ' : ''}${p.klasor ? '📁 ' + kacis(p.klasor) + ' · ' : ''}${TARIH(p.acilis || p.tarih)} · ${BOYUT(p.boyut || 0)}</span></div>
         <button class="pMenu" data-id="${p.id}" aria-label="Menü" style="border:0;background:none;color:var(--soluk);font-size:22px;padding:6px 8px">⋮</button></div>`).join('')
@@ -90,10 +91,42 @@ export function kur(o){
       durum('DXF okunuyor…');
       d = D.dxfOku(await f.text());
     }
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, resim: kucukResim(d), ...ek};
+    const id = ek.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, resim: kucukResim(d)};
+    delete p.tur;
     await VT.veriKoy({id, d, notlar: []}); await VT.ozet(p);
     return id;
+  }
+  /* ---------- çevrilmemiş (ham) çizimler: arşivden gelir, dokununca ya da arka planda çevrilir ---------- */
+  async function hamKaydet(ad, veri, ek = {}){
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await VT.dosyaKoy({id, blob: new Blob([veri])});
+    await VT.ozet({id, ad: ad.replace(/\.(dwg|dxf)$/i, ''), dosyaAdi: ad, tur: 'ham', boyut: veri.byteLength ?? veri.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek});
+    return id;
+  }
+  const cevriliyor = new Map();
+  function hamCevir(p, durum){
+    if (cevriliyor.has(p.id)) return cevriliyor.get(p.id);
+    const is = (async () => {
+      const v = await VT.dosya(p.id); if (!v) throw new Error('YOK');
+      const ek = {...p}; delete ek.tur; delete ek.dosyaAdi; delete ek.resim;
+      await donustur(new File([v.blob], p.dosyaAdi || p.ad + '.dwg'), durum, ek);
+      await VT.is('dosya', 'readwrite', s2 => s2.delete(p.id));
+    })();
+    cevriliyor.set(p.id, is); is.finally(() => cevriliyor.delete(p.id)).catch(() => {});
+    return is;
+  }
+  let arkaCalisiyor = false;
+  async function arkaPlan(){
+    if (arkaCalisiyor) return; arkaCalisiyor = true;
+    try {
+      const sira = (await VT.liste()).filter(p => p.tur === 'ham' && !p.hata);
+      let i = 0;
+      const isci = async () => { while (i < sira.length){ const p = sira[i++];
+        try { await hamCevir(p); } catch(e){ p.hata = 1; await VT.ozet(p).catch(() => {}); }
+        if (ekran.querySelector('#pListe') && !document.getElementById('cizici') && !document.querySelector('.kesif')) projeler().catch(() => {}); } };
+      await Promise.all([isci(), isci(), isci(), isci()]);
+    } finally { arkaCalisiyor = false; }
   }
   async function pdfKaydet(ad, veri, ek = {}){
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -133,25 +166,21 @@ export function kur(o){
       if (kl){ if (bitti < 1) kl.textContent = 'Süre hesaplanıyor…'; else { const sn = Math.round((Date.now() - bas) / bitti * (toplam - bitti) / 1000);
         kl.textContent = sn <= 0 ? 'Bitiyor…' : sn < 60 ? `~${sn} sn kaldı` : `~${Math.ceil(sn / 60)} dk kaldı`; } }
     };
-    // DWG'ler sunucuda aynı anda 4'er 4'er çevrilir (tek tek göndermekten ~3-4 kat hızlı)
-    const ESZAMAN = 4, suren = new Set(); let biten = 0, top = 0;
+    // Hızlı açılış: dosyalar önce olduğu gibi kaydedilir ve hemen listelenir; çizimler arka planda (4'er 4'er) çevrilir,
+    // dokunulan çizim sıraya girmeden hemen çevrilir.
     const isle = async (ad, veri) => {
       try {
         if (/\.pdf$/i.test(ad)){ await pdfKaydet(ad, veri, {klasor}); pdf++; }
-        else { await donustur(new File([veri], ad), m => durum(ad + ': ' + m), {klasor}); cizim++; }
+        else { await hamKaydet(ad, veri, {klasor}); cizim++; }
       } catch(e){ hata++; console.warn('arsiv dosyasi', ad, e && e.message); }
-      biten++; ilerle(biten, top);
     };
     try {
-      const sonuc = await A.ac(f, async ({ad, veri, toplam}) => {
-        top = toplam; ilerle(biten, top);
-        while (suren.size >= ESZAMAN) await Promise.race(suren);
-        const is = isle(ad, veri); suren.add(is); is.finally(() => suren.delete(is));
-      }, durum);
-      await Promise.all(suren);
+      const sonuc = await A.ac(f, async ({ad, veri, sira, toplam}) => { await isle(ad, veri); ilerle(sira, toplam); }, durum);
+
       bekle.remove();
       arama = klasor.toLocaleLowerCase('tr'); sekme = 'son'; await projeler();
-      toast(`${cizim} çizim, ${pdf} PDF eklendi${hata ? `, ${hata} dosya açılamadı` : ''}${sonuc.atlanan ? ` (${sonuc.atlanan} başka dosya atlandı)` : ''}`);
+      toast(`${cizim} çizim, ${pdf} PDF eklendi${hata ? `, ${hata} dosya açılamadı` : ''}${sonuc.atlanan ? ` (${sonuc.atlanan} başka dosya atlandı)` : ''}. Çizimler arka planda hazırlanıyor.`);
+      arkaPlan();
     } catch(e){
       console.warn('arsiv acilamadi', e && e.message); bekle.remove();
       toast(/password/i.test(e && e.message || '') ? 'Arşiv şifreli; şifresiz arşiv gerekiyor.' : /memory/i.test(e && e.message || '') ? 'Arşiv telefon belleği için çok büyük.' : 'Arşiv açılamadı.');
@@ -159,7 +188,14 @@ export function kur(o){
   }
   async function kesifAc(klasor, p){
     if (Paket && !Paket.aktif) return toast('Keşif ve maliyet Usta Paketi\'nde');
-    const liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && (klasor ? q.klasor === klasor : q.id === p.id));
+    let liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && (klasor ? q.klasor === klasor : q.id === p.id));
+    const hamlar = liste.filter(q => q.tur === 'ham' && !q.hata);
+    if (hamlar.length){
+      const bekle = perde(`<h2>Çizimler hazırlanıyor…</h2><p class="alt-baslik" id="kDurum">0/${hamlar.length}</p>`, () => {}); bekle.onclick = null;
+      let n = 0, i = 0; const isci = async () => { while (i < hamlar.length){ const q = hamlar[i++]; try { await hamCevir(q); } catch(e){} n++; const x = bekle.querySelector('#kDurum'); if (x) x.textContent = n + '/' + hamlar.length; } };
+      await Promise.all([isci(), isci(), isci(), isci()]); bekle.remove();
+      liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && q.tur !== 'ham' && (klasor ? q.klasor === klasor : q.id === p.id));
+    }
     const cizimler = [];
     for (const q of liste){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({ad: q.ad, d: v.d}); }
     if (!cizimler.length) return toast('Çizim bulunamadı');
@@ -228,6 +264,11 @@ export function kur(o){
   async function ac(id){
     const ozetler0 = await VT.liste(), p0 = ozetler0.find(q => q.id === id);
     if (p0 && p0.tur === 'pdf') return pdfAc(p0);
+    if (p0 && p0.tur === 'ham'){
+      const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" id="hDurum">${kacis(p0.ad)}</p>`, () => {}); bekle.onclick = null;
+      try { await hamCevir(p0, m => { const x = bekle.querySelector('#hDurum'); if (x) x.textContent = m; }); bekle.remove(); }
+      catch(e){ bekle.remove(); return toast(HATA(e)); }
+    }
     const [ozetler, v] = await Promise.all([VT.liste(), VT.veri(id)]);
     const p = ozetler.find(q => q.id === id); if (!p || !v) return toast('Proje bulunamadı');
     p.acilis = Date.now(); VT.ozet(p);
