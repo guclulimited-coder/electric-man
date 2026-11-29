@@ -631,7 +631,7 @@ const aramaDizini = () => [...KUTULAR.filter(([k]) => !TOPLULUK.includes(k) || s
   ...HESAPLAR.map(h => ({ad: h.ad, ik: h.ik, ac: () => { aktifSekme = 'hesap'; hesapAc(h.id); }})),
   ...HS2.HESAPLAR2.map(h => ({ad: h.ad, ik: h.ik, ac: () => { aktifSekme = 'hesap'; HSA.ac(h.id); }}))];
 // topluluk bölümleri sunucu yanıt verirse görünür (sunucu kapalıyken boş ekran gösterilmez)
-const TOPLULUK = ['forum', 'ilan', 'ihale', 'profil'];
+const TOPLULUK = []; // topluluk bölümleri her zaman görünür; sunucuya ulaşılamazsa kendi ekranlarında uyarı çıkar
 let sunucuVar = null;
 async function sunucuKontrol(){
   if (sunucuVar !== null) return sunucuVar;
@@ -645,7 +645,7 @@ async function anaEkran(){
     <div id="anaSonuc"></div>
     <div id="anaGovde">${abone ? '' : `<div class="kart" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="flex:1;font-size:14px">${kalan > 0 ? `Ücretsiz deneme: ${kalan} gün kaldı` : 'Ücretsiz sürüm (reklamlı)'}</span><button class="dugme ikincil" id="paketGor" style="padding:8px 12px">Paketi gör</button></div>`}
     <div class="kart"><h2 style="margin-bottom:10px">Bugün ne yapmak istiyorsun?</h2><div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${KUTULAR.map(([k, ik, ad]) => `<button class="secim" data-k="${k}" style="align-items:center;text-align:center;padding:10px 4px;gap:4px${TOPLULUK.includes(k) && sunucuVar !== true ? ';display:none' : ''}"><span style="font-size:24px">${ik}</span><b style="font-size:11.5px;line-height:1.2">${ad}</b></button>`).join('')}</div></div>
-    <div id="anaSantiye"></div><div id="anaProje"></div></div></div>`;
+    <div id="anaSantiye"></div><div id="anaTopluluk"></div><div id="anaProje"></div></div></div>`;
   const ara = $('#anaAra'), sonuc = $('#anaSonuc'), govde = $('#anaGovde');
   ara.oninput = () => { const q = ara.value.trim().toLocaleLowerCase('tr'); govde.style.display = q ? 'none' : '';
     if (!q){ sonuc.innerHTML = ''; return; }
@@ -653,8 +653,22 @@ async function anaEkran(){
     sonuc.innerHTML = `<div class="kart">${L.map((x, i) => `<button class="secim" data-i="${i}" style="width:100%;flex-direction:row;align-items:center;margin-bottom:6px"><span class="ik">${x.ik}</span><b>${kacis(x.ad)}</b></button>`).join('') || '<p class="not">Bulunamadı</p>'}</div>`;
     sonuc.querySelectorAll('[data-i]').forEach(b => b.onclick = () => L[+b.dataset.i].ac()); };
   ekran.querySelectorAll('[data-k]').forEach(b => b.onclick = () => kutuAc(b.dataset.k));
-  if (sunucuVar !== true) sunucuKontrol().then(v => { if (v) ekran.querySelectorAll(TOPLULUK.map(k => `[data-k="${k}"]`).join(',')).forEach(b => b.style.display = ''); });
   const pg = $('#paketGor'); if (pg) pg.onclick = () => kilitEkrani('Teklif, keşif, şantiye ve finans');
+  // topluluktan son sorular ve ilanlar
+  (async () => {
+    const kutu = $('#anaTopluluk'); if (!kutu) return;
+    const al = async yol => { const c = new AbortController(), z = setTimeout(() => c.abort(), 6000); try { const r = await fetch(TPL.SUNUCU + yol, {signal: c.signal}); return r.ok ? ((await r.json()).liste || []) : null; } catch(e){ return null; } finally { clearTimeout(z); } };
+    const [sorular, ilanlar] = await Promise.all([al('/forum'), al('/ilan')]);
+    if (!document.body.contains(kutu)) return;
+    const satir = (ik, a, b, k) => `<button class="secim" data-tk="${k}" style="width:100%;flex-direction:row;align-items:center;gap:10px;margin-bottom:6px;padding:10px 12px"><span style="font-size:20px">${ik}</span><span style="flex:1;min-width:0;text-align:left"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">${kacis(a)}</b><span>${kacis(b)}</span></span></button>`;
+    const S2 = (sorular || []).slice(0, 3), I2 = (ilanlar || []).slice(0, 3);
+    kutu.innerHTML = `<div class="kart"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0">Topluluk</h2><button class="dugme ikincil" data-tk="forum" style="padding:7px 10px">💬 Forum</button><button class="dugme ikincil" data-tk="ilan" style="padding:7px 10px">👷 İlanlar</button></div>
+      ${sorular === null && ilanlar === null ? '<p class="not" style="margin:0">Topluluğa şu an ulaşılamıyor; internet bağlantını kontrol et.</p>' : ''}
+      ${S2.map(x => satir('💬', x.baslik, (x.ad || 'Usta') + ' · ' + (x.cevap || 0) + ' cevap', 'forum')).join('')}
+      ${I2.map(x => satir('👷', x.baslik, [x.sehir, x.ucret].filter(Boolean).join(' · ') || 'İş ilanı', 'ilan')).join('')}
+      ${sorular && ilanlar && !S2.length && !I2.length ? '<p class="not" style="margin:0">Henüz soru ve ilan yok. İlk soruyu sen sor ya da ilan ver.</p>' : ''}</div>`;
+    kutu.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => kutuAc(b.dataset.tk));
+  })();
   // aktif şantiye özeti
   try {
     const S = (await SNT.santiyeListesi()).sort((a, b) => (b.son || 0) - (a.son || 0)), s0 = S[0], kutu = $('#anaSantiye'); if (!kutu) return;
