@@ -9,5 +9,5 @@ jobs:
       - run: |
           set -e
           curl -sL -o /tmp/rar.tgz https://www.rarlab.com/rar/rarlinux-x64-712.tar.gz && tar xzf /tmp/rar.tgz -C /tmp && R=/tmp/rar/rar
-          ls -la /tmp/rar ornek; cd ornek; $R a ../ornek.rar *; $R a -ma4 ../ornek4.rar *; cd ..; ls -la *.rar
+          ls -la /tmp/rar ornek; cd ornek; $R a ../ornek.rar *; $R a -m5 ../ornek4.rar *; cd ..; ls -la *.rar
           git config user.email a@b.c && git config user.name bot && git checkout -b rar-ornek && git add ornek.rar ornek4.rar && git commit -qm rar && git push -f origin rar-ornek
