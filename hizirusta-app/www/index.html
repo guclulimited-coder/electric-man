@@ -143,7 +143,7 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on
    Telefon uygulamasında abonelik mağaza üzerinden alınır (window.EMNative, 2. aşama). */
 const Paket = {
   DENEME_GUN: 3,
-  get aktif(){ return !!window.HU_TESTFLIGHT || depo.al('abone', false) || this.kalanGun > 0; },
+  get aktif(){ return !!window.HU_TESTFLIGHT || depo.al('abone', false) || this.kalanGun > 0 || (depo.al('odulBitis', 0) || 0) > Date.now(); }, // ödül: ihale sonucu girene 7 gün
   get kalanGun(){ const b = depo.al('denemeBas', 0); if (!b) return 0; return Math.max(0, this.DENEME_GUN - Math.floor((Date.now() - b) / 864e5)); },
   get denemeBasladi(){ return !!depo.al('denemeBas', 0); },
   denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
@@ -537,7 +537,7 @@ const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), te
 const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme)});
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
-const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */

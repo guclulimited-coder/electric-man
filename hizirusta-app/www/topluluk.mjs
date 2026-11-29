@@ -6,7 +6,7 @@ const KAT = [['elektrik', 'Elektrik'], ['mekanik', 'Mekanik tesisat'], ['insaat'
 const ILAN = [['eleman', 'Eleman arıyorum'], ['is', 'İş arıyorum'], ['taseron', 'Taşeron arıyorum'], ['kiralik', 'Ekip ve makine kiralık']];
 const MESLEK = ['Elektrikçi', 'Elektrik mühendisi', 'Mekanik tesisatçı', 'Makine mühendisi', 'İnşaat mühendisi', 'Mimar', 'Şantiye şefi', 'Formen', 'Kalıpçı', 'Demirci', 'Duvarcı', 'Sıvacı', 'Seramikçi', 'Boyacı', 'Alçıpancı', 'Kaynakçı', 'Operatör', 'Müteahhit', 'Ofis çalışanı', 'Diğer'];
 
-export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, geri}){
+export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, geri, yazdir}){
   const $ = s => ekran.querySelector(s);
   const zaman = t => { const d = (Date.now() - t) / 1000; return d < 3600 ? Math.max(1, Math.round(d / 60)) + ' dk önce' : d < 86400 ? Math.round(d / 3600) + ' saat önce' : new Date(t).toLocaleDateString('tr-TR'); };
   const satirSonu = s => kacis(s).replace(/\n/g, '<br>');
@@ -42,7 +42,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     perde(`<h2>${ben ? 'Seçenekler' : 'Bu içerik'}</h2><div class="secenekler" style="grid-template-columns:1fr">${ben ? '<button data-m="sil" style="color:var(--kotu)">Sil</button>' : '<button data-m="sikayet">⚑ Şikâyet et</button><button data-m="engel">⛔ Bu kişiyi engelle</button>'}</div>`, (p, kapat) => {
       p.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => { kapat();
         try {
-          if (b.dataset.m === 'sil'){ await api(tur === 'konu' ? '/forum/' + hedef : tur === 'cevap' ? '/cevap/' + hedef : '/ilan/' + hedef, {yontem: 'DELETE'}); toast('Silindi'); }
+          if (b.dataset.m === 'sil'){ await api(tur === 'konu' ? '/forum/' + hedef : tur === 'cevap' ? '/cevap/' + hedef : tur === 'ihale_sonuc' ? '/sonuc/' + hedef : '/ilan/' + hedef, {yontem: 'DELETE'}); toast('Silindi'); }
           if (b.dataset.m === 'sikayet') return perde(`<h2>Şikâyet</h2><select id="sN"><option>Uygunsuz veya hakaret içeriyor</option><option>Dolandırıcılık veya sahte ilan</option><option>Reklam veya spam</option><option>Yanlış ve tehlikeli bilgi</option><option>Diğer</option></select><div class="yanyana"><button class="dugme" id="sG">Gönder</button></div>`, (q, k2) => {
             q.querySelector('#sG').onclick = async () => { k2(); try { await api('/sikayet', {yontem: 'POST', govde: {tur, hedef: String(hedef), neden: q.querySelector('#sN').value}}); toast('Şikâyetin alındı. Teşekkürler.'); } catch(e){ toast(e.message); } }; });
           if (b.dataset.m === 'engel'){ await api('/engel', {yontem: 'POST', govde: {hedef: kid}}); toast('Engellendi; bu kişinin içerikleri artık görünmez'); }
@@ -172,25 +172,135 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
-  /* ---------- İhale dergisi (yalnız Usta Paketi) ---------- */
-  let hIl = '', hAra = '';
+  /* ---------- İhale dergisi (29 Kasım 2026): ilanlar herkese açık; sonuç, teklif tablosu ve firma analizi Usta Paketi'nde.
+     Sonuçları ve teklif listelerini ihaleye katılan kullanıcılar tutanaktan girer; sınır değer Kamu İhale Genel Tebliği 45.1.1'e göre hesaplanır. */
+  const tl = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
+  const yuzde = n => '%' + Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const sayiOku = s => { s = String(s || '').replace(/[^\d.,]/g, ''); if (!s) return 0; if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if (/\.\d{1,2}$/.test(s) && (s.match(/\./g) || []).length === 1 && !/,/.test(s)) {} else s = s.replace(/[.,]/g, ''); return parseFloat(s) || 0; };
+  function sinirDeger(teklifler, ym, n = 1){
+    const T = teklifler.filter(t => t >= ym * .4 && t <= ym * 1.2); if (!ym || T.length < 2) return null;
+    const ort1 = T.reduce((a, b) => a + b, 0) / T.length, sap = Math.sqrt(T.reduce((a, t) => a + (t - ort1) ** 2, 0) / (T.length - 1));
+    const T2 = T.filter(t => t >= ort1 - sap && t <= ort1 + sap); if (!T2.length) return null;
+    const ort2 = T2.reduce((a, b) => a + b, 0) / T2.length, C = ort2 / ym, K = C < .6 ? C : C <= 1 ? (3.2 * C - C * C - .6) / (C + 1) : 1;
+    return Math.round(K * ort2 / (n * C) * 100) / 100;
+  }
+  const ajanda = () => depo.al('ihaleAjanda', []) || [];
+  let hIl = '', hAra = '', hSek = 'ilan';
   async function ihale(){
-    if (!Paket.aktif) return kilit('İhale dergisi');
-    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>İhale dergisi</h2><p class="alt-baslik">Resmî ilanlardan yapım, elektrik, tesisat ve bakım-onarım ihaleleri. Günde birkaç kez güncellenir.</p>
-      <div class="satir"><div><input id="hI" placeholder="İl" value="${kacis(hIl)}"></div><div><input id="hA" type="search" placeholder="Ara: elektrik, okul…" value="${kacis(hAra)}"></div></div></div><div id="hL">${yukleniyor()}</div>`;
+    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>İhale dergisi</h2><p class="alt-baslik">Resmî ihale ilanları, sonuçlar, kazanan ve bütün teklifler, sınır değer. İlanlar günde birkaç kez güncellenir.</p>
+      <div class="secenekler" style="grid-template-columns:1fr 1fr 1fr;margin-top:0">${[['ilan', 'İlanlar'], ['sonuc', 'Sonuçlar'], ['ajanda', '⭐ Ajandam']].map(([k, a]) => `<button data-s="${k}" class="${hSek === k ? 'on' : ''}">${a}</button>`).join('')}</div>
+      ${hSek === 'ajanda' ? '' : `<div class="satir" style="margin-top:10px"><div><input id="hI" placeholder="İl" value="${kacis(hIl)}"></div><div><input id="hA" type="search" placeholder="İş adı, idare, ihale no" value="${kacis(hAra)}"></div></div>`}
+      <div class="yanyana"><button class="dugme ikincil" id="hY">+ Listede olmayan ihalenin sonucunu gir</button></div></div><div id="hL">${yukleniyor()}</div>`;
     $('.geri').onclick = geri;
-    let z; const ara = () => { clearTimeout(z); z = setTimeout(() => { hIl = $('#hI').value.trim(); hAra = $('#hA').value.trim(); yukle(); }, 400); };
-    $('#hI').oninput = ara; $('#hA').oninput = ara;
+    ekran.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { hSek = b.dataset.s; ihale(); });
+    $('#hY').onclick = () => kural(ihaleEkle);
     const kutu = $('#hL'); kutu.addEventListener('tekrar', () => yukle());
-    const yukle = async () => { kutu.innerHTML = yukleniyor();
-      try { const v = await api(`/ihale?il=${encodeURIComponent(hIl)}&ara=${encodeURIComponent(hAra)}`, {giris: false});
-        kutu.innerHTML = v.liste.map(x => `<div class="kart" style="padding:12px"><b translate="no">${kacis(x.ad)}</b><div class="not" style="margin:4px 0" translate="no">${kacis(x.idare)}</div>
-          <div class="not" style="margin:0">${[x.il, x.tur, x.tarih ? 'İhale: ' + x.tarih : ''].filter(Boolean).map(kacis).join(' · ')}</div>
-          <div class="yanyana" style="margin-top:8px"><a class="dugme ikincil" href="${kacis(x.url)}" target="_blank" rel="noopener" style="padding:7px 12px;font-size:13px;text-decoration:none">İlanı aç</a></div></div>`).join('') || '<div class="kart"><p class="not">Kayıt bulunamadı.</p></div>';
-        kutu.insertAdjacentHTML('beforeend', `<p class="not" style="text-align:center">Kaynak: ilan.gov.tr (Basın İlan Kurumu). Başvurudan önce ilanın aslını okuyun.</p>`);
-        Reklam.islem();
+    const kartHtml = x => `<div class="kart" data-ih="${kacis(x.id)}" style="padding:12px;cursor:pointer"><b translate="no">${kacis(x.ad)}</b><div class="not" style="margin:4px 0" translate="no">${kacis(x.idare || '')}</div>
+      <div class="not" style="margin:0">${[x.il, x.tur, x.tarih ? 'İhale: ' + x.tarih : '', x.ikn ? 'No: ' + x.ikn : ''].filter(Boolean).map(kacis).join(' · ')}</div>
+      ${x.ss ? '<div style="margin-top:6px;font-size:13px;font-weight:700;color:#1f8a4c">📊 Sonuç ve teklif listesi var</div>' : ''}</div>`;
+    const yukle = async () => {
+      if (hSek === 'ajanda'){ const A = ajanda(); kutu.innerHTML = A.map(kartHtml).join('') || '<div class="kart"><p class="not">Ajandan boş. İhale detayında "⭐ Ajandaya ekle" ile takip et.</p></div>'; bagla(); return; }
+      kutu.innerHTML = yukleniyor();
+      try { const v = await api(`/ihale?il=${encodeURIComponent(hIl)}&ara=${encodeURIComponent(hAra)}${hSek === 'sonuc' ? '&sonuclu=1' : ''}`, {giris: false});
+        kutu.innerHTML = v.liste.map(kartHtml).join('') || `<div class="kart"><p class="not">${hSek === 'sonuc' ? 'Henüz sonuç girilmemiş. İhaleye katıldıysan tutanaktaki teklifleri gir, 7 gün Usta Paketi kazan.' : 'Kayıt bulunamadı.'}</p></div>`;
+        kutu.insertAdjacentHTML('beforeend', `<p class="not" style="text-align:center">İlanlar: ilan.gov.tr (Basın İlan Kurumu). Sonuçlar: kullanıcıların ihale tutanağından girdiği bilgiler. Başvurudan önce ilanın aslını okuyun.</p>`);
+        bagla(); Reklam.islem();
       } catch(e){ hataGoster(kutu, e); } };
+    const bagla = () => kutu.querySelectorAll('[data-ih]').forEach(d => d.onclick = () => ihaleDetay(d.dataset.ih));
+    if (hSek !== 'ajanda'){ let z; const ara = () => { clearTimeout(z); z = setTimeout(() => { hIl = $('#hI').value.trim(); hAra = $('#hA').value.trim(); yukle(); }, 400); }; $('#hI').oninput = ara; $('#hA').oninput = ara; }
     yukle();
+  }
+  async function ihaleDetay(id){
+    ekran.innerHTML = `<button class="geri">‹ İhale dergisi</button><div id="dI">${yukleniyor()}</div>`;
+    $('.geri').onclick = ihale;
+    const kutu = $('#dI'); kutu.addEventListener('tekrar', () => ihaleDetay(id));
+    let v; try { v = await api('/ihale/' + encodeURIComponent(id), {giris: false}); } catch(e){ return hataGoster(kutu, e); }
+    const x = v.ihale, S = v.sonuclar[0], takipte = ajanda().some(a => a.id === x.id);
+    const satir = (a, b) => b ? `<tr><td style="color:var(--soluk);padding:5px 8px 5px 0;white-space:nowrap;vertical-align:top">${a}</td><td style="padding:5px 0;font-weight:600" translate="no">${b}</td></tr>` : '';
+    let sonucHtml = '';
+    if (S){
+      const T = S.teklifler, enDusuk = T.length ? T[0].teklif : null, sd = S.sd;
+      const kazanan = S.kazanan || (sd ? (T.find(t => t.teklif >= sd) || {}).firma : enDusuk != null ? T[0].firma : '');
+      if (!Paket.aktif) sonucHtml = `<div class="kart"><h2>İhale sonucu</h2><p>${T.length} firma teklif verdi.</p><p class="not">Kazanan, bütün teklifler, tenzilat oranları ve sınır değer Usta Paketi'nde.</p><button class="dugme" id="dK">Teklif tablosunu aç</button></div>`;
+      else sonucHtml = `<div class="kart"><h2>İhale sonucu ve teklifler</h2><table style="width:100%;font-size:14px">${satir('Yaklaşık maliyet', S.ym ? tl(S.ym) : '')}${satir('En düşük teklif', tl(enDusuk))}${satir('Sınır değer', sd ? tl(sd) : '')}${satir('Katılan firma', String(T.length))}${satir('Kazanan / en avantajlı', kacis(kazanan || ''))}${satir('Sözleşme bedeli', S.bedel ? tl(S.bedel) : '')}${S.n && S.n !== 1 ? satir('N katsayısı', String(S.n).replace('.', ',')) : ''}</table>
+        ${S.aciklama ? `<p class="not" translate="no">${kacis(S.aciklama)}</p>` : ''}
+        <div class="satir" style="margin-top:8px"><div><input id="dT" inputmode="decimal" placeholder="Kendi teklifimi dene (TL)"></div><div id="dS" class="not" style="align-self:center"></div></div>
+        <div class="tablo-kap"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"><tr style="text-align:left;color:var(--soluk)"><th style="padding:6px 4px">#</th><th style="padding:6px 4px">Firma</th><th style="padding:6px 4px;text-align:right">Teklif</th><th style="padding:6px 4px;text-align:right">Tenzilat</th></tr>
+        ${T.map(t => { const alt = sd && t.teklif < sd, kaz = kazanan && t.firma === kazanan; return `<tr style="border-top:1px solid var(--cizgi);${kaz ? 'background:#e9f7ef;font-weight:700' : alt ? 'color:#a0522d' : ''}"><td style="padding:6px 4px">${t.sira}</td><td style="padding:6px 4px"><a href="#" data-f="${kacis(t.firma)}" translate="no" style="color:inherit">${kacis(t.firma)}</a>${kaz ? ' 🏆' : ''}</td><td style="padding:6px 4px;text-align:right;white-space:nowrap">${tl(t.teklif).replace(' TL', '')}</td><td style="padding:6px 4px;text-align:right">${S.ym ? yuzde((1 - t.teklif / S.ym) * 100) : ''}</td></tr>`; }).join('')}</table></div>
+        <p class="not">${sd ? 'Kahverengi: sınır değerin altında (aşırı düşük teklif açıklaması istenir). ' : ''}Firma adına dokun: girdiği bütün ihaleler.</p>
+        <div style="display:flex;align-items:center;gap:6px" class="not"><span style="flex:1">Ekleyen: ${kacis(S.ekleyen || 'Kullanıcı')} · ${zaman(S.zaman)}</span><button class="dugme ikincil" id="dM" style="padding:4px 10px">⋯</button></div></div>`;
+    } else sonucHtml = `<div class="kart"><h2>Sonuç henüz girilmedi</h2><p class="not">Bu ihaleye katıldıysan tutanaktaki teklifleri gir; herkes görsün, sen de 7 gün Usta Paketi kazan.</p></div>`;
+    kutu.innerHTML = `<div class="kart"><h2 translate="no" style="line-height:1.3">${kacis(x.ad)}</h2><table style="width:100%;font-size:14px">${satir('İhale tarihi', kacis(x.tarih || ''))}${satir('İhale kayıt no', kacis(x.ikn || ''))}${satir('İdare', kacis(x.idare || ''))}${satir('İl', kacis(x.il || ''))}${satir('Tür', kacis([x.tur, x.usul].filter(Boolean).join(' · ')))}${satir('Kaynak', kacis(x.kaynak || ''))}</table>
+      <div class="yanyana" style="flex-wrap:wrap">${x.url ? `<a class="dugme ikincil" href="${kacis(x.url)}" target="_blank" rel="noopener" style="text-decoration:none">İlanı aç</a>` : ''}<button class="dugme ikincil" id="dA">${takipte ? '★ Ajandada' : '⭐ Ajandaya ekle'}</button><button class="dugme ikincil" id="dY">🖨 Yazdır</button></div>
+      <div class="yanyana"><button class="dugme tam" id="dG">+ Sonuç ve teklifleri gir</button></div></div>${sonucHtml}`;
+    kutu.querySelector('#dA').onclick = () => { let A = ajanda(); A = takipte ? A.filter(a => a.id !== x.id) : [{id: x.id, ad: x.ad, idare: x.idare, il: x.il, tarih: x.tarih, ikn: x.ikn}, ...A].slice(0, 200); depo.koy('ihaleAjanda', A); toast(takipte ? 'Ajandadan çıkarıldı' : 'Ajandaya eklendi'); ihaleDetay(id); };
+    kutu.querySelector('#dG').onclick = () => kural(() => sonucGir(x));
+    kutu.querySelector('#dY').onclick = () => { const b = document.getElementById('belge'); if (!b || !yazdir) return; const k2 = kutu.cloneNode(true); k2.querySelectorAll('button, input, .yanyana, #dS, a.dugme').forEach(e => e.remove());
+      b.innerHTML = `<h1 style="font-size:16pt;margin:0 0 8px">İhale sonuç ve teklif detayı</h1><div class="dosyaBaski" translate="no">${k2.innerHTML}</div><p style="font-size:9pt">SantiyeX · ${new Date().toLocaleDateString('tr-TR')}</p>`; setTimeout(() => yazdir('Ihale-' + (x.ikn || x.id).replace(/\W+/g, '-')), 60); };
+    const dk = kutu.querySelector('#dK'); if (dk) dk.onclick = () => kilit('İhale sonuçları ve teklif tabloları');
+    const dm = kutu.querySelector('#dM'); if (dm) dm.onclick = () => islemMenu('ihale_sonuc', S.id, S.kid, () => ihaleDetay(id));
+    kutu.querySelectorAll('[data-f]').forEach(a => a.onclick = e => { e.preventDefault(); firmaGor(a.dataset.f); });
+    const dt = kutu.querySelector('#dT'); if (dt) dt.oninput = () => { const t = sayiOku(dt.value), T = S.teklifler.map(q => q.teklif); if (!t){ kutu.querySelector('#dS').textContent = ''; return; }
+      const sira = T.filter(q => q < t).length + 1, sd2 = S.ym ? sinirDeger([...T, t], S.ym, S.n || 1) : null;
+      kutu.querySelector('#dS').innerHTML = `${sira}. sırada olurdun${sd2 ? ` · sınır değer ${tl(sd2)} · ${t < sd2 ? '<b style="color:#a0522d">sınır değerin altında</b>' : '<b style="color:#1f8a4c">sınır değerin üstünde</b>'}` : ''}${S.ym ? ' · tenzilat ' + yuzde((1 - t / S.ym) * 100) : ''}`; };
+  }
+  function ihaleEkle(){
+    perde(`<h2>İhale ekle</h2><p class="alt-baslik">Listede olmayan ihalenin bilgilerini yaz; sonra teklifleri gireceksin.</p>
+      <label>İşin adı</label><input id="eA"><label>İdare</label><input id="eI"><div class="satir"><div><label>İl</label><input id="eL"></div><div><label>İhale tarihi</label><input id="eT" placeholder="27.11.2026"></div></div>
+      <label>İhale kayıt no (İKN)</label><input id="eN" placeholder="2026/2132118"><label>Tür</label><select id="eR"><option>Yapım İşi</option><option>Mal Alımı</option><option>Hizmet Alımı</option></select>
+      <div class="yanyana"><button class="dugme tam" id="eK">Devam: teklifleri gir</button></div>`, (p, kapat) => {
+      p.querySelector('#eK').onclick = async () => { try { const g = k => p.querySelector(k).value.trim();
+        const r = await api('/ihale', {yontem: 'POST', govde: {ad: g('#eA'), idare: g('#eI'), il: g('#eL'), tarih: g('#eT'), ikn: g('#eN'), tur: g('#eR')}}); kapat();
+        sonucGir({id: r.id, ad: g('#eA')}); } catch(e){ toast(e.message); } }; });
+  }
+  // tutanak satırı: "1 - FİRMA ADI   15.238.500,00   59,86%"
+  function teklifSatirlari(metin){
+    const out = [];
+    for (let l of String(metin).split(/\n+/)){ l = l.replace(/\s+/g, ' ').trim(); if (!l) continue;
+      const m = l.match(/^(?:\d{1,3}\s*[-.)]\s*)?(.+?)\s+((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d{1,2})?)\s*(?:TL)?\s*(?:%?\s*\d{1,3}[.,]\d{1,2}\s*%?)?$/i);
+      if (m && /[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(m[1])){ const t = sayiOku(m[2].replace(/\s/g, '.')); if (t > 1000) out.push({firma: m[1].replace(/[|_]+/g, ' ').trim(), teklif: t}); } }
+    return out;
+  }
+  function sonucGir(x){
+    let satirlar = [];
+    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Sonuç ve teklifleri gir</h2><p class="alt-baslik" translate="no">${kacis(x.ad)}</p>
+      <div class="satir"><div><label>Yaklaşık maliyet (TL)</label><input id="sY" inputmode="decimal" placeholder="37.965.100,00"></div><div><label>İş grubu (N)</label><select id="sN"><option value="1">Bina, elektrik, mekanik (1,00)</option><option value="1.2">Diğer yapım işleri (1,20)</option></select></div></div>
+      <div class="yanyana" style="flex-wrap:wrap"><button class="dugme" id="sO">📷 Tutanaktan oku</button><button class="dugme ikincil" id="sP">📋 Metin yapıştır</button><button class="dugme ikincil" id="sE">+ Satır</button></div>
+      <div id="sL"></div><div id="sH" class="not"></div>
+      <div class="satir"><div><label>Kazanan firma (biliniyorsa)</label><input id="sK"></div><div><label>Sözleşme bedeli</label><input id="sB" inputmode="decimal"></div></div>
+      <label>Not</label><input id="sA" placeholder="Ör. 38. madde açıklaması istendi">
+      <div class="yanyana"><button class="dugme tam" id="sG">Kaydet ve paylaş</button></div>
+      <p class="not">Yalnız gerçek tutanak bilgilerini gir. Yanlış ya da uydurma bilgi şikâyetle kaldırılır.</p></div>`;
+    $('.geri').onclick = () => ihaleDetay(x.id);
+    const ciz = () => { const ym = sayiOku($('#sY').value), n = +$('#sN').value;
+      $('#sL').innerHTML = satirlar.map((s, i) => `<div style="display:flex;gap:6px;margin-top:6px"><input data-i="${i}" data-k="firma" value="${kacis(s.firma)}" placeholder="Firma" style="flex:2" translate="no"><input data-i="${i}" data-k="teklif" value="${s.teklif ? s.teklif.toLocaleString('tr-TR', {minimumFractionDigits: 2}) : ''}" inputmode="decimal" placeholder="Teklif" style="flex:1.3"><button data-x="${i}" class="dugme ikincil" style="padding:6px 10px">✕</button></div>`).join('');
+      $('#sL').querySelectorAll('input').forEach(i => i.onchange = () => { const s = satirlar[+i.dataset.i]; s[i.dataset.k] = i.dataset.k === 'teklif' ? sayiOku(i.value) : i.value; hesap(); });
+      $('#sL').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { satirlar.splice(+b.dataset.x, 1); ciz(); }); hesap(); };
+    const hesap = () => { const ym = sayiOku($('#sY').value), T = satirlar.map(s => s.teklif).filter(t => t > 0), sd = ym ? sinirDeger(T, ym, +$('#sN').value) : null;
+      $('#sH').textContent = `${T.length} teklif${T.length ? ' · en düşük ' + tl(Math.min(...T)) : ''}${sd ? ' · sınır değer ' + tl(sd) : ym && T.length < 2 ? ' · sınır değer için en az 2 teklif' : ''}`; };
+    $('#sY').oninput = hesap; $('#sN').onchange = hesap;
+    $('#sE').onclick = () => { satirlar.push({firma: '', teklif: 0}); ciz(); };
+    $('#sP').onclick = () => perde(`<h2>Teklif listesini yapıştır</h2><p class="alt-baslik">Her satırda firma ve teklif olsun. Ör: 1 - ERCAN SÜLEYMANOĞLU 15.238.500,00 59,86%</p><textarea id="yM" rows="10" style="width:100%"></textarea><div class="yanyana"><button class="dugme tam" id="yK">Ekle</button></div>`, (p, kapat) => {
+      p.querySelector('#yK').onclick = () => { const L = teklifSatirlari(p.querySelector('#yM').value); kapat(); satirlar.push(...L); ciz(); toast(L.length + ' teklif eklendi; kontrol et'); }; });
+    $('#sO').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { const f = i.files[0]; if (!f) return;
+      const bekle = perde(`<h2>Tutanak okunuyor…</h2><p class="alt-baslik" id="oD">Hazırlanıyor</p>`, () => {}); bekle.onclick = null;
+      try { const D = await import('./dosyalar.mjs'); const r = await D.ocr(f, (m, o) => { const e = bekle.querySelector('#oD'); if (e) e.textContent = m + (o ? ' %' + Math.round(o * 100) : ''); });
+        const L = teklifSatirlari(r.metin); bekle.remove(); satirlar.push(...L); ciz(); toast(L.length ? L.length + ' teklif okundu; firma adlarını ve tutarları kontrol et' : 'Tutanaktan teklif okunamadı; net, düz bir fotoğraf dene ya da elle gir');
+      } catch(e){ bekle.remove(); toast('Yazı tanıma için internet gerekiyor'); } }; i.click(); };
+    $('#sG').onclick = async () => { const T = satirlar.filter(s => s.firma && s.teklif > 0); if (!T.length) return toast('En az bir teklif gir');
+      try { const r = await api('/ihale/' + encodeURIComponent(x.id) + '/sonuc', {yontem: 'POST', govde: {ym: sayiOku($('#sY').value), n: +$('#sN').value, teklifler: T, kazanan: $('#sK').value, bedel: sayiOku($('#sB').value), aciklama: $('#sA').value}});
+        const son = depo.al('odulSon', 0) || 0; if (Date.now() - son > 7 * 864e5){ depo.koy('odulSon', Date.now()); depo.koy('odulBitis', Date.now() + 7 * 864e5); toast('Teşekkürler! 7 gün Usta Paketi açıldı'); } else toast('Teşekkürler, sonuç paylaşıldı');
+        ihaleDetay(x.id); } catch(e){ toast(e.message); } };
+    satirlar.push({firma: '', teklif: 0}); ciz();
+  }
+  async function firmaGor(ad){
+    if (!Paket.aktif) return kilit('Firma analizi');
+    try { const v = await api('/firma?ad=' + encodeURIComponent(ad), {giris: false}); const L = v.liste;
+      const kaz = L.filter(r => r.kazanan ? r.kazanan === v.ad : r.sd ? false : r.sira === 1).length, tz = L.filter(r => r.ym).map(r => 1 - r.teklif / r.ym);
+      perde(`<h2 translate="no">${kacis(v.ad)}</h2><p class="alt-baslik">${L.length} ihaleye teklif verdi · ${kaz} kazandı${tz.length ? ' · ortalama tenzilat ' + yuzde(tz.reduce((a, b) => a + b, 0) / tz.length * 100) : ''}</p>
+        ${L.map(r => `<div data-ih="${kacis(r.ihale)}" style="padding:8px 0;border-bottom:1px solid var(--cizgi);cursor:pointer"><b translate="no" style="font-size:14px">${kacis(r.ad)}</b><div class="not" style="margin:2px 0 0">${[r.il, r.sira + '. / ' + r.sayi, tl(r.teklif), r.ym ? 'tenzilat ' + yuzde((1 - r.teklif / r.ym) * 100) : '', r.kazanan === v.ad ? '🏆 kazandı' : ''].filter(Boolean).map(kacis).join(' · ')}</div></div>`).join('') || '<p class="not">Kayıt yok.</p>'}`, (p, kapat) => {
+        p.querySelectorAll('[data-ih]').forEach(d => d.onclick = () => { kapat(); ihaleDetay(d.dataset.ih); }); });
+    } catch(e){ toast(e.message); }
   }
 
   /* ---------- Profil ---------- */

@@ -138,7 +138,7 @@ async function ocrIsci(durum){
   _ocr = await Ts.createWorker(['tur', 'eng'], 1, {logger: m => { if (m.status === 'recognizing text') durum('Yazı okunuyor', m.progress); else if (/loading/.test(m.status)) durum('Dil dosyası indiriliyor', m.progress); }});
   return _ocr;
 }
-async function ocr(kaynak, durum){ // kaynak: canvas | Blob
+export async function ocr(kaynak, durum){ // kaynak: canvas | Blob
   const w = await ocrIsci(durum), r = await w.recognize(kaynak, {}, {text: true, blocks: true});
   const kelimeler = [];
   for (const b of r.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) for (const k of l.words || [])

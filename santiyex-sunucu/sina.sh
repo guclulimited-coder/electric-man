@@ -30,5 +30,11 @@ j -X POST -H "Authorization: Bearer $K1" $A/sikayet -d '{"tur":"konu","hedef":"1
 echo "== yapay zekâ denetim taraması (yerelde yapay zekâ yok, bekleyen sayılır)"; j -X POST -H "X-Yonetici: deneme" $A/denetim/tara; j -X POST -H "X-Yonetici: yanlis" $A/denetim/tara
 echo "== klasör incelemesi (yerelde yapay zekâ yok, boş metin)"; j -X POST $A/incele -d "{\"baslik\":\"deneme\",\"ozet\":\"Kablolar: NYM 3x2,5\"}"
 echo "== ihale (ilan.gov.tr)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
+echo "== ihale sonucu ve teklifler"
+IH=$(curl -s -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $K1" $A/ihale -d '{"ad":"Deneme sondaj kuyusu yapım işi","idare":"Deneme Belediyesi","il":"MANİSA","ikn":"2026/999","tarih":"27.11.2026"}' | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])"); echo "ihale $IH"
+j -X POST -H "Authorization: Bearer $K1" $A/ihale/$IH/sonuc -d '{"ym":37965100,"n":1,"teklifler":[{"firma":"Ercan Süleymanoğlu","teklif":15238500},{"firma":"Ümit Yılmaz","teklif":23967500},{"firma":"Han Sondaj","teklif":24388970},{"firma":"Göksel Poyraz","teklif":26338500}]}'
+curl -s "$A/ihale/$IH" | head -c 600; echo
+curl -s "$A/firma?ad=%C3%9Cmit%20Y%C4%B1lmaz" | head -c 400; echo
+curl -s "$A/ihale?sonuclu=1" | head -c 300; echo
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true

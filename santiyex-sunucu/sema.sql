@@ -37,3 +37,13 @@ CREATE TABLE IF NOT EXISTS sayac (anahtar TEXT PRIMARY KEY, deger INTEGER NOT NU
 
 -- yapay zekâ denetim kaydı: şikâyet edilen her içeriğin son inceleme sonucu
 CREATE TABLE IF NOT EXISTS denetim (tur TEXT NOT NULL, hedef TEXT NOT NULL, sonuc TEXT NOT NULL, zaman INTEGER NOT NULL, PRIMARY KEY(tur, hedef));
+
+-- ihale sonuçları ve teklif listeleri (kullanıcıların tutanaktan girdiği; 29 Kasım 2026)
+CREATE TABLE IF NOT EXISTS ihale_sonuc (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ihale TEXT NOT NULL, kid TEXT NOT NULL, ym REAL, n REAL DEFAULT 1, sd REAL, kazanan TEXT DEFAULT '', bedel REAL,
+  sayi INTEGER DEFAULT 0, aciklama TEXT DEFAULT '', sikayet INTEGER DEFAULT 0, gizli INTEGER DEFAULT 0, zaman INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ihale_sonuc_ihale ON ihale_sonuc(ihale);
+CREATE TABLE IF NOT EXISTS ihale_teklif (sonuc INTEGER NOT NULL, sira INTEGER NOT NULL, firma TEXT NOT NULL, teklif REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS ihale_teklif_sonuc ON ihale_teklif(sonuc);
+CREATE INDEX IF NOT EXISTS ihale_teklif_firma ON ihale_teklif(firma);
