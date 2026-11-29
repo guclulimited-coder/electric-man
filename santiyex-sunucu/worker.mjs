@@ -258,7 +258,7 @@ Kurallar:
 - Sorti pozları (35.160) boru, iletken, buat ve kasayı kapsar; prizin ve anahtarın kendisi (35.185) ayrıca eklenir, armatür (35.170) ayrıca eklenir.
 - Normal priz sembolü: normal priz sortisi + gömme topraklı priz. "Güvenlik hatlı priz sortisi" yalnız UPS/kesintisiz hat prizleri için. Etanj/ıslak hacim: etanj priz.
 - Aydınlatma sembolü: aydınlatma sortisi + uygun armatür. Anahtar sembolü: yalnız anahtarın kendisi (sorti lambada sayılır).
-- Kablo/hat katmanı uzunluğu: besleme/linye hattıysa uygun kablo pozu, çarpan 1.10-1.15 (fire, dikey çıkış). Sorti hatlarıysa sorti fiyatına dahildir: malzemeDegil=true.
+- Kablo/hat katmanı uzunluğu: besleme/linye/kolon hattıysa (FEED, LINYE, KOLON, BESLEME, SUB-MAIN) uygun kablo pozu, çarpan 1.10-1.15 (fire, dikey çıkış). Sorti/devre hatlarıysa (CIRC, CIRCUIT, SORTI, priz/aydınlatma devre çizgileri) sorti fiyatına dahildir: malzemeDegil=true, gerekçe 'sorti fiyatına dahil'.
 - Ok, yazı, açıklama, faz işareti (SPHASE gibi), ölçü, pafta, mobilya, mimari katmanlar malzeme değildir: malzemeDegil=true.
 - Emin değilsen pozlar boş bırak ve gerekçede ne gerektiğini yaz.
 - gerekce: en fazla 15 kelime, Türkçe.
