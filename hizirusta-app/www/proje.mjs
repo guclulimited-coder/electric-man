@@ -19,9 +19,18 @@ const VT = {
   veriKoy(v){ return this.is('veri', 'readwrite', s => s.put(v)); },
   dosya(id){ return this.is('dosya', 'readonly', s => s.get(id)); },
   dosyaKoy(v){ return this.is('dosya', 'readwrite', s => s.put(v)); },
-  async sil(id){ await this.is('ozet', 'readwrite', s => s.delete(id)); await this.is('veri', 'readwrite', s => s.delete(id)); await this.is('dosya', 'readwrite', s => s.delete(id)); }
+  async sil(id){ await this.is('ozet', 'readwrite', s => s.delete(id)); await this.is('veri', 'readwrite', s => { s.delete(IDBKeyRange.bound(id + '#', id + '#\uffff')); return s.delete(id); }); await this.is('dosya', 'readwrite', s => s.delete(id)); }
 };
 
+// PDF projeleri: sayfa resim olarak arkaya konur, ölçüm ve notlar aynı araçlarla yapılır (pdf.js, Apache 2.0)
+let _pj = null;
+async function PDFJS(){ if (!_pj){ _pj = await import('./vendor/pdfjs/pdf.min.mjs'); _pj.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href; } return _pj; }
+async function resimKucult(f, en = 1280){
+  const u = URL.createObjectURL(f);
+  try { const i = await new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = no; m.src = u; });
+    const k = Math.min(1, en / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .75); } finally { URL.revokeObjectURL(u); }
+}
 const YOL = new WeakMap(); // çizim -> renk başına Path2D (IndexedDB'ye yazılmaz)
 const BOYUT = n => n > 1048576 ? (n / 1048576).toFixed(2).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const TARIH = t => new Date(t).toLocaleString('tr-TR', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
@@ -280,22 +289,49 @@ export function kur(o){
   }
 
   /* ---------- görüntüleyici ---------- */
-  async function ac(id){
+  async function pdfSayfa(p, sayfa){
+    const kayit = await VT.dosya(p.id); if (!kayit){ toast('Dosya bulunamadı'); return null; }
+    const bekle = perde(`<h2>PDF açılıyor…</h2><p class="alt-baslik">${kacis(p.ad)}</p>`, () => {}); bekle.onclick = null;
+    try {
+      const pj = await PDFJS(), doc = await pj.getDocument({data: new Uint8Array(await kayit.blob.arrayBuffer()), standardFontDataUrl: new URL('./vendor/pdfjs/standard_fonts/', import.meta.url).href, isEvalSupported: false}).promise;
+      bekle.remove();
+      let no = sayfa || 1;
+      if (!sayfa && doc.numPages > 1){ no = await sayfaSor(doc, p); if (!no) return null; }
+      const page = await doc.getPage(no), vp = page.getViewport({scale: 1}), k = Math.min(4, 3000 / Math.max(vp.width, vp.height)), v2 = page.getViewport({scale: k});
+      const base = document.createElement('canvas'); base.width = Math.ceil(v2.width); base.height = Math.ceil(v2.height);
+      const bx = base.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, base.width, base.height); await page.render({canvasContext: bx, viewport: v2}).promise;
+      return {doc, page, no, N: doc.numPages, W: vp.width, H: vp.height, base};
+    } catch(e){ bekle.remove(); console.error(e); toast('PDF açılamadı'); return null; }
+  }
+  function sayfaSor(doc, p){
+    return new Promise(ok => perde(`<h2>${kacis(p.ad)}</h2><p class="alt-baslik">${doc.numPages} sayfa. Açılacak sayfayı seç.</p><div class="izgara" id="sKut">${Array.from({length: doc.numPages}, (_, i) => `<button class="secim" data-n="${i + 1}" style="align-items:center"><canvas width="150" height="110" style="width:100%;background:#fff;border-radius:6px"></canvas><b>Sayfa ${i + 1}</b></button>`).join('')}</div>`, (pp, k2) => {
+      pp.onclick = e => { if (e.target === pp){ k2(); ok(null); } };
+      pp.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { k2(); ok(+b.dataset.n); });
+      (async () => { for (const b of pp.querySelectorAll('[data-n]')){ if (!pp.isConnected) return; try { const s2 = await doc.getPage(+b.dataset.n), c = b.querySelector('canvas'), v0 = s2.getViewport({scale: 1}), k = Math.min(150 / v0.width, 110 / v0.height); const v1 = s2.getViewport({scale: k}); c.width = Math.ceil(v1.width); c.height = Math.ceil(v1.height); await s2.render({canvasContext: c.getContext('2d'), viewport: v1}).promise; } catch(e){} } })();
+    }));
+  }
+
+  async function ac(id, sayfa){
     const ozetler0 = await VT.liste(), p0 = ozetler0.find(q => q.id === id);
-    if (p0 && p0.tur === 'pdf') return pdfAc(p0);
+    let arka = null;
+    if (p0 && p0.tur === 'pdf'){ arka = await pdfSayfa(p0, sayfa); if (!arka) return; }
     if (p0 && p0.tur === 'ham'){
       const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" id="hDurum">${kacis(p0.ad)}</p>`, () => {}); bekle.onclick = null;
       try { await hamCevir(p0, m => { const x = bekle.querySelector('#hDurum'); if (x) x.textContent = m; }); bekle.remove(); }
       catch(e){ bekle.remove(); return toast(HATA(e)); }
     }
-    const [ozetler, v] = await Promise.all([VT.liste(), VT.veri(id)]);
+    const vid = arka ? id + '#' + arka.no : id;
+    const [ozetler, v0] = await Promise.all([VT.liste(), VT.veri(vid)]);
+    const v = arka ? (v0 || {id: vid, notlar: []}) : v0;
+    if (arka) v.d = {cizgiler: [], yazilar: [], katmanlar: [], sinir: [0, 0, arka.W, arka.H], birim: 4};
     const p = ozetler.find(q => q.id === id); if (!p || !v) return toast('Proje bulunamadı');
     p.acilis = Date.now(); VT.ozet(p);
     const d = v.d; d.katmanBilgi = d.katmanBilgi || {};
     const gizli = new Set(Object.entries(d.katmanBilgi).filter(([, b]) => b.gizli).map(([k]) => k));
     const notlar = v.notlar || [], geriY = [], ileriY = [];
     const birimM = () => (D.METRE[S.birim] || .001) * S.kal;
-    const S = {arac: 'kaydir', kat: 'olcum', renk: '#ffcc00', kalin: 3, birim: d.birim && D.METRE[d.birim] ? d.birim : (Math.max(d.sinir[2] - d.sinir[0], d.sinir[3] - d.sinir[1]) > 2000 ? 4 : 6), kal: v.kal || 1, nokta: [], degisti: false};
+    const S = {arac: 'kaydir', kat: 'olcum', renk: '#ffcc00', kalin: 3, birim: d.birim && D.METRE[d.birim] ? d.birim : (Math.max(d.sinir[2] - d.sinir[0], d.sinir[3] - d.sinir[1]) > 2000 ? 4 : 6), kal: v.kal || (arka ? 0.35278 * 100 : 1), nokta: [], degisti: false, karsi: null};
+    if (arka) S.renk = '#ff3b30';
     const uclar = []; for (const c of d.cizgiler){ if (c.merkez){ uclar.push(c.merkez); continue; } uclar.push(c.p[0], c.p[c.p.length - 1]); if (c.p.length < 40) for (const q of c.p) uclar.push(q); }
 
     const kap = document.createElement('div');
@@ -334,7 +370,7 @@ export function kur(o){
     /* araç kümeleri */
     const KUMELER = {
       olcum: [['kaydir', 'Kaydır'], ['uzunluk', 'Uzunluk'], ['guzergah', 'Güzergâh'], ['alan', 'Alan'], ['aci', 'Açı'], ['olcek', 'Ölçek'], ['aktar', 'Kabloya aktar']],
-      aciklama: [['kalem', 'Kalem'], ['yazi', 'Yazı'], ['ok', 'Ok'], ['bulut', 'Bulut'], ['sil', 'Silgi']],
+      aciklama: [['foto', 'Fotoğraf'], ['kalem', 'Kalem'], ['yazi', 'Yazı'], ['ok', 'Ok'], ['bulut', 'Bulut'], ['sil', 'Silgi']],
       ciz: [['cizgi', 'Çizgi'], ['dikdortgen', 'Dikdörtgen'], ['daire', 'Daire'], ['boyut', 'Ölçü çizgisi']],
       katman: [], renk: []
     };
@@ -367,7 +403,7 @@ export function kur(o){
       if (t === 'aktar'){ const son = [...notlar].reverse().find(n => n.tur === 'guzergah' || n.tur === 'uzunluk'); if (!son) return toast('Önce bir uzunluk veya güzergâh ölç'); kapat(); hesapAc('kesit', {L: Math.ceil(D.uzunluk(son.p) * birimM())}); return; }
       if (t === 'olcek'){ toast('Ölçüsü bilinen bir çizginin iki ucuna dokun'); }
       S.arac = t; S.nokta = []; altCiz(); ciz();
-      const ipucu = {uzunluk: 'İki noktaya dokun', guzergah: 'Köşelere dokun, bitirmek için ✓', alan: 'Köşelere dokun, kapatmak için ✓', aci: 'Üç noktaya dokun: kol, köşe, kol', kalem: 'Parmağınla çiz', yazi: 'Yazının yerine dokun', ok: 'Başlangıç ve uç noktasına dokun', bulut: 'Bulutun iki köşesine dokun', sil: 'Silinecek notun üstüne dokun', cizgi: 'İki noktaya dokun', dikdortgen: 'İki köşeye dokun', daire: 'Merkeze, sonra kenara dokun', boyut: 'Ölçünün iki ucuna dokun'}[t];
+      const ipucu = {uzunluk: 'İki noktaya dokun', guzergah: 'Köşelere dokun, bitirmek için ✓', alan: 'Köşelere dokun, kapatmak için ✓', aci: 'Üç noktaya dokun: kol, köşe, kol', kalem: 'Parmağınla çiz', yazi: 'Yazının yerine dokun', foto: 'Fotoğrafın konacağı yere dokun', ok: 'Başlangıç ve uç noktasına dokun', bulut: 'Bulutun iki köşesine dokun', sil: 'Silinecek notun üstüne dokun', cizgi: 'İki noktaya dokun', dikdortgen: 'İki köşeye dokun', daire: 'Merkeze, sonra kenara dokun', boyut: 'Ölçünün iki ucuna dokun'}[t];
       if (ipucu) bilgi(ipucu, 2500);
     };
     let bilgiZ = 0; const bilgi = (m, sure) => { const b = kap.querySelector('#czB'); b.textContent = m || ''; clearTimeout(bilgiZ); if (sure) bilgiZ = setTimeout(() => { b.textContent = ''; ciz(); }, sure); };
@@ -385,6 +421,8 @@ export function kur(o){
           if (n.p.length > 2){ const m2 = D.alan(n.p) * birimM() ** 2, c2 = [P.reduce((t, q) => t + q[0], 0) / P.length, P.reduce((t, q) => t + q[1], 0) / P.length]; etiket(sayi(m2, 2) + ' m² · çevre ' + yazOlcu(D.uzunluk([...n.p, n.p[0]]) * birimM()), c2); } break; }
         case 'aci': cizgi(P); if (n.p.length === 3){ const [a, b, c] = n.p, a1 = Math.atan2(a[1] - b[1], a[0] - b[0]), a2 = Math.atan2(c[1] - b[1], c[0] - b[0]); let derece = Math.abs((a2 - a1) * 180 / Math.PI); if (derece > 180) derece = 360 - derece; etiket(sayi(derece, 1) + '°', P[1]); } break;
         case 'kalem': cizgi(P); break;
+        case 'foto': if (P.length){ const [a, b] = P[0]; cx.beginPath(); cx.moveTo(a - 7, b - 9); cx.lineTo(a, b); cx.lineTo(a + 7, b - 9); cx.fill(); cx.beginPath(); cx.arc(a, b - 16, 14, 0, 7); cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke();
+          cx.fillStyle = '#fff'; cx.font = '14px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('📷', a, b - 16); if (n.t) etiket(n.t, [a, b - 32]); } break;
         case 'cizgi': cizgi(P); break;
         case 'dikdortgen': if (P.length === 2){ const [a, b] = P; cx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); } break;
         case 'daire': if (P.length === 2){ cx.beginPath(); cx.arc(P[0][0], P[0][1], Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), 0, 7); cx.stroke(); } break;
@@ -400,13 +438,32 @@ export function kur(o){
     };
     let cizBekle = false;
     function ciz(){ if (cizBekle || !g) return; cizBekle = true; requestAnimationFrame(() => { cizBekle = false;
-      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#000'; cx.fillRect(0, 0, tv.width, tv.height); cx.restore();
-      cizimiCiz(cx, d, g, W, H, gizli, false);
+      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = arka ? '#3a3f4b' : '#000'; cx.fillRect(0, 0, tv.width, tv.height); cx.restore();
+      if (arka) arkaCiz();
+      cizimiCiz(cx, S.karsi ? S.karsi.d : d, g, W, H, S.karsi ? new Set() : gizli, false);
       for (const n of notlar) notCiz(n);
       if (S.nokta.length) notCiz({tur: S.arac === 'olcek' ? 'uzunluk' : S.arac, p: S.nokta, renk: S.arac === 'olcek' ? '#34c759' : S.renk, kalin: S.kalin}, true);
       if (S.pencere){ const [a, b] = S.pencere; cx.save(); cx.strokeStyle = '#2ec4c4'; cx.setLineDash([6, 4]); cx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); cx.restore(); }
       dugmeler();
     }); }
+    // PDF sayfası: önce hazır resim, yakınlaşınca görünen bölge keskin olarak yeniden çizilir
+    let netZ = 0;
+    const arkaCiz = () => {
+      const h = arka.hi;
+      if (h && h.s === g.s && h.ox === g.ox && h.oy === g.oy && h.cw === tv.width && h.ch === tv.height){ cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(h.c, 0, 0); cx.restore(); return; }
+      const x0 = g.ox, y0 = g.oy - arka.H * g.s, w = arka.W * g.s, hh = arka.H * g.s, dp = Math.min(3, devicePixelRatio || 1);
+      cx.fillStyle = '#fff'; cx.fillRect(x0, y0, w, hh); cx.drawImage(arka.base, x0, y0, w, hh);
+      if (w * dp > arka.base.width * 1.15 && w * dp < 60000) netlestir();
+    };
+    const netlestir = () => { clearTimeout(netZ); netZ = setTimeout(async () => {
+      const dp = Math.min(3, devicePixelRatio || 1), an = {s: g.s, ox: g.ox, oy: g.oy, cw: tv.width, ch: tv.height};
+      if (arka.gorev) try { arka.gorev.cancel(); } catch(e){}
+      const c = document.createElement('canvas'); c.width = tv.width; c.height = tv.height; const x = c.getContext('2d');
+      x.fillStyle = '#3a3f4b'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.fillRect(g.ox * dp, (g.oy - arka.H * g.s) * dp, arka.W * g.s * dp, arka.H * g.s * dp);
+      const gorev = arka.page.render({canvasContext: x, viewport: arka.page.getViewport({scale: g.s * dp}), transform: [1, 0, 0, 1, g.ox * dp, (g.oy - arka.H * g.s) * dp]}); arka.gorev = gorev;
+      try { await gorev.promise; } catch(e){ return; }
+      if (g.s === an.s && g.ox === an.ox && g.oy === an.oy){ arka.hi = {c, ...an}; ciz(); }
+    }, 220); };
     const dugmeler = () => { kap.querySelector('[data-i="geri"]').disabled = !geriY.length; kap.querySelector('[data-i="ileri"]').disabled = !ileriY.length; kap.querySelector('[data-i="kaydet"]').classList.toggle('on', S.degisti); };
     const ekle = n => { notlar.push(n); geriY.push({tur: 'ekle', n}); ileriY.length = 0; S.degisti = true; ciz(); };
     const bitir = () => {
@@ -414,9 +471,21 @@ export function kur(o){
       if (S.arac === 'alan' && S.nokta.length > 2) ekle({tur: 'alan', p: S.nokta, renk: S.renk, kalin: S.kalin});
       S.nokta = []; bilgi(''); ciz();
     };
+    const fotoEkle = q => perde(`<h2>Fotoğraf ekle</h2><p class="alt-baslik">Fotoğraf bu noktaya iğne olarak eklenir.</p><label>Açıklama</label><input id="fA" placeholder="Örn. pano kapağı eksik"><div class="yanyana"><button class="dugme" id="fK">📷 Çek</button><button class="dugme ikincil" id="fG">Galeriden</button></div>`, (pp, k2) => {
+      const al = cek => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; if (cek) i.setAttribute('capture', 'environment');
+        i.onchange = async () => { const f = i.files[0]; if (!f) return; const t2 = pp.querySelector('#fA').value.trim(); try { const img = await resimKucult(f); k2(); ekle({tur: 'foto', p: [q], img, t: t2, tarih: Date.now(), renk: '#ff3b30'}); toast('Fotoğraf eklendi'); } catch(e){ toast('Fotoğraf okunamadı'); } };
+        i.click(); };
+      pp.querySelector('#fK').onclick = () => al(true); pp.querySelector('#fG').onclick = () => al(false); });
+    const fotoGoster = n => perde(`<img src="${n.img}" style="width:100%;border-radius:12px;display:block"><h2 style="margin-top:10px">${kacis(n.t || 'Fotoğraf')}</h2><p class="alt-baslik">${n.tarih ? TARIH(n.tarih) : ''}</p><div class="yanyana"><button class="dugme ikincil" id="fS" style="color:var(--kotu)">Sil</button><button class="dugme" id="fT">Kapat</button></div>`, (pp, k2) => {
+      pp.querySelector('#fT').onclick = k2;
+      pp.querySelector('#fS').onclick = () => { k2(); const i = notlar.indexOf(n); if (i < 0) return; notlar.splice(i, 1); geriY.push({tur: 'sil', n}); ileriY.length = 0; S.degisti = true; ciz(); };
+    });
     const IKI = {uzunluk: 1, ok: 1, bulut: 1, cizgi: 1, dikdortgen: 1, daire: 1, boyut: 1};
     const dokun = q => {
-      const t = S.arac; if (t === 'kaydir' || t === 'kalem') return;
+      const t = S.arac;
+      if (t === 'kaydir'){ const [c0, e0] = ekr(q), f = [...notlar].reverse().find(n => n.tur === 'foto' && (([a, b]) => Math.hypot(a - c0, b - 16 - e0) < 28)(ekr(n.p[0]))); if (f) fotoGoster(f); return; }
+      if (t === 'kalem') return;
+      if (t === 'foto') return fotoEkle(q);
       if (t === 'sil'){ const s = [...notlar].reverse().find(n => n.p.some(p2 => { const [a, b] = ekr(p2), [c, e] = ekr(q); return Math.hypot(a - c, b - e) < 24; })); if (s){ notlar.splice(notlar.indexOf(s), 1); geriY.push({tur: 'sil', n: s}); ileriY.length = 0; S.degisti = true; ciz(); } return; }
       if (t === 'yazi') return perde(`<h2>Yazı ekle</h2><input id="yT" placeholder="Not yaz"><div class="yanyana"><button class="dugme tam" id="yE">Ekle</button></div>`, (pp, k2) => { setTimeout(() => pp.querySelector('#yT').focus(), 50); pp.querySelector('#yE').onclick = () => { const v2 = pp.querySelector('#yT').value.trim(); k2(); if (v2) ekle({tur: 'yazi', p: [q], t: v2, renk: S.renk, boy: 16, olcek: g.s}); }; });
       if (t !== 'kalem'){ const y = D.yapis(uclar, q[0], q[1], 16 / g.s); if (y) q = y; }
@@ -465,16 +534,18 @@ export function kur(o){
     const ileriAl = () => { const s = ileriY.pop(); if (!s) return; if (s.tur === 'ekle') notlar.push(s.n); else notlar.splice(notlar.indexOf(s.n), 1); geriY.push(s); S.degisti = true; ciz(); };
     const disaAktar = async tur => {
       const yuk = 2400, oran = W / H, cw = oran >= 1 ? yuk : Math.round(yuk * oran), ch = oran >= 1 ? Math.round(yuk / oran) : yuk;
-      const c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; const x2 = c2.getContext('2d'); x2.fillStyle = '#000'; x2.fillRect(0, 0, cw, ch);
+      const c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; const x2 = c2.getContext('2d'); x2.fillStyle = arka ? '#fff' : '#000'; x2.fillRect(0, 0, cw, ch);
       const k = cw / W, g2 = {s: g.s * k, ox: g.ox * k, oy: g.oy * k};
-      cizimiCiz(x2, d, g2, cw, ch, gizli, false);
+      if (arka) x2.drawImage(arka.base, g2.ox, g2.oy - arka.H * g2.s, arka.W * g2.s, arka.H * g2.s);
+      cizimiCiz(x2, S.karsi ? S.karsi.d : d, g2, cw, ch, S.karsi ? new Set() : gizli, false);
       const eskiCx = cx, eskiG = g; // notları da aynı ölçekle çiz
       const ekr2 = ([X, Y]) => [X * g2.s + g2.ox, -Y * g2.s + g2.oy];
       x2.save(); x2.scale(1, 1); for (const n of notlar){ x2.save(); x2.strokeStyle = x2.fillStyle = n.renk; x2.lineWidth = (n.kalin || 3) * k; x2.lineCap = x2.lineJoin = 'round'; const P2 = n.p.map(ekr2);
         if (['uzunluk', 'guzergah', 'kalem', 'cizgi', 'aci', 'ok', 'boyut', 'alan'].includes(n.tur)){ x2.beginPath(); P2.forEach((q, i) => i ? x2.lineTo(q[0], q[1]) : x2.moveTo(q[0], q[1])); if (n.tur === 'alan') x2.closePath(); x2.stroke(); }
         if (n.tur === 'dikdortgen' || n.tur === 'bulut'){ const [a, b] = P2; x2.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); }
+        if (n.tur === 'foto'){ x2.beginPath(); x2.arc(P2[0][0], P2[0][1] - 16 * k, 14 * k, 0, 7); x2.fill(); }
         if (n.tur === 'daire'){ x2.beginPath(); x2.arc(P2[0][0], P2[0][1], Math.hypot(P2[1][0] - P2[0][0], P2[1][1] - P2[0][1]), 0, 7); x2.stroke(); }
-        const et = n.tur === 'uzunluk' || n.tur === 'guzergah' || n.tur === 'boyut' ? yazOlcu(D.uzunluk(n.p) * birimM()) : n.tur === 'alan' ? sayi(D.alan(n.p) * birimM() ** 2, 2) + ' m²' : n.tur === 'yazi' ? n.t : '';
+        const et = n.tur === 'uzunluk' || n.tur === 'guzergah' || n.tur === 'boyut' ? yazOlcu(D.uzunluk(n.p) * birimM()) : n.tur === 'alan' ? sayi(D.alan(n.p) * birimM() ** 2, 2) + ' m²' : n.tur === 'yazi' || n.tur === 'foto' ? (n.t || '') : '';
         if (et){ x2.font = `700 ${16 * k}px system-ui`; x2.fillText(et, P2[P2.length - 1][0] + 6 * k, P2[P2.length - 1][1] - 6 * k); }
         x2.restore(); } x2.restore();
       const url = c2.toDataURL('image/jpeg', .9), ad = p.ad.replace(/[\\/:*?"<>|]/g, '-');
@@ -494,19 +565,56 @@ export function kur(o){
       if (i === 'sigdir'){ g = gorunumSigdir(d, W, H); return ciz(); }
       if (i === 'pencere'){ S.arac = 'pencere'; bilgi('Yakınlaştırılacak alanı parmağınla çerçevele', 2500); return; }
       if (i === 'tam'){ kap.classList.toggle('tam'); setTimeout(boyut, 30); return; }
-      if (i === 'daha') return perde(`<h2>${kacis(p.ad)}</h2><div class="secenekler" style="grid-template-columns:1fr"><button data-m="pdf">PDF olarak paylaş</button><button data-m="jpg">Resim olarak paylaş</button><button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="temizle" style="color:var(--kotu)">Bütün notları sil</button></div>
+      if (i === 'daha') return perde(`<h2>${kacis(p.ad)}</h2><div class="secenekler" style="grid-template-columns:1fr"><button data-m="pdf">PDF olarak paylaş</button><button data-m="jpg">Resim olarak paylaş</button>${arka && arka.N > 1 ? `<button data-m="sayfa">Başka sayfa aç (${arka.no}/${arka.N})</button>` : ''}${arka ? '<button data-m="dis">Telefonun PDF uygulamasıyla aç</button>' : `<button data-m="karsi">${S.karsi ? 'Karşılaştırmayı kapat' : 'Eski revizyonla karşılaştır'}</button>`}<button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="temizle" style="color:var(--kotu)">Bütün notları sil</button></div>
         <div class="not">Ölçüm birimi: ${D.BIRIM[S.birim] || 'mm'}${S.kal !== 1 ? ' · ölçek düzeltildi' : ''}</div>`, (pp, k2) => {
         pp.querySelectorAll('[data-m]').forEach(x => x.onclick = async () => { k2(); const m = x.dataset.m;
           if (m === 'pdf' || m === 'jpg') return disaAktar(m);
+          if (m === 'sayfa'){ if (S.degisti) await kaydet(true); window.removeEventListener('resize', boyut); kap.remove(); geriKanca = null; return ac(p.id); }
+          if (m === 'dis') return pdfAc(p);
+          if (m === 'karsi') return karsilastir();
           if (m === 'fav'){ p.fav = !p.fav; await VT.ozet(p); toast(p.fav ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'); }
           if (m === 'temizle'){ if (!notlar.length) return; geriY.push(...notlar.map(n => ({tur: 'sil', n}))); notlar.length = 0; S.degisti = true; ciz(); } }); });
     });
+    // revizyon karşılaştırma: bu çizim yeni, seçilen eski kabul edilir; çizgiler uçlarına göre eşleştirilir
+    const karsilastir = async () => {
+      if (S.karsi){ S.karsi = null; bilgi(''); return ciz(); }
+      const liste = (await VT.liste()).filter(q => q.id !== p.id && q.tur !== 'pdf').sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih));
+      if (!liste.length) return toast('Karşılaştırmak için önce eski revizyonu da projelere ekle');
+      perde(`<h2>Eski revizyonu seç</h2><p class="alt-baslik">Yeşil: yeni eklenen · Kırmızı: kaldırılan · Gri: değişmeyen</p><div class="secenekler" style="grid-template-columns:1fr">${liste.slice(0, 40).map(q => `<button data-r="${q.id}">${kacis(q.ad)}</button>`).join('')}</div>`, (pp, k2) => {
+        pp.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { k2();
+          const q = liste.find(x => x.id === b.dataset.r);
+          try { if (q.tur === 'ham') await hamCevir(q); } catch(e){ return toast('Eski çizim açılamadı'); }
+          const v2 = await VT.veri(q.id); if (!v2 || !v2.d) return toast('Eski çizim açılamadı');
+          const d2 = v2.d, tol = (Math.max(d.sinir[2] - d.sinir[0], d.sinir[3] - d.sinir[1]) / 20000) || 1;
+          const an = pts => { const f = z => Math.round(z[0] / tol) + ',' + Math.round(z[1] / tol), a = pts.map(f).join(';'), r = [...pts].reverse().map(f).join(';'); return a < r ? a : r; };
+          const A2 = new Set(d.cizgiler.map(c => an(c.p)));
+          let eski = d2.cizgiler, hiza = false;
+          const say = L => { let n = 0; for (const c of L) if (A2.has(an(c.p))) n++; return n; };
+          if (say(eski) < Math.min(eski.length, d.cizgiler.length) * .05){ // farklı konum ya da birimle çizilmiş: çerçeveye göre hizala
+            const s0 = d.sinir, s1 = d2.sinir, k = ((s0[2] - s0[0]) / ((s1[2] - s1[0]) || 1)) || 1;
+            const t = eski.map(c => ({...c, p: c.p.map(z => [(z[0] - s1[0]) * k + s0[0], (z[1] - s1[1]) * k + s0[1]])}));
+            if (say(t) > say(eski)){ eski = t; hiza = true; }
+          }
+          const B = new Set(eski.map(c => an(c.p))), cz = []; let yeni = 0, giden = 0;
+          for (const c of d.cizgiler){ const ayni = B.has(an(c.p)); if (!ayni) yeni++; cz.push({...c, r: ayni ? '#555b66' : '#34c759', k: ''}); }
+          for (const c of eski) if (!A2.has(an(c.p))){ giden++; cz.push({...c, r: '#ff3b30', k: ''}); }
+          const s0 = d.sinir, s1 = hiza ? d.sinir : d2.sinir;
+          S.karsi = {d: {cizgiler: cz, yazilar: [], katmanlar: [], sinir: [Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[2], s1[2]), Math.max(s0[3], s1[3])]}};
+          bilgi(`${q.ad} ile: ${yeni.toLocaleString('tr-TR')} yeni · ${giden.toLocaleString('tr-TR')} kaldırılan çizgi${hiza ? ' (konumlar hizalandı)' : ''}`); ciz();
+        }); });
+    };
     geriKanca = () => { if (kap.classList.contains('tam')){ kap.classList.remove('tam'); setTimeout(boyut, 30); return true; } if (S.nokta.length){ S.nokta = []; bilgi(''); ciz(); return true; } kapat(); return true; };
     window.addEventListener('resize', boyut);
     // ilk kurulum
     altCiz();
     requestAnimationFrame(boyut);
-    toast(`${d.katmanlar.length} katman · ${d.cizgiler.length.toLocaleString('tr-TR')} çizgi`);
+    if (arka){
+      toast(`Sayfa ${arka.no}/${arka.N}`);
+      if (!v.kal) perde(`<h2>Çizim ölçeği</h2><p class="alt-baslik">Ölçümlerin doğru çıkması için PDF'in ölçeğini seç. Emin değilsen "Ölçek" aracıyla bilinen bir ölçüyü işaretle.</p><div class="secenekler">${[20, 50, 100, 200, 500, 1000].map(o2 => `<button data-o="${o2}" class="${o2 === 100 ? 'on' : ''}">1/${o2}</button>`).join('')}</div><div class="yanyana"><button class="dugme ikincil" id="oB">Bilinen ölçüyle ayarla</button></div>`, (pp, k2) => {
+        pp.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.kal = 0.35278 * +b.dataset.o; S.birim = 4; S.degisti = true; k2(); kaydet(true); toast('Ölçek 1/' + b.dataset.o); });
+        pp.querySelector('#oB').onclick = () => { k2(); S.kat = 'olcum'; aracSec('olcek'); };
+      });
+    } else toast(`${d.katmanlar.length} katman · ${d.cizgiler.length.toLocaleString('tr-TR')} çizgi`);
   }
 
   let geriKanca = null;
@@ -531,7 +639,7 @@ const IKON = {
   a_kaydir: s('<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>'), a_uzunluk: s('<path d="M3 12h18M3 8v8M21 8v8"/>'),
   a_guzergah: s('<circle cx="5" cy="18" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="16" r="2"/><path d="M6.5 16.5l4-9M13.5 7.5l4.5 7"/>'), a_alan: s('<path d="M4 20L7 4l13 4-3 12z"/>'),
   a_aci: s('<path d="M4 20h16M4 20L16 6"/><path d="M10 20a6 6 0 0 0-2-4.5"/>'), a_olcek: s('<path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z"/>'),
-  a_aktar: s('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), a_kalem: s('<path d="M3 17c3-3 5 3 8 0s3-7 6-7 3 4 4 4"/>'), a_yazi: s('<path d="M4 6V4h16v2M9 20h6M12 4v16"/>'),
+  a_aktar: s('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'), a_kalem: s('<path d="M3 17c3-3 5 3 8 0s3-7 6-7 3 4 4 4"/>'), a_yazi: s('<path d="M4 6V4h16v2M9 20h6M12 4v16"/>'), a_foto: s('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>'),
   a_ok: s('<path d="M5 19L19 5M10 5h9v9"/>'), a_bulut: s('<path d="M7 18a4 4 0 0 1-.5-8A5 5 0 0 1 16 8a4 4 0 0 1 1 8z"/>'), a_sil: s('<path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="M6 12l7 7"/>'),
   a_cizgi: s('<path d="M4 20L20 4"/>'), a_dikdortgen: s('<rect x="3" y="6" width="18" height="12" rx="1"/>'), a_daire: s('<circle cx="12" cy="12" r="8"/>'), a_boyut: s('<path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/>')
 };
