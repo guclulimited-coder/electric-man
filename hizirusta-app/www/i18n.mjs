@@ -26,7 +26,10 @@ export async function baslat(){
   };
   window.__t = s => cevir(s) ?? s;
   const islenen = new WeakMap();
+  // translate="no" olan yerler (kullanıcının dosyaları, yazdığı metinler) çevrilmez
+  const dokunma = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !!(e && e.closest && e.closest('[translate="no"]')); };
   const dugum = n => {
+    if (dokunma(n)) return;
     if (n.nodeType === 3){
       if (islenen.get(n) === n.nodeValue) return;
       const y = cevir(n.nodeValue); if (y != null && y !== n.nodeValue){ n.nodeValue = y; } islenen.set(n, n.nodeValue); return;

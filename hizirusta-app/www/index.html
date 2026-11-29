@@ -85,6 +85,8 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
 @media print{
   body{background:#fff}header,nav.alt,main,.toast{display:none!important}
   #belge{display:block;color:#000;font:12pt/1.45 system-ui,sans-serif;padding:0}
+  #belge img.sayfa{display:block;width:100%;page-break-after:always;break-after:page}#belge .dosyaBaski table{font-size:9pt}#belge .dosyaBaski td{border:1px solid #bbb}
+  #dosyaGor{display:none!important}
   #belge table{width:100%;border-collapse:collapse;margin:14px 0}
   #belge th,#belge td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}
   #belge td.s,#belge th.s{text-align:right}
@@ -120,6 +122,7 @@ import * as T from './tarama.mjs';
 import * as H2 from './dxf.mjs';
 import * as R from './radar.mjs';
 import * as PRJ from './proje.mjs';
+import * as DSY from './dosyalar.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
 const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
@@ -159,7 +162,7 @@ const Reklam = {
 // Belge / PDF: telefonda Android yazdırma ekranı ("PDF olarak kaydet" seçeneğiyle), tarayıcıda print()
 function yazdir(ad){ if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'print', name: ad}).catch(() => toast('Belge açılamadı')); else print(); }
 // Telefonun geri tuşu: açık pencereyi kapat, değilse Hesaplar'a dön; Hesaplar'daysa uygulamadan çık
-window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.remove(); return true; } if (document.getElementById('cizici')) return PR.geri(); if (aktifSekme !== 'hesap' || !document.querySelector('#projeAc')){ git('hesap'); return true; } return false; };
+window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.remove(); return true; } if (typeof DS !== 'undefined' && DS.geri()) return true; if (document.querySelector('.geri') && !document.querySelector('#projeAc') && aktifSekme === 'hesap' && document.querySelector('[data-a]')){ hesapListesi(); return true; } if (document.getElementById('cizici')) return PR.geri(); if (aktifSekme !== 'hesap' || !document.querySelector('#projeAc')){ git('hesap'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
 function rozet(){ const r = $('#paketRozet'); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : 'Ücretsiz'; }
@@ -180,12 +183,13 @@ const v = id => parseFloat(String($('#' + id).value).replace(',', '.'));
 function hesapListesi(){
   ekran.innerHTML = `<div class="kart"><h2>Hesaplar</h2><p class="alt-baslik">Yönetmeliğe uygun hızlı hesaplar. Hepsi ücretsiz.</p>
   <button class="secim" id="projeAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📐</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Projeler (DWG / DXF)</b><span>Projeyi aç, ölç, not al, PDF olarak paylaş</span></span></button>
+  <button class="secim" id="dosyaAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📂</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Dosya araçları</b><span>PDF, Word, Excel çevir · birleştir · imzala · yazdır</span></span></button>
   <button class="secim" id="radarAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📡</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Metal ve akım bulucu</b><span>Duvardaki demiri ve akım çeken kabloyu sezer (ölçü aleti değildir)</span></span></button>
   <div class="izgara">${HESAPLAR.map(h => `<button class="secim" data-h="${h.id}"><span class="ik">${h.ik}</span><b>${h.ad}</b><span>${h.acik}</span></button>`).join('')}</div></div>
   <div class="kart"><h2>Usta Paketi</h2><p class="alt-baslik">Logolu teklif, aylık puantaj ve ödeme hesabı. İlk 3 gün ücretsiz.</p>
   <div class="yanyana"><button class="dugme" data-git="teklif">Teklif hazırla</button><button class="dugme ikincil" data-git="puantaj">Puantaj</button><button class="dugme ikincil" data-git="tarama">Belge tara</button></div></div>`;
   ekran.querySelectorAll('[data-h]').forEach(b => b.onclick = () => hesapAc(b.dataset.h));
-  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani;
+  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani; $('#dosyaAc').onclick = () => DS.ekranAc();
   ekran.querySelectorAll('[data-git]').forEach(b => b.onclick = () => git(b.dataset.git));
 }
 
@@ -515,6 +519,7 @@ async function pdfIndir(ad){
 const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => hesapListesi(), Paket,
   teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = (baslik ? baslik + ' projesinden çıkarılan yaklaşık keşif. ' : '') + t.not; git('teklif'); teklifEkrani(t); }});
 const projeEkrani = () => PR.projeler();
+const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => hesapListesi(), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */
 let radarDur = null;

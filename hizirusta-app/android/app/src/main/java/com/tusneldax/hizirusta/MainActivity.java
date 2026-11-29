@@ -148,7 +148,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                         cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".dosyalar", f);
                         cameraLauncher.launch(cameraUri);
                     } else {
-                        Intent it = p.createIntent();
+                        // ".pdf" gibi uzantıları dosya türüne çevir; bilinmeyen tür varsa (dwg, rar) her dosya gösterilir
+                        java.util.ArrayList<String> turler = new java.util.ArrayList<>(); boolean hepsi = false;
+                        for (String a : p.getAcceptTypes()) for (String t0 : a.split(",")) { String t = t0.trim().toLowerCase(Locale.ROOT); if (t.isEmpty()) continue;
+                            if (t.startsWith(".")) { String mt = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1)); if (mt == null || t.equals(".dwg") || t.equals(".dxf") || t.equals(".rar")) hepsi = true; else turler.add(mt); }
+                            else if (t.contains("/")) turler.add(t); }
+                        Intent it = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                        if (!hepsi && !turler.isEmpty()) it.putExtra(Intent.EXTRA_MIME_TYPES, turler.toArray(new String[0]));
                         if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) it.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         pickLauncher.launch(it);
                     }
@@ -268,7 +274,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private void shareFile(JSONObject m, JavaScriptReplyProxy proxy, int rid) {
         try {
             String name = m.optString("name", "belge.pdf").replaceAll("[^A-Za-z0-9ÇĞİÖŞÜçğıöşü ._-]", "-");
-            String mime = "application/pdf".equals(m.optString("mime")) ? "application/pdf" : "image/jpeg";
+            String mi = m.optString("mime");
+            String mime = java.util.Arrays.asList("application/pdf", "image/jpeg", "image/png", "application/zip", "text/csv", "text/plain",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").contains(mi) ? mi : "image/jpeg";
             byte[] data = Base64.decode(m.optString("base64"), Base64.DEFAULT);
             if (data.length == 0 || data.length > 60_000_000) { reply(proxy, rid, "INVALID_FILE", null); return; }
             File dir = new File(getCacheDir(), "paylas"); dir.mkdirs();
