@@ -2,3 +2,4 @@
 "NSCameraUsageDescription" = "Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
 "NSPhotoLibraryUsageDescription" = "Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
 "NSUserTrackingUsageDescription" = "Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.";
+"NSLocationWhenInUseUsageDescription" = "Konumla puantajda işçinin şantiyede olduğunu doğrulamak için kullanılır. Konum yalnızca telefonunda saklanır.";

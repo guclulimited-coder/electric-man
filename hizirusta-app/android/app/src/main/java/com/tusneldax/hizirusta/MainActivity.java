@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     // dosya seçme / fotoğraf çekme
     private ValueCallback<Uri[]> fileCb;
     private Uri cameraUri;
+    ActivityResultLauncher<String[]> konumLauncher; Runnable konumBekleyen;
     private ActivityResultLauncher<Intent> pickLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
 
@@ -83,6 +84,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         billing = new BillingManager(this);
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
 
+        konumLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = konumBekleyen; konumBekleyen = null; if (k != null) k.run(); });
         pickLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
             ValueCallback<Uri[]> cb = fileCb; fileCb = null;
             if (cb == null) return;
@@ -115,6 +117,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setGeolocationEnabled(true); // konumla puantaj
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
@@ -137,6 +140,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // konumla puantaj: sayfa konum isteyince Android izni bir kez sorulur
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+                konumBekleyen = () -> cb.invoke(origin, checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED, false);
+                konumLauncher.launch(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION});
+            }
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);

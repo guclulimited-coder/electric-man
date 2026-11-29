@@ -127,6 +127,7 @@ import * as DSY from './dosyalar.mjs';
 import * as HS2 from './hesap2.mjs';
 import * as SNT from './santiye.mjs';
 import * as FIN from './finans.mjs';
+import * as KNM from './konum.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
 const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
@@ -383,7 +384,8 @@ function puantajEkrani(){
   const ozetler = isciler.map(i => ({i, o: H.puantaj({gunler: kayit[i.id] || {}, gunluk: i.gunluk, mesaiKat: i.mesaiKat || 1.5, avanslar: avans[i.id] || []})}));
   const genel = ozetler.reduce((t, x) => t + x.o.odenecek, 0);
   ekran.innerHTML = `<div class="kart"><h2>Puantaj</h2><p class="alt-baslik">Hücreye dokunarak günü işaretle. Fazla mesai saatini de oradan gir.</p>
-    <div class="satir"><div><label>Ay</label><input id="ay" type="month" value="${pAy}"></div><div><label>&nbsp;</label><button class="dugme ikincil tam" id="bugunTam">Bugün herkes tam</button></div></div></div>
+    <div class="satir"><div><label>Ay</label><input id="ay" type="month" value="${pAy}"></div><div><label>&nbsp;</label><button class="dugme ikincil tam" id="bugunTam">Bugün herkes tam</button></div></div>
+    <button class="dugme tam" id="konumGir" style="margin-top:10px">📍 Konumla giriş-çıkış</button></div>
   <div class="kart">${isciler.length ? `<div class="tablo-kap"><table class="pt"><thead><tr><th class="ad">İşçi</th>${Array.from({length: N}, (_, k) => `<th class="${hafta(k + 1) === 0 ? 'hs' : ''}">${k + 1}<br>${GUN_HARF[hafta(k + 1)]}</th>`).join('')}</tr></thead><tbody>
     ${isciler.map(i => `<tr><td class="ad" data-isci="${i.id}">${kacis(i.ad)}</td>${Array.from({length: N}, (_, k) => { const g = (kayit[i.id] || {})[k + 1]; return `<td class="h ${g ? 'd-' + g.d : ''}" data-i="${i.id}" data-g="${k + 1}">${g ? DURUM_IS[g.d] : ''}${g && g.m ? `<sup>+${g.m}</sup>` : ''}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div>` : '<div class="bos">Önce işçi ekle.</div>'}
@@ -400,6 +402,7 @@ function puantajEkrani(){
     depo.koy(pKey(), kayit); puantajEkrani(); toast('Bugün işaretlendi');
   };
   $('#isciEkle').onclick = () => isciFormu();
+  $('#konumGir').onclick = () => KN.ekranAc();
   ekran.querySelectorAll('td.ad[data-isci]').forEach(td => td.onclick = () => isciFormu(isciler.find(i => i.id === td.dataset.isci)));
   ekran.querySelectorAll('td.h').forEach(td => td.onclick = () => gunSec(td.dataset.i, +td.dataset.g));
   ekran.querySelectorAll('[data-avans]').forEach(b => b.onclick = () => avansFormu(isciler.find(i => i.id === b.dataset.avans)));
@@ -532,6 +535,7 @@ const projeEkrani = () => PR.projeler();
 const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + ' hesabından çıkarılan yaklaşık maliyet. ' + t.not; git('teklif'); teklifEkrani(t); }});
 const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme)});
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */

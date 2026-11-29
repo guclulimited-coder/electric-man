@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import CoreMotion
+import CoreLocation
 
 /// Uygulama sayfaları (www/) huapp://app/ altında sunulur; ES modülleri internet sürümündeki gibi çalışır.
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
@@ -125,6 +126,7 @@ struct AppView: UIViewRepresentable {
             case "subPrice": Task { await store.price(id: body["id"] as? String ?? "", reply: replyHandler) }
             case "magStart": let ok = startMag(); replyHandler(ok ? ["ok": true] : nil, ok ? nil : "NO_SENSOR")
             case "magStop": stopMag(); replyHandler(["ok": true], nil)
+            case "konum": KonumAl.shared.al { replyHandler($0, $1) }
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")
@@ -173,3 +175,34 @@ struct AppView: UIViewRepresentable {
 }
 
 extension Notification.Name { static let gelenDosya = Notification.Name("SantiyeXGelenDosya") }
+
+
+/// Konumla puantaj: tek seferlik konum (yalnız uygulama açıkken). Konum telefonda kalır, sunucuya gönderilmez.
+final class KonumAl: NSObject, CLLocationManagerDelegate {
+    static let shared = KonumAl()
+    private let lm = CLLocationManager()
+    private var bekleyen: [(Any?, String?) -> Void] = []
+    override init() { super.init(); lm.delegate = self; lm.desiredAccuracy = kCLLocationAccuracyBest }
+    func al(_ cevap: @escaping (Any?, String?) -> Void) {
+        bekleyen.append(cevap)
+        switch lm.authorizationStatus {
+        case .notDetermined: lm.requestWhenInUseAuthorization()
+        case .denied, .restricted: bitir(nil, "IZIN_YOK")
+        default: lm.requestLocation()
+        }
+    }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        guard !bekleyen.isEmpty else { return }
+        switch m.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: m.requestLocation()
+        case .denied, .restricted: bitir(nil, "IZIN_YOK")
+        default: break
+        }
+    }
+    func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) {
+        guard let k = l.last else { return }
+        bitir(["lat": k.coordinate.latitude, "lon": k.coordinate.longitude, "dogruluk": k.horizontalAccuracy], nil)
+    }
+    func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { bitir(nil, "KONUM_YOK") }
+    private func bitir(_ v: Any?, _ h: String?) { let b = bekleyen; bekleyen = []; b.forEach { $0(v, h) } }
+}
