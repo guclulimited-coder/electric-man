@@ -622,7 +622,7 @@ export function kur(o){
   window.__dosyaAc = (ad, b64) => { try { const b = atob(b64), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; projeler().then(() => girdi(new File([a], ad))); } catch(e){ toast('Dosya açılamadı'); } };
   // büyük dosyalar (RAR/ZIP arşivleri) telefon kabuğundan adres olarak gelir
   window.__dosyaUrl = async (ad, url) => { try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; await projeler(); girdi(new File([b], ad)); } catch(e){ toast('Dosya açılamadı'); } };
-  return {projeler, ac: async f => { await projeler(); return girdi(f); }, geri: () => geriKanca ? geriKanca() : false};
+  return {projeler, ac: async f => { await projeler(); return girdi(f); }, goster: id => ac(id), son: async n => { try { return (await VT.liste()).sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih)).slice(0, n); } catch(e){ return []; } }, geri: () => geriKanca ? geriKanca() : false};
 }
 
 /* ---------- simgeler ---------- */

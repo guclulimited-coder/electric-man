@@ -1,6 +1,6 @@
-// SantiyeX — dil desteği (29 Kasım 2026): Türkçe (asıl), English, العربية, Русский.
+// SantiyeX — dil desteği (29 Kasım 2026): Türkçe (asıl), English, العربية, Русский, Deutsch.
 // Sayfalar Türkçe yazılır; bu katman ekrana gelen yazıları sözlükten çevirir (sayılar korunur).
-export const DILLER = {tr: 'Türkçe', en: 'English', ar: 'العربية', ru: 'Русский'};
+export const DILLER = {tr: 'Türkçe', en: 'English', ar: 'العربية', ru: 'Русский', de: 'Deutsch'};
 export function secili(){
   let d = null; try { d = localStorage.getItem('ec-dil'); } catch(e){}
   if (d && DILLER[d]) return d;

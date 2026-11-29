@@ -106,10 +106,10 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
 <header><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><defs> <linearGradient id="lgz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset=".55" stop-color="#FFA62B"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient> <linearGradient id="lgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FB6FF"/><stop offset="1" stop-color="#1673E6"/></linearGradient> <radialGradient id="lgp" cx=".28" cy=".2" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient> <filter id="lgg" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#B4500A" flood-opacity=".35"/></filter> </defs> <rect width="1024" height="1024" rx="230" fill="url(#lgz)"/> <rect width="1024" height="1024" rx="230" fill="url(#lgp)"/> <g filter="url(#lgg)"> <text x="400" y="725" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="620" fill="#fff" stroke="#fff" stroke-width="26" stroke-linejoin="round">S</text> <g transform="translate(715 600) rotate(0)"> <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#lgs)" stroke="#fff" stroke-width="20" transform="rotate(35)"/> <rect x="-48" y="-215" width="96" height="430" rx="48" fill="url(#lgs)" stroke="#fff" stroke-width="20" transform="rotate(-35)"/> </g> </g></svg><h1>SantiyeX</h1><span class="rozet" id="paketRozet">Ücretsiz</span></header>
 <main id="ekran"></main>
 <nav class="alt" id="altMenu">
-  <button data-s="hesap" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg>Hesaplar</button>
+  <button data-s="ana" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Ana sayfa</button>
+  <button data-s="hesap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg>Hesaplar</button>
   <button data-s="teklif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Teklif</button>
   <button data-s="puantaj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>Puantaj</button>
-  <button data-s="tarama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>Tarama</button>
   <button data-s="ayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Firmam</button>
 </nav>
 <div id="belge"></div>
@@ -166,7 +166,9 @@ const Reklam = {
 // Belge / PDF: telefonda Android yazdırma ekranı ("PDF olarak kaydet" seçeneğiyle), tarayıcıda print()
 function yazdir(ad){ if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'print', name: ad}).catch(() => toast('Belge açılamadı')); else print(); }
 // Telefonun geri tuşu: açık pencereyi kapat, değilse Hesaplar'a dön; Hesaplar'daysa uygulamadan çık
-window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.remove(); return true; } if (typeof DS !== 'undefined' && DS.geri()) return true; if (document.querySelector('.geri') && !document.querySelector('#projeAc') && aktifSekme === 'hesap' && document.querySelector('[data-a]')){ hesapListesi(); return true; } if (document.getElementById('cizici')) return PR.geri(); if (aktifSekme !== 'hesap' || !document.querySelector('#projeAc')){ git('hesap'); return true; } return false; };
+// telefonun geri tuşu: perde → görüntüleyici → ekrandaki "‹" düğmesi → ana sayfa → uygulamadan çık
+window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.remove(); return true; } if (typeof DS !== 'undefined' && DS.geri()) return true; if (document.getElementById('cizici')) return PR.geri();
+  const g = ekran.querySelector('.geri'); if (g){ g.click(); return true; } if (aktifSekme !== 'ana'){ git('ana'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
 function rozet(){ const r = $('#paketRozet'); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : 'Ücretsiz'; }
@@ -194,11 +196,11 @@ function hesapListesi(){
   <button class="secim" id="radarAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📡</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Metal ve akım bulucu</b><span>Duvardaki demiri ve akım çeken kabloyu sezer (ölçü aleti değildir)</span></span></button>
   <h3 class="bolum">Elektrik</h3><div class="izgara">${HESAPLAR.map(h => `<button class="secim" data-h="${h.id}"><span class="ik">${h.ik}</span><b>${h.ad}</b><span>${h.acik}</span></button>`).join('')}${HS2.HESAPLAR2.filter(h => h.kat === 'elektrik').map(h2).join('')}</div>
   ${['insaat', 'mekanik', 'maliyet'].map(k => `<h3 class="bolum">${HS2.KATEGORI[k]}</h3><div class="izgara">${HS2.HESAPLAR2.filter(h => h.kat === k).map(h2).join('')}</div>`).join('')}</div>
-  <div class="kart"><h2>Usta Paketi</h2><p class="alt-baslik">Logolu teklif, aylık puantaj ve ödeme hesabı. İlk 3 gün ücretsiz.</p>
+  <div class="kart"><h2>Usta Paketi</h2><p class="alt-baslik">Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
   <div class="yanyana"><button class="dugme" data-git="teklif">Teklif hazırla</button><button class="dugme ikincil" data-git="puantaj">Puantaj</button><button class="dugme ikincil" data-git="tarama">Belge tara</button></div></div>`;
   ekran.querySelectorAll('[data-h]').forEach(b => b.onclick = () => hesapAc(b.dataset.h));
   ekran.querySelectorAll('[data-h2]').forEach(b => b.onclick = () => HSA.ac(b.dataset.h2));
-  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani; $('#dosyaAc').onclick = () => DS.ekranAc(); $('#santiyeAc').onclick = () => SN.liste(); $('#finansAc').onclick = () => FN.ana();
+  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani; $('#dosyaAc').onclick = () => DS.ekranAc(); $('#santiyeAc').onclick = () => Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi'); $('#finansAc').onclick = () => FN.ana();
   ekran.querySelectorAll('[data-git]').forEach(b => b.onclick = () => git(b.dataset.git));
 }
 
@@ -279,7 +281,7 @@ function aboneBagla(){
 }
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
-  ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>Usta Paketi</h2><p class="alt-baslik">${neIcin} Usta Paketi'nde.<br>Logolu teklif, aylık puantaj, ödeme hesabı ve WhatsApp'tan gönderme.</p>
+  ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>Usta Paketi</h2><p class="alt-baslik">${neIcin} Usta Paketi'nde.<br>Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
   ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
   aboneBagla();
   const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
@@ -375,7 +377,6 @@ const GUN_HARF = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
 let pAy = new Date().toISOString().slice(0, 7);
 const pKey = () => 'puantaj-' + pAy, aKey = () => 'avans-' + pAy;
 function puantajEkrani(){
-  if (!Paket.aktif) return kilitEkrani('Puantaj');
   const isciler = depo.al('isciler', []), kayit = depo.al(pKey(), {}), avans = depo.al(aKey(), {});
   const N = H.ayGunSayisi(pAy), [yy, mm] = pAy.split('-').map(Number), bugun = new Date();
   const hafta = g => new Date(yy, mm - 1, g).getDay();
@@ -525,13 +526,13 @@ async function pdfIndir(ad){
 }
 
 /* ---------- Projeler (DWG/DXF görüntüleyici, proje.mjs) ---------- */
-const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => hesapListesi(), Paket,
+const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => git(aktifSekme), Paket,
   teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = (baslik ? baslik + ' projesinden çıkarılan yaklaşık keşif. ' : '') + t.not; git('teklif'); teklifEkrani(t); }});
 const projeEkrani = () => PR.projeler();
 const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + ' hesabından çıkarılan yaklaşık maliyet. ' + t.not; git('teklif'); teklifEkrani(t); }});
-const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => hesapListesi()});
-const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => hesapListesi()});
-const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => hesapListesi(), projeAc: f => PR.ac(f)});
+const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme)});
+const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */
 let radarDur = null;
@@ -589,7 +590,7 @@ function ayarEkrani(){
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
-    <div class="kart"><h2>Dil · Language · اللغة · Язык</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="kart"><h2>Dil · Language · اللغة · Язык · Sprache</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="not" style="text-align:center">SantiyeX · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili mühendis ve ustanındır.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
@@ -599,14 +600,65 @@ function ayarEkrani(){
   aboneBagla();
 }
 
+
+/* ---------- Ana sayfa ---------- */
+const KUTULAR = [
+  ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
+  ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
+  ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
+function kutuAc(k){
+  if (k === 'projeler' || k === 'kesif'){ if (k === 'kesif') toast('Projenin yanındaki ⋮ menüsünden "Keşif ve maliyet"i seç'); return projeEkrani(); }
+  if (k === 'hesap' || k === 'teklif' || k === 'puantaj' || k === 'tarama' || k === 'ayar') return git(k);
+  if (k === 'dosya') return DS.ekranAc();
+  if (k === 'santiye') return Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi');
+  if (k === 'finans') return FN.ana();
+  if (k === 'hakedis') return FN.ac('hakedis');
+  if (k === 'radar') return radarEkrani();
+}
+// arama dizini: ana kutular + bütün hesaplar
+const aramaDizini = () => [...KUTULAR.map(([k, ik, ad]) => ({ad, ik, ac: () => kutuAc(k)})),
+  ...HESAPLAR.map(h => ({ad: h.ad, ik: h.ik, ac: () => { aktifSekme = 'hesap'; hesapAc(h.id); }})),
+  ...HS2.HESAPLAR2.map(h => ({ad: h.ad, ik: h.ik, ac: () => { aktifSekme = 'hesap'; HSA.ac(h.id); }}))];
+async function anaEkran(){
+  const kalan = Paket.kalanGun, abone = depo.al('abone', false);
+  ekran.innerHTML = `<div id="anaKok"><input id="anaAra" type="search" placeholder="Araç, proje veya hesap ara…" autocomplete="off" style="margin:0 0 10px">
+    <div id="anaSonuc"></div>
+    <div id="anaGovde">${abone ? '' : `<div class="kart" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="flex:1;font-size:14px">${kalan > 0 ? `Ücretsiz deneme: ${kalan} gün kaldı` : 'Ücretsiz sürüm (reklamlı)'}</span><button class="dugme ikincil" id="paketGor" style="padding:8px 12px">Paketi gör</button></div>`}
+    <div class="kart"><h2 style="margin-bottom:10px">Bugün ne yapmak istiyorsun?</h2><div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${KUTULAR.map(([k, ik, ad]) => `<button class="secim" data-k="${k}" style="align-items:center;text-align:center;padding:10px 4px;gap:4px"><span style="font-size:24px">${ik}</span><b style="font-size:11.5px;line-height:1.2">${ad}</b></button>`).join('')}</div></div>
+    <div id="anaSantiye"></div><div id="anaProje"></div></div></div>`;
+  const ara = $('#anaAra'), sonuc = $('#anaSonuc'), govde = $('#anaGovde');
+  ara.oninput = () => { const q = ara.value.trim().toLocaleLowerCase('tr'); govde.style.display = q ? 'none' : '';
+    if (!q){ sonuc.innerHTML = ''; return; }
+    const tr = s => s.toLocaleLowerCase('tr'), L = aramaDizini().filter(x => tr(x.ad).includes(q) || tr(window.__t ? window.__t(x.ad) : x.ad).includes(q)).slice(0, 20);
+    sonuc.innerHTML = `<div class="kart">${L.map((x, i) => `<button class="secim" data-i="${i}" style="width:100%;flex-direction:row;align-items:center;margin-bottom:6px"><span class="ik">${x.ik}</span><b>${kacis(x.ad)}</b></button>`).join('') || '<p class="not">Bulunamadı</p>'}</div>`;
+    sonuc.querySelectorAll('[data-i]').forEach(b => b.onclick = () => L[+b.dataset.i].ac()); };
+  ekran.querySelectorAll('[data-k]').forEach(b => b.onclick = () => kutuAc(b.dataset.k));
+  const pg = $('#paketGor'); if (pg) pg.onclick = () => kilitEkrani('Teklif, keşif, şantiye ve finans');
+  // aktif şantiye özeti
+  try {
+    const S = (await SNT.santiyeListesi()).sort((a, b) => (b.son || 0) - (a.son || 0)), s0 = S[0], kutu = $('#anaSantiye'); if (!kutu) return;
+    if (s0){ const oz = await SNT.ozet(s0);
+      kutu.innerHTML = `<div class="kart" id="anaSn" style="cursor:pointer"><div class="not" style="margin:0 0 4px">Aktif şantiyem</div><h2 style="margin:0 0 10px">${kacis(s0.ad)}</h2>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">${[[oz.personel, 'Bugünkü personel'], [oz.eksik, 'Açık eksik'], ['%' + oz.ilerleme, 'İlerleme']].map(([x, a]) => `<div style="background:var(--alan);border-radius:12px;padding:10px 4px"><div style="font-size:22px;font-weight:800">${x}</div><div class="not" style="margin:2px 0 0">${a}</div></div>`).join('')}</div></div>`;
+      $('#anaSn').onclick = () => Paket.aktif ? SN.detay(s0.id) : kilitEkrani('Şantiye yönetimi'); }
+    else kutu.innerHTML = `<div class="kart"><div class="not" style="margin:0 0 6px">Aktif şantiyem</div><button class="dugme ikincil" id="anaSnEkle">+ Şantiye ekle</button></div>`, $('#anaSnEkle').onclick = () => kutuAc('santiye');
+  } catch(e){}
+  try {
+    const P = await PR.son(3), kutu = $('#anaProje'); if (!kutu || !P.length) return;
+    kutu.innerHTML = `<div class="kart"><h2 style="margin-bottom:8px">Son projeler</h2>${P.map(p => `<button class="secim" data-p="${p.id}" style="width:100%;flex-direction:row;align-items:center;margin-bottom:6px"><span class="ik">${p.tur === 'pdf' ? 'PDF' : 'DWG'}</span><span style="display:flex;flex-direction:column;min-width:0"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" translate="no">${kacis(p.ad)}</b></span></button>`).join('')}</div>`;
+    kutu.querySelectorAll('[data-p]').forEach(b => b.onclick = () => PR.goster(b.dataset.p));
+  } catch(e){}
+}
+
 /* ---------- Gezinme ---------- */
-let aktifSekme = 'hesap';
+let aktifSekme = 'ana';
 function git(s){
   radarDurdur(); Reklam.islem(); aktifSekme = s; document.querySelectorAll('#altMenu button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
-  ({hesap: hesapListesi, teklif: teklifListesi, puantaj: puantajEkrani, tarama: taramaEkrani, ayar: ayarEkrani})[s](); rozet(); scrollTo(0, 0);
+  ({ana: anaEkran, hesap: hesapListesi, teklif: teklifListesi, puantaj: puantajEkrani, tarama: taramaEkrani, ayar: ayarEkrani})[s](); rozet(); scrollTo(0, 0);
 }
 document.querySelectorAll('#altMenu button').forEach(b => b.onclick = () => git(b.dataset.s));
-git('hesap');
+if (!Paket.denemeBasladi){ Paket.denemeBaslat(); setTimeout(() => toast('3 günlük deneme başladı: bütün özellikler açık'), 900); }
+git('ana');
 </script>
 </body>
 </html>

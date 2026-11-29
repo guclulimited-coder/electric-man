@@ -321,6 +321,12 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
     baski(s, TUTANAK[t.sablon], g, t.sablon === 'teslim' ? ['Teslim eden', 'Teslim alan'] : t.sablon === 'isg' ? ['Kontrol eden', 'İş güvenliği uzmanı'] : ['Ölçümü yapan', 'Kontrol eden', 'İşveren']);
   }
 
-  return {liste};
+  return {liste, detay};
 }
 export const santiyeListesi = () => VT.santiyeler().catch(() => []);
+// ana sayfa özeti: ilerleme, açık eksik, bugünkü raporda yazan personel
+export async function ozet(s){
+  const K = await VT.kayitlar(s.id).catch(() => []), b = bugun(), r = K.find(k => k.tur === 'rapor' && k.tarih === b);
+  const n = s.isler.length * s.bloklar.length * s.kat; let t = 0; for (const k in s.ilerleme || {}) t += (s.ilerleme[k] || 0) / 2;
+  return {ilerleme: n ? Math.round(t / n * 100) : 0, eksik: K.filter(k => k.tur === 'eksik' && !k.tamam).length, personel: r ? (+r.usta || 0) + (+r.kalfa || 0) + (+r.isci || 0) : '—'};
+}

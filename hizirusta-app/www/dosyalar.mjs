@@ -159,7 +159,7 @@ async function resimTuval(dosya, enBuyuk = 2400){
 
 /* ---------- Ekran ---------- */
 export function kur(o){
-  const {ekran, toast, perde, kacis, Reklam, yazdir, projeAc, geri} = o;
+  const {ekran, toast, perde, kacis, Reklam, yazdir, projeAc, geri, Paket, kilit} = o;
 
   const ARACLAR = [
     {id: 'pdf2docx', ik: 'W', ad: "PDF'ten Word'e", acik: 'Yazılar, tablolar, taranmış sayfalar', kabul: '.pdf'},
@@ -191,6 +191,7 @@ export function kur(o){
     ekran.querySelectorAll('[data-a]').forEach(b => b.onclick = () => sec(ARACLAR.find(a => a.id === b.dataset.a)));
   }
   function sec(a){
+    if (Paket && !Paket.aktif && !['gor', 'yazdir', 'dwg2pdf'].includes(a.id)) return kilit(a.ad); // görüntüleme ve yazdırma ücretsiz
     const g = document.createElement('input'); g.type = 'file'; g.accept = a.kabul; g.multiple = !!a.cok;
     g.onchange = () => { const f = [...g.files]; if (f.length) calistir(a, f); }; g.click();
   }
