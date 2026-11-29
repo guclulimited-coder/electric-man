@@ -153,18 +153,18 @@ export function kur(o){
   async function arsivIce(f){
     const klasor = f.name.replace(/\.(rar|zip)$/i, '');
     const bekle = perde(`<h2>Proje arşivi açılıyor…</h2><p class="alt-baslik">${kacis(f.name)} · ${BOYUT(f.size)}</p><div style="height:10px;border-radius:99px;background:#f0e4d2;overflow:hidden;margin:14px 0 6px"><div id="aCubuk" style="height:100%;width:2%;background:linear-gradient(90deg,#ffb53c,#ff8a1f);border-radius:99px;transition:width .4s"></div></div>
-      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span id="aYuzde">%0</span><span id="aKalan">Süre hesaplanıyor…</span></div>
-      <p id="aDurum" class="not"></p><div class="not">Büyük arşivlerde DWG dosyaları tek tek sunucuda çevrilir; birkaç dakika sürebilir. Uygulamayı kapatmayın.</div>`, () => {});
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span id="aYuzde">%0</span><span id="aKalan">Toplam süre hesaplanıyor…</span></div>
+      <p id="aDurum" class="not"></p><div class="not">Dosyalar önce listeye eklenir; çizimler sonra arka planda hazırlanır. Uygulamayı kapatmayın.</div>`, () => {});
     bekle.onclick = null;
-    const durum = m => { const x = bekle.querySelector('#aDurum'); if (x) x.textContent = m; };
+    const durum = m => { const x = bekle.querySelector('#aDurum'); if (x) x.textContent = 'Şu an: ' + m; };
     let cizim = 0, pdf = 0, hata = 0;
     const bas = Date.now();
     const ilerle = (bitti, toplam) => {
       const o = toplam ? bitti / toplam : 0, yuzde = Math.round(o * 100);
       const c = bekle.querySelector('#aCubuk'), y = bekle.querySelector('#aYuzde'), kl = bekle.querySelector('#aKalan');
       if (c) c.style.width = Math.max(2, yuzde) + '%'; if (y) y.textContent = '%' + yuzde + ` (${bitti}/${toplam} dosya)`;
-      if (kl){ if (bitti < 1) kl.textContent = 'Süre hesaplanıyor…'; else { const sn = Math.round((Date.now() - bas) / bitti * (toplam - bitti) / 1000);
-        kl.textContent = sn <= 0 ? 'Bitiyor…' : sn < 60 ? `~${sn} sn kaldı` : `~${Math.ceil(sn / 60)} dk kaldı`; } }
+      if (kl){ if (bitti < 1) kl.textContent = 'Toplam süre hesaplanıyor…'; else { const sn = Math.round((Date.now() - bas) / bitti * (toplam - bitti) / 1000);
+        kl.textContent = sn <= 0 ? 'Bitiyor…' : sn < 60 ? `Tamamına ~${sn} sn` : `Tamamına ~${Math.ceil(sn / 60)} dk`; } }
     };
     // Hızlı açılış: dosyalar önce olduğu gibi kaydedilir ve hemen listelenir; çizimler arka planda (4'er 4'er) çevrilir,
     // dokunulan çizim sıraya girmeden hemen çevrilir.
