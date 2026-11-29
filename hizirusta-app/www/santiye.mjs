@@ -323,3 +323,4 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
 
   return {liste};
 }
+export const santiyeListesi = () => VT.santiyeler().catch(() => []);
