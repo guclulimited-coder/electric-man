@@ -175,7 +175,7 @@ window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.re
   const g = ekran.querySelector('.geri'); if (g){ g.click(); return true; } if (aktifSekme !== 'ana'){ git('ana'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
-function rozet(){ const r = $('#paketRozet'); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : 'Ücretsiz'; }
+function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : od > 0 ? `Usta Paketi: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
 
 /* ---------- Hesaplar ---------- */
 const HESAPLAR = [
