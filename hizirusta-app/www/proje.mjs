@@ -318,6 +318,36 @@ export function kur(o){
     const notlar = new Set(); for (const c of cizimler) for (const y of c.d.yazilar || []){ const t = String(y.t || ''); if (t.length < 120 && /(NYM|NYY|NHXMH|N2XH|halojen|güvenlik hatt|UPS|etanj|sıva üstü|sıva altı|kablo tava|mm²|mm2)/i.test(t)) notlar.add(t.trim()); if (notlar.size > 25) break; }
     K.ekran({baslik, cizimler, kacis, toast, teklifeAktar, baglam: [...notlar].join(' | ').slice(0, 600)});
   }
+  // satır yapısını koruyarak PDF metni (keşif listesi okumak için)
+  async function pdfSatirlar(blob){
+    const pj = await PDFJS(), pdf = await pj.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise, parca = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 30); i++){ const t = await (await pdf.getPage(i)).getTextContent(); let y = null, sat = '';
+      for (const x of t.items){ const yy = x.transform ? Math.round(x.transform[5]) : y; if (y !== null && Math.abs(yy - y) > 3){ parca.push(sat.trim()); sat = ''; } sat += x.str + ' '; y = yy; if (x.hasEOL){ parca.push(sat.trim()); sat = ''; } }
+      if (sat.trim()) parca.push(sat.trim()); }
+    return parca.filter(Boolean).join('\n');
+  }
+  // hazır keşif listesinden (Excel, PDF, yapıştırma) fiyat çıkarma
+  async function hazirKesif(){
+    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet VIP Paket\'te');
+    const K = await import('./kesif.mjs'), DS = await import('./dosyalar.mjs');
+    K.ekran({baslik: 'Hazır keşif', cizimler: [], kacis, toast, teklifeAktar, hazirAc: true, pdfMetni: pdfSatirlar, excelOku: DS.excelOku, perde});
+  }
+  // Mühendise sor için: proje ya da klasör seçtir
+  async function projeSec(){
+    const L = (await VT.liste()).sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih));
+    const gor = new Set(), S = [];
+    for (const q of L){ if (q.klasor){ if (!gor.has('k:' + q.klasor)){ gor.add('k:' + q.klasor); S.push({ad: q.klasor, ids: L.filter(z => z.klasor === q.klasor).map(z => z.id), klasor: 1}); } } else if (q.tur !== 'pdf') S.push({ad: q.ad, ids: [q.id]}); if (S.length >= 25) break; }
+    if (!S.length){ toast('Kayıtlı proje yok; önce Projeler\'den bir çizim aç'); return null; }
+    return new Promise(ok => perde(`<h2>Proje ekle</h2><p class="alt-baslik">Mühendis bu projenin sembol sayımlarını ve hat uzunluklarını görür.</p><div class="secenekler" style="grid-template-columns:1fr">${S.map((x, i) => `<button data-ps="${i}" style="text-align:left">${x.klasor ? '📁 ' : '📐 '}${kacis(x.ad)}</button>`).join('')}</div>`, (p, kapat) => {
+      p.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { kapat(); ok(S[+b.dataset.ps]); }); p.addEventListener('click', e => { if (e.target === p) ok(null); }); }));
+  }
+  async function projeOzeti(sec){
+    const {cizimler} = await cizimleriHazirla(sec.ids, sec.ad); if (!cizimler.length) return '';
+    const K = await import('./kesif.mjs'), M = K.metraj(cizimler);
+    const notlar = new Set(); for (const c of cizimler) for (const y of c.d.yazilar || []){ const t = String(y.t || '').trim(); if (t.length > 3 && t.length < 100 && /(NYM|NYY|NHXMH|N2XH|halojen|UPS|etanj|kablo|mm²|mm2|pano|sigorta|kaçak|topraklama|\bA\b|kW|kVA)/i.test(t)) notlar.add(t); if (notlar.size > 30) break; }
+    return `Proje: ${sec.ad} (${cizimler.length} çizim)\nSemboller (blok adı | katman | adet):\n` + M.bloklar.slice(0, 60).map(b => `${b.ad} | ${b.alt.slice(0, 40)} | ${b.miktar}`).join('\n') +
+      `\nHat uzunlukları (katman | metre):\n` + M.uzunluklar.slice(0, 30).map(u => `${u.ad} | ${u.miktar}`).join('\n') + (notlar.size ? `\nÇizimdeki notlar: ${[...notlar].join(' / ')}` : '');
+  }
   async function inceleAc(klasor){
     if (Paket && !Paket.aktif) return toast('Klasör incelemesi VIP Paket\'te');
     const ogeler = (await VT.liste()).filter(q => q.klasor === klasor);
@@ -722,7 +752,7 @@ export function kur(o){
   window.__dosyaAc = (ad, b64) => { try { const b = atob(b64), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; projeler().then(() => girdi(new File([a], ad))); } catch(e){ toast('Dosya açılamadı'); } };
   // büyük dosyalar (RAR/ZIP arşivleri) telefon kabuğundan adres olarak gelir
   window.__dosyaUrl = async (ad, url) => { try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; await projeler(); girdi(new File([b], ad)); } catch(e){ toast('Dosya açılamadı'); } };
-  return {projeler, ac: async f => { await projeler(); return girdi(f); }, goster: id => ac(id), son: async n => { try { return (await VT.liste()).sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih)).slice(0, n); } catch(e){ return []; } }, geri: () => geriKanca ? geriKanca() : false};
+  return {hazirKesif, projeSec, projeOzeti, kesifAc, projeler, ac: async f => { await projeler(); return girdi(f); }, goster: id => ac(id), son: async n => { try { return (await VT.liste()).sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih)).slice(0, n); } catch(e){ return []; } }, geri: () => geriKanca ? geriKanca() : false};
 }
 
 /* ---------- simgeler ---------- */

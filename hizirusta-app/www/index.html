@@ -546,7 +546,10 @@ const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () =
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
-const AST = ASI.kur({ekran, toast, kacis, depo, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {
+  kesif: () => { toast('Projenin ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); }, hazirkesif: () => PR.hazirKesif(),
+  incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
+  santiye: () => Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi'), projeSec: () => PR.projeSec(), projeOzeti: x => PR.projeOzeti(x)}});
 const ARC = ARA.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
@@ -622,10 +625,14 @@ const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
   ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Şantiye forumu'], ['ilan', '👷', 'İş ilanları'],
-  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '🤖', 'Yapay zekâ asistanı'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
+  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
   ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
-  if (k === 'projeler' || k === 'kesif'){ if (k === 'kesif') toast('Projenin yanındaki ⋮ menüsünden "Keşif ve maliyet"i seç'); return projeEkrani(); }
+  if (k === 'projeler') return projeEkrani();
+  if (k === 'kesif') return perde(`<h2>Keşif ve maliyet</h2><div class="secenekler" style="grid-template-columns:1fr"><button id="kPr" style="text-align:left">📐 Projeden (DWG/DXF çizimden say)</button><button id="kHz" style="text-align:left">📋 Hazır keşif listesinden (Excel, PDF, yapıştır)</button><button id="kMh" style="text-align:left">👷 Mühendise sor</button></div>`, (p, kapat) => {
+    p.querySelector('#kPr').onclick = () => { kapat(); toast('Projenin yanındaki ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); };
+    p.querySelector('#kHz').onclick = () => { kapat(); PR.hazirKesif(); };
+    p.querySelector('#kMh').onclick = () => { kapat(); AST.ac(); }; });
   if (k === 'hesap' || k === 'teklif' || k === 'puantaj' || k === 'tarama' || k === 'ayar') return git(k);
   if (k === 'dosya') return DS.ekranAc();
   if (k === 'santiye') return Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi');

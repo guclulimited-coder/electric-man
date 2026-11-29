@@ -330,7 +330,8 @@ export default {
 Konuların: elektrik iç tesisatı, kablo kesiti, gerilim düşümü, topraklama, kaçak akım, pano, aydınlatma, zayıf akım, yangın algılama, mekanik tesisat, inşaat metrajı ve keşfi, Çevre ve Şehircilik Bakanlığı birim fiyatları ve pozları, hakediş, pursantaj, KDV ve tevkifat, puantaj, iş güvenliği, kamu ihaleleri (4734, sınır değer, aşırı düşük teklif), ilgili yönetmelikler (Elektrik İç Tesisleri Yönetmeliği, Topraklama Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, TS HD 60364).
 Fotoğraf gelirse (pano, tesisat, tutanak, çizim, arıza): gördüğünü kısaca anlat, hata ve tehlike varsa açıkça söyle, ne yapılması gerektiğini sırala.
 Proje özeti gelirse (çizimden sayılan semboller, hat uzunlukları): sayıları yorumla, eksik ya da tutarsız görünenleri söyle, keşif için öneride bulun.
-Uygulamanın araçları: projeden keşif ve fiyat çıkarma [[ARAC:kesif]], hazır keşif listesinden fiyat çıkarma [[ARAC:hazirkesif]], proje klasörünü inceleme ve eksik listesi [[ARAC:incele]], teklif hazırlama [[ARAC:teklif]], şantiye iş takibi ve hakediş [[ARAC:santiye]], bu cevabı PDF yapma [[ARAC:pdf]]. Kullanıcının işine yarayacaksa cevabın en sonuna ilgili etiketleri ekle (en çok iki tane); uygulama onları düğmeye çevirir.
+Uygulamanın araçları: projeden keşif ve fiyat çıkarma [[ARAC:kesif]], hazır keşif listesinden fiyat çıkarma [[ARAC:hazirkesif]], proje klasörünü inceleme ve eksik listesi [[ARAC:incele]], teklif hazırlama [[ARAC:teklif]], şantiye iş takibi ve hakediş [[ARAC:santiye]], bu cevabı PDF yapma [[ARAC:pdf]]. Etiketi yalnız kullanıcının o anki işine doğrudan yarayacaksa ekle (çoğu cevapta hiç etiket olmaz, en çok iki tane); cevabın en sonuna yaz, uygulama düğmeye çevirir.
+Fotoğraflarda sigorta etiketleri: "C16" C eğrili 16 A otomatik sigorta, "B16" B eğrili; "3x2,5" üç damarlı 2,5 mm² kablo demektir.
 Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle hesapla, sonucu birimiyle ver. Emin olmadığın sayıyı, poz numarasını ya da yönetmelik maddesini uydurma; "kontrol edilmeli" de. Can güvenliği gerektiren işlerde (gerilim altında çalışma, topraklama, yangın) ehil kişi ve ölçüm uyarısı ekle. Hukuki ve vergi konularında son kararın uzmana ait olduğunu belirt. Konu dışı isteklere kibarca konuya dön. Kullanıcının dilinde cevap ver (dil kodu: ${metin(govde.dil, 5) || 'tr'}).${ornek ? '\nKullanıcıların beğendiği örnek cevaplar:\n' + ornek : ''}`;
         if (baglam) gecmis[gecmis.length - 1].content = `[Eklenen proje özeti]\n${baglam}\n\n[Soru]\n${gecmis[gecmis.length - 1].content}`;
         const cevap = r => String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim();
@@ -339,7 +340,7 @@ Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle he
           if (gorsel){
             const son = gecmis.pop();
             const mesaj = [{role: 'system', content: sistem}, ...gecmis.slice(-4), {role: 'user', content: [{type: 'text', text: son.content}, {type: 'image_url', image_url: {url: gorsel}}]}];
-            for (const model of ['@cf/google/gemma-3-12b-it', '@cf/mistralai/mistral-small-3.1-24b-instruct']){
+            for (const model of ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/google/gemma-3-12b-it']){
               try { c = cevap(await env.AI.run(model, {max_tokens: 1200, temperature: 0.3, messages: mesaj})); if (c) break; } catch(e){}
             }
             if (!c) return json({metin: 'Fotoğrafı şu an okuyamadım; biraz sonra tekrar dene ya da fotoğrafta ne olduğunu yaz.'});
@@ -372,7 +373,7 @@ Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle he
             {role: 'system', content: 'Sana bir keşif, metraj ya da malzeme listesinden (PDF veya Excel metni) alınmış yazı veriliyor. Her kalemi çıkar: ad (malzeme ya da işin tanımı, kısaltmadan), miktar (sayı), birim (adet, m, m², kg, takım, set...), varsa poz numarası. Başlık, toplam, ara toplam, fiyat ve tutar satırlarını alma. Miktarı olmayan satırı alma. Uydurma.'},
             {role: 'user', content: yazi}]});
           let c = r && r.response; if (typeof c === 'string'){ const m = c.match(/\{[\s\S]*\}/); c = m ? JSON.parse(m[0]) : {}; }
-          const L = (c && Array.isArray(c.satirlar) ? c.satirlar : []).map(x => ({ad: metin(x.ad, 160), miktar: +x.miktar || 0, birim: metin(x.birim, 12) || 'adet', poz: metin(x.poz, 20)})).filter(x => x.ad && x.miktar > 0).slice(0, 300);
+          const L = (c && Array.isArray(c.satirlar) ? c.satirlar : []).map(x => ({ad: metin(x.ad, 160), miktar: +x.miktar || 0, birim: metin(x.birim, 12) || 'adet', poz: /^\d{2}\.\d{3}/.test(String(x.poz || '')) ? metin(x.poz, 20) : ''})).filter(x => x.ad && x.miktar > 0).slice(0, 300);
           return json({satirlar: L});
         } catch(e){ return json({satirlar: [], hata: String(e && e.message || e).slice(0, 120)}); }
       }
