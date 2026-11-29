@@ -248,6 +248,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 case "subPrice": billing.price(m.optString("id"), (err, data) -> reply(proxy, rid, err, data)); return;
                 case "magStart": main.post(() -> { boolean ok = startMag(); reply(proxy, rid, ok ? null : "NO_SENSOR", ok ? jsonOf("ok", true) : null); }); return;
                 case "magStop": main.post(() -> { stopMag(); reply(proxy, rid, null, jsonOf("ok", true)); }); return;
+                case "bildirim": { final String bid = m.optString("id"), bb = m.optString("baslik"), bm = m.optString("metin"); final long bz = m.optLong("zaman");
+                    main.post(() -> { if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 71);
+                      BildirimAlici.kur(this, bid, bb, bm, bz); reply(proxy, rid, null, jsonOf("ok", true)); }); return; }
+                case "bildirimSil": BildirimAlici.sil(this, m.optString("id")); reply(proxy, rid, null, jsonOf("ok", true)); return;
                 case "shareFile": shareFile(m, proxy, rid); return;
                 case "print": { String ad = m.optString("name", "SantiyeX"); main.post(() -> {
                     try { android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);

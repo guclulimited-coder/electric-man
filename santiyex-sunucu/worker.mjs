@@ -302,6 +302,23 @@ export default {
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
       }
+      if (yol === '/asistan' && M === 'POST'){ // SantiyeX yapay zekâ asistanı: şantiye, elektrik, tesisat, hakediş, mevzuat soruları
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'asistan:' + ip, [60, 86400])) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
+        if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
+        const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-10).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
+        if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
+        if (!temiz(gecmis[gecmis.length - 1].content)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
+        if (await yzUygunsuz(env, gecmis[gecmis.length - 1].content)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
+        const dil = metin(govde.dil, 5) || 'tr';
+        const sistem = `Sen SantiyeX uygulamasının yapay zekâ asistanısın. Türkiye'de çalışan elektrik ustalarına, tesisatçılara, şantiye şeflerine, mühendislere ve müteahhitlere yardım ediyorsun.
+Konuların: elektrik iç tesisatı, kablo kesiti, gerilim düşümü, topraklama, kaçak akım, pano, aydınlatma, zayıf akım, mekanik tesisat, inşaat metrajı ve keşfi, Çevre ve Şehircilik Bakanlığı birim fiyatları ve pozları, hakediş, KDV ve tevkifat, puantaj ve işçilik, iş güvenliği, kamu ihaleleri (4734, sınır değer, aşırı düşük teklif), ilgili yönetmelikler (Elektrik İç Tesisleri Yönetmeliği, Topraklamalar Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik).
+Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle hesapla, sonucu birimiyle ver. Emin olmadığın sayıyı, poz numarasını ya da yönetmelik maddesini uydurma; "kontrol edilmeli" de. Can güvenliği gerektiren işlerde (gerilim altında çalışma, topraklama, yangın) ehil kişi ve ölçüm uyarısı ekle. Hukuki ve vergi konularında son kararın uzmana ait olduğunu belirt. Konu dışı isteklerde kibarca şantiye konularına yönlendir. ${dil === 'tr' ? 'Yalnız Türkçe yaz, İngilizce kelime kullanma.' : 'Kullanıcının dilinde yaz (' + dil + ').'}`;
+        try {
+          const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 1100, temperature: 0.3, messages: [{role: 'system', content: sistem}, ...gecmis]});
+          return json({metin: String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim() || 'Şu an cevap üretemedim; biraz sonra tekrar dene.'});
+        } catch(e){ return hata('Asistan şu an cevap veremiyor; biraz sonra tekrar dene', 503); }
+      }
       if (yol === '/kesif-yz' && M === 'POST'){ // keşif satırlarını birim fiyat pozlarıyla mühendis gibi eşleştirir
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';
         if (!await sinirla(env, 'kesifyz:' + ip, [60, 3600])) return hata('Çok sık istek; biraz sonra tekrar deneyin', 429);

@@ -193,6 +193,18 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     for (const t of T.slice(0, 5)){ try { const v = await api(`/ihale?il=${encodeURIComponent(t.il || '')}&ara=${encodeURIComponent(t.ara || '')}`, {giris: false}); for (const x of v.liste) if (x.eklendi > son && !gor.has(x.id)) gor.set(x.id, {...x, takip: t}); } catch(e){} }
     return {sayi: gor.size, liste: [...gor.values()]};
   }
+  // ajandadaki ihale için telefonda yerel hatırlatma: bir gün önce 18:00 ve ihale günü 08:00 (tarih "gg.aa.yyyy")
+  const yerli = () => window.EMNative && window.EMNative.call;
+  function hatirlat(x){
+    const m = String(x.tarih || '').match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/); if (!m || !yerli()) return 0;
+    const gun = new Date(+m[3], +m[2] - 1, +m[1]); let n = 0;
+    for (const [ek, saat, metin] of [['1', -6, 'Yarın ihale var: '], ['2', 8, 'Bugün ihale var: ']]){
+      const t = new Date(gun); t.setHours(saat < 0 ? 18 : saat, 0, 0, 0); if (saat < 0) t.setDate(t.getDate() - 1);
+      if (t.getTime() > Date.now()){ n++; window.EMNative.call({action: 'bildirim', id: 'ihale-' + x.id + '-' + ek, baslik: 'İhale hatırlatması', metin: metin + String(x.ad || '').slice(0, 120) + (x.idare ? ' · ' + x.idare : ''), zaman: t.getTime()}).catch(() => {}); }
+    }
+    return n;
+  }
+  const hatirlatSil = id => { if (yerli()) for (const ek of ['1', '2']) window.EMNative.call({action: 'bildirimSil', id: 'ihale-' + id + '-' + ek}).catch(() => {}); };
   let hIl = '', hAra = '', hSek = 'ilan';
   async function ihale(){
     ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>İhale dergisi</h2><p class="alt-baslik">Resmî ihale ilanları, sonuçlar, kazanan ve bütün teklifler, sınır değer. İlanlar günde birkaç kez güncellenir.</p>
@@ -249,7 +261,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     kutu.innerHTML = `<div class="kart"><h2 translate="no" style="line-height:1.3">${kacis(x.ad)}</h2><table style="width:100%;font-size:14px">${satir('İhale tarihi', kacis(x.tarih || ''))}${satir('İhale kayıt no', kacis(x.ikn || ''))}${satir('İdare', kacis(x.idare || ''))}${satir('İl', kacis(x.il || ''))}${satir('Tür', kacis([x.tur, x.usul].filter(Boolean).join(' · ')))}${satir('Kaynak', kacis(x.kaynak || ''))}</table>
       <div class="yanyana" style="flex-wrap:wrap">${x.url ? `<a class="dugme ikincil" href="${kacis(x.url)}" target="_blank" rel="noopener" style="text-decoration:none">İlanı aç</a>` : ''}<button class="dugme ikincil" id="dA">${takipte ? '★ Ajandada' : '⭐ Ajandaya ekle'}</button><button class="dugme ikincil" id="dY">🖨 Yazdır</button></div>
       <div class="yanyana"><button class="dugme tam" id="dG">+ Sonuç ve teklifleri gir</button></div></div>${sonucHtml}`;
-    kutu.querySelector('#dA').onclick = () => { let A = ajanda(); A = takipte ? A.filter(a => a.id !== x.id) : [{id: x.id, ad: x.ad, idare: x.idare, il: x.il, tarih: x.tarih, ikn: x.ikn}, ...A].slice(0, 200); depo.koy('ihaleAjanda', A); toast(takipte ? 'Ajandadan çıkarıldı' : 'Ajandaya eklendi'); ihaleDetay(id); };
+    kutu.querySelector('#dA').onclick = () => { let A = ajanda(); A = takipte ? A.filter(a => a.id !== x.id) : [{id: x.id, ad: x.ad, idare: x.idare, il: x.il, tarih: x.tarih, ikn: x.ikn}, ...A].slice(0, 200); depo.koy('ihaleAjanda', A);
+      const kurulan = takipte ? (hatirlatSil(x.id), 0) : hatirlat(x); toast(takipte ? 'Ajandadan çıkarıldı' : kurulan ? 'Ajandaya eklendi; ihaleden bir gün önce ve ihale sabahı hatırlatılacak' : 'Ajandaya eklendi'); ihaleDetay(id); };
     kutu.querySelector('#dG').onclick = () => kural(() => sonucGir(x));
     kutu.querySelector('#dY').onclick = () => { const b = document.getElementById('belge'); if (!b || !yazdir) return; const k2 = kutu.cloneNode(true); k2.querySelectorAll('button, input, .yanyana, #dS, a.dugme').forEach(e => e.remove());
       b.innerHTML = `<h1 style="font-size:16pt;margin:0 0 8px">İhale sonuç ve teklif detayı</h1><div class="dosyaBaski" translate="no">${k2.innerHTML}</div><p style="font-size:9pt">SantiyeX · ${new Date().toLocaleDateString('tr-TR')}</p>`; setTimeout(() => yazdir('Ihale-' + (x.ikn || x.id).replace(/\W+/g, '-')), 60); };

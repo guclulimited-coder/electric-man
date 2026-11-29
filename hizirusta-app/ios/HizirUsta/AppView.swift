@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 import CoreMotion
 import CoreLocation
+import UserNotifications
 
 /// Uygulama sayfaları (www/) huapp://app/ altında sunulur; ES modülleri internet sürümündeki gibi çalışır.
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
@@ -128,6 +129,8 @@ struct AppView: UIViewRepresentable {
             case "magStart": let ok = startMag(); replyHandler(ok ? ["ok": true] : nil, ok ? nil : "NO_SENSOR")
             case "magStop": stopMag(); replyHandler(["ok": true], nil)
             case "konum": KonumAl.shared.al { replyHandler($0, $1) }
+            case "bildirim": Hatirlatma.kur(id: body["id"] as? String ?? "", baslik: body["baslik"] as? String ?? "SantiyeX", metin: body["metin"] as? String ?? "", zaman: (body["zaman"] as? Double ?? 0) / 1000, replyHandler)
+            case "bildirimSil": UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [body["id"] as? String ?? ""]); replyHandler(["ok": true], nil)
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")
@@ -206,4 +209,22 @@ final class KonumAl: NSObject, CLLocationManagerDelegate {
     }
     func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { bitir(nil, "KONUM_YOK") }
     private func bitir(_ v: Any?, _ h: String?) { let b = bekleyen; bekleyen = []; b.forEach { $0(v, h) } }
+}
+
+/// Yerel hatırlatma (29 Kasım 2026): ihale tarihi gibi ajanda kayıtları; izin ilk kurulan hatırlatmada istenir.
+enum Hatirlatma {
+    static func kur(id: String, baslik: String, metin: String, zaman: Double, _ reply: @escaping (Any?, String?) -> Void) {
+        let m = UNUserNotificationCenter.current()
+        m.requestAuthorization(options: [.alert, .sound, .badge]) { izin, _ in
+            DispatchQueue.main.async {
+                guard izin else { reply(nil, "IZIN_YOK"); return }
+                let t = Date(timeIntervalSince1970: zaman); guard t > Date() else { reply(nil, "GECMIS"); return }
+                let c = UNMutableNotificationContent(); c.title = baslik; c.body = metin; c.sound = .default
+                let d = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: t)
+                m.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: d, repeats: false))) { h in
+                    DispatchQueue.main.async { if h != nil { reply(nil, "KURULAMADI") } else { reply(["ok": true], nil) } }
+                }
+            }
+        }
+    }
 }

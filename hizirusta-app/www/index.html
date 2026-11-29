@@ -129,6 +129,8 @@ import * as SNT from './santiye.mjs';
 import * as FIN from './finans.mjs';
 import * as KNM from './konum.mjs';
 import * as TPL from './topluluk.mjs';
+import * as ASI from './asistan.mjs';
+import * as ARA from './araclar.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
 const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
@@ -538,6 +540,8 @@ const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () =
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const AST = ASI.kur({ekran, toast, kacis, depo, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const ARC = ARA.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */
@@ -612,7 +616,8 @@ const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
   ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Şantiye forumu'], ['ilan', '👷', 'İş ilanları'],
-  ['ihale', '🏛', 'İhale dergisi'], ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
+  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '🤖', 'Yapay zekâ asistanı'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
+  ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
   if (k === 'projeler' || k === 'kesif'){ if (k === 'kesif') toast('Projenin yanındaki ⋮ menüsünden "Keşif ve maliyet"i seç'); return projeEkrani(); }
   if (k === 'hesap' || k === 'teklif' || k === 'puantaj' || k === 'tarama' || k === 'ayar') return git(k);
@@ -625,6 +630,9 @@ function kutuAc(k){
   if (k === 'ilan') return TP.ilanlar();
   if (k === 'ihale') return TP.ihale();
   if (k === 'profil') return TP.profil();
+  if (k === 'asistan') return AST.ac();
+  if (k === 'lazer') return ARC.lazer();
+  if (k === 'market') return ARC.market();
 }
 // arama dizini: ana kutular + bütün hesaplar
 const aramaDizini = () => [...KUTULAR.filter(([k]) => !TOPLULUK.includes(k) || sunucuVar === true).map(([k, ik, ad]) => ({ad, ik, ac: () => kutuAc(k)})),
