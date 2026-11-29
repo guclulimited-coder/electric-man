@@ -1,13 +1,13 @@
 name: Canli kontrol
 on: push
-permissions: { contents: write }
 jobs:
   k:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
       - run: |
-          set -e
-          curl -sL -o /tmp/rar.tgz https://www.rarlab.com/rar/rarlinux-x64-712.tar.gz && tar xzf /tmp/rar.tgz -C /tmp && R=/tmp/rar/rar
-          ls -la /tmp/rar ornek; cd ornek; $R a ../ornek.rar *; $R a -m5 ../ornek4.rar *; cd ..; ls -la *.rar
-          git config user.email a@b.c && git config user.name bot && git checkout -b rar-ornek && git add ornek.rar ornek4.rar && git commit -qm rar && git push -f origin rar-ornek
+          B='{"searchText":"","ihaleAdindaAra":true,"searchType":"GirdigimGibi","orderBy":"ihaleTarihi","siralamaTipi":"desc","paginationSkip":0,"paginationTake":3}'
+          curl -sS -m 30 -o /tmp/o.json -w "%{http_code}\n" -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'api-version: v1' -H 'Origin: https://ekapv2.kik.gov.tr' -H 'Referer: https://ekapv2.kik.gov.tr/ekap/search' https://ekapv2.kik.gov.tr/b_ihalearama/api/Ihale/GetListByParameters || echo CURL_HATA
+          head -c 1500 /tmp/o.json; echo
+          echo | openssl s_client -connect ekapv2.kik.gov.tr:443 -servername ekapv2.kik.gov.tr 2>&1 | grep -E "Verify return|verify error|depth" | head
+          curl -sS -m 30 -o /tmp/i.json -w "%{http_code}\n" -X POST -H 'content-type: application/json-patch+json' -H 'accept: text/plain' -H 'x-request-origin: IGT-UI' -H 'x-requested-with: XMLHttpRequest' -H 'origin: https://www.ilan.gov.tr' -H 'referer: https://www.ilan.gov.tr/ilan/tum-ilanlar' -d '{"keys":{"ats":[3],"q":["elektrik"]},"skipCount":0,"maxResultCount":3}' https://www.ilan.gov.tr/api/api/services/app/Ad/AdsByFilter || echo CURL_HATA2
+          head -c 1500 /tmp/i.json; echo
