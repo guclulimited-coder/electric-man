@@ -344,6 +344,29 @@ def paket(pid, ad, sure, tl, seviye):
                               'territory': {'data': {'type': 'territories', 'id': 'TUR'}}}}})
         return 'set ' + pt['attributes']['customerPrice']
     step(f'{pid} price')(price)()
+    def esitle():
+        # Apple bütün ülkelerde fiyat istiyor: Türkiye fiyatının eşdeğerleri her ülkeye yazılır
+        have = {x['relationships']['territory']['data']['id'] for x in get_all(f'/v1/subscriptions/{SUB}/prices?include=territory&limit=200') if x.get('relationships', {}).get('territory', {}).get('data')}
+        cur = api('GET', f'/v1/subscriptions/{SUB}/prices?include=subscriptionPricePoint&filter[territory]=TUR&limit=5')
+        pp = next((x['id'] for x in cur.get('included', []) if x['type'] == 'subscriptionPricePoints'), None)
+        if not pp:
+            raise ApiError('no TUR price point')
+        eq = get_all(f'/v1/subscriptionPricePoints/{pp}/equalizations?include=territory&limit=200')
+        n = 0
+        for e in eq:
+            t = e['relationships']['territory']['data']['id']
+            if t in have:
+                continue
+            try:
+                api('POST', '/v1/subscriptionPrices', {'data': {'type': 'subscriptionPrices', 'attributes': {'startDate': None, 'preserveCurrentPrice': False},
+                    'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}},
+                                      'subscriptionPricePoint': {'data': {'type': 'subscriptionPricePoints', 'id': e['id']}},
+                                      'territory': {'data': {'type': 'territories', 'id': t}}}}})
+                n += 1
+            except ApiError as x:
+                pass
+        return f'{n} ülke eklendi (önce {len(have)})'
+    step(f'{pid} prices all territories')(esitle)()
     def shot():
         f = os.path.join(os.path.dirname(SHOTS.rstrip('/')), 'abonelik-inceleme.png')
         try:
