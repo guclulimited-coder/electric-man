@@ -144,6 +144,64 @@ category()
 
 PRIMARY = apps[0]['attributes'].get('primaryLocale') or 'tr'
 L = {PRIMARY: T}
+EULA = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'
+GIZ = SITE + '/gizlilik.html'
+YABANCI = {
+  'en-US': dict(name='SantiyeX: Site Assistant', subtitle='The whole site in your pocket',
+    keywords='construction,site,electrician,quote,timesheet,takeoff,dwg,cad,cable,breaker,scanner,pdf,contractor',
+    promo='Calculators, branded quotes, timesheet, DWG project viewer with takeoff and document scanner in one app. First 3 days fully free.',
+    description='''SantiyeX is a pocket assistant for contractors, electricians and engineers on site.
+
+CALCULATORS: cable size and breaker, voltage drop, current, power factor correction, earthing, Ohm's law.
+DWG / DXF PROJECTS: open drawings, measure, annotate, draw, manage layers and share as PDF. Open RAR/ZIP project archives directly.
+TAKEOFF AND COST: count symbols (sockets, luminaires), measure cable lengths and areas from drawings and price them with unit price items.
+BRANDED QUOTES: items, discount and VAT; share as PDF or via WhatsApp.
+TIMESHEET: full day, half day, leave, overtime and advances; month-end payroll.
+DOCUMENT SCANNER: edges are detected, pages straightened, multi-page PDF. Works offline.
+METAL AND LIVE WIRE FINDER: uses the phone's magnetometer. Not a safety tool; always isolate and test before work.
+
+Languages: English, Türkçe, العربية, Русский. Built-in unit prices are Turkish (2026).
+
+Master Pack (auto-renewing subscription): weekly, monthly or yearly. Payment is charged to your Apple ID; the subscription renews automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
+Terms of Use: ''' + EULA + '''
+Privacy: ''' + GIZ),
+  'ar-SA': dict(name='SantiyeX: مساعد الموقع', subtitle='موقع البناء كله في جيبك',
+    keywords='بناء,موقع,كهربائي,عرض سعر,دوام,حصر,dwg,كابل,قاطع,ماسح,pdf,مقاول',
+    promo='حسابات، عروض أسعار بشعارك، كشف دوام، عارض مشاريع DWG مع الحصر، وماسح مستندات في تطبيق واحد. أول 3 أيام مجانًا بالكامل.',
+    description='''SantiyeX مساعد في جيبك للمقاولين والكهربائيين والمهندسين في الموقع.
+
+الحسابات: مقطع الكابل والقاطع، هبوط الجهد، التيار، تصحيح معامل القدرة، التأريض، قانون أوم.
+مشاريع DWG / DXF: افتح المخططات وقِس ودوّن وارسم وأدر الطبقات وشارك كـ PDF. افتح أرشيفات RAR/ZIP مباشرة.
+الحصر والتكلفة: عدّ الرموز (المقابس، وحدات الإنارة) وقياس أطوال الكابلات والمساحات وتسعيرها.
+عروض أسعار بشعارك: بنود وخصم وضريبة؛ مشاركة كـ PDF أو عبر واتساب.
+كشف الدوام: يوم كامل، نصف يوم، إجازة، عمل إضافي وسلف؛ حساب نهاية الشهر.
+ماسح المستندات: اكتشاف الحواف وتعديل الصفحة وملف PDF متعدد الصفحات بدون إنترنت.
+كاشف المعادن والتيار: يستخدم مستشعر البوصلة. ليس أداة سلامة؛ افصل التيار وتحقق قبل العمل.
+
+اللغات: العربية، English، Türkçe، Русский. أسعار الوحدات المدمجة تركية (2026).
+
+الباقة الاحترافية (اشتراك متجدد تلقائيًا): أسبوعي أو شهري أو سنوي. يُخصم المبلغ من حساب Apple ويتجدد تلقائيًا ما لم يُلغَ قبل 24 ساعة على الأقل من نهاية المدة. الإدارة والإلغاء من إعدادات حساب Apple.
+شروط الاستخدام: ''' + EULA + '''
+الخصوصية: ''' + GIZ),
+  'ru': dict(name='SantiyeX: помощник прораба', subtitle='Вся стройка в кармане',
+    keywords='стройка,прораб,электрик,смета,табель,dwg,чертеж,кабель,автомат,сканер,pdf,подрядчик',
+    promo='Расчёты, сметы с логотипом, табель, просмотр DWG со сметой по проекту и сканер документов в одном приложении. Первые 3 дня бесплатно.',
+    description='''SantiyeX — карманный помощник для подрядчиков, электриков и инженеров на объекте.
+
+РАСЧЁТЫ: сечение кабеля и автомат, падение напряжения, ток, компенсация реактивной мощности, заземление, закон Ома.
+ПРОЕКТЫ DWG / DXF: открывайте чертежи, измеряйте, делайте пометки, рисуйте, управляйте слоями, делитесь PDF. Архивы RAR/ZIP открываются сразу.
+СМЕТА ПО ПРОЕКТУ: подсчёт символов (розетки, светильники), длины кабелей и площади по чертежу с расценками.
+СМЕТЫ С ЛОГОТИПОМ: позиции, скидка и НДС; отправка PDF или в WhatsApp.
+ТАБЕЛЬ: полный день, полдня, отпуск, сверхурочные и авансы; расчёт за месяц.
+СКАНЕР ДОКУМЕНТОВ: края находятся автоматически, многостраничный PDF без интернета.
+ПОИСК МЕТАЛЛА И ПРОВОДКИ: по датчику компаса. Не инструмент безопасности; перед работой отключите и проверьте напряжение.
+
+Языки: Русский, English, Türkçe, العربية. Встроенные расценки — турецкие (2026).
+
+Пакет Мастер (автопродлеваемая подписка): неделя, месяц или год. Оплата списывается с Apple ID; подписка продлевается автоматически, если не отменить её минимум за 24 часа до конца периода. Управление и отмена — в настройках Apple ID.
+Условия использования: ''' + EULA + '''
+Конфиденциальность: ''' + GIZ)}
+for _k, _v in YABANCI.items(): L[_k] = _v
 if PRIMARY != 'tr':
     L['tr'] = T
     note('primary locale is ' + PRIMARY + ' (texts are Turkish in both)', 'warning')
@@ -238,13 +296,17 @@ def price():
 price()
 
 TERR_ALL = [t['id'] for t in get_all('/v1/territories?limit=200')]
-TERR = ['TUR']
+TERR = TERR_ALL  # 29 Kasım 2026: Ömer'in isteğiyle bütün ülkeler
 
-@step('availability: Türkiye only')
+@step('availability: all countries')
 def availability():
     try:
-        api('GET', f'/v1/apps/{APP}/appAvailabilityV2')
-        return 'already set'
+        av = api('GET', f'/v1/apps/{APP}/appAvailabilityV2')['data']
+        kapali = [t for t in get_all(f"/v2/appAvailabilities/{av['id']}/territoryAvailabilities?limit=200") if not t['attributes'].get('available')]
+        for t in kapali:
+            try: api('PATCH', f"/v1/territoryAvailabilities/{t['id']}", {'data': {'type': 'territoryAvailabilities', 'id': t['id'], 'attributes': {'available': True}}})
+            except ApiError: pass
+        return f'opened {len(kapali)} more countries'
     except ApiError:
         pass
     api('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
@@ -311,22 +373,21 @@ def paket(pid, ad, sure, tl, seviye):
     SUBS.append(SUB)
     def text():
         have = get_all(f'/v1/subscriptions/{SUB}/subscriptionLocalizations')
-        attrs = {'name': ad, 'description': 'Logolu teklif, puantaj ve reklamsız kullanım'}
-        if have:
-            api('PATCH', f"/v1/subscriptionLocalizations/{have[0]['id']}", {'data': {'type': 'subscriptionLocalizations', 'id': have[0]['id'], 'attributes': attrs}})
-        else:
-            api('POST', '/v1/subscriptionLocalizations', {'data': {'type': 'subscriptionLocalizations', 'attributes': dict(attrs, locale='tr'),
+        sure_ad = {'ONE_WEEK': ('haftalık', 'weekly', 'أسبوعي', 'неделя'), 'ONE_MONTH': ('aylık', 'monthly', 'شهري', 'месяц'), 'ONE_YEAR': ('yıllık', 'yearly', 'سنوي', 'год')}[sure]
+        metin = {'tr': (ad, 'Logolu teklif, puantaj ve reklamsız kullanım'), 'en-US': (f'Master Pack ({sure_ad[1]})', 'Quotes, timesheet, takeoff, no ads'),
+                 'ar-SA': (f'الباقة الاحترافية ({sure_ad[2]})', 'عروض أسعار، كشف دوام، حصر، بدون إعلانات'), 'ru': (f'Пакет Мастер ({sure_ad[3]})', 'Сметы, табель, без рекламы')}
+        var = {x['attributes']['locale']: x for x in have}
+        for lc, (nm, ds) in metin.items():
+            attrs = {'name': nm[:30], 'description': ds[:55]}
+            if lc in var: api('PATCH', f"/v1/subscriptionLocalizations/{var[lc]['id']}", {'data': {'type': 'subscriptionLocalizations', 'id': var[lc]['id'], 'attributes': attrs}})
+            else: api('POST', '/v1/subscriptionLocalizations', {'data': {'type': 'subscriptionLocalizations', 'attributes': dict(attrs, locale=lc),
                 'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}})
     step(f'{pid} text')(text)()
     def avail():
-        try:
-            if api('GET', f'/v1/subscriptions/{SUB}/subscriptionAvailability').get('data'):
-                return 'already set'
-        except ApiError:
-            pass
-        api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': False},
+        api('POST', '/v1/subscriptionAvailabilities', {'data': {'type': 'subscriptionAvailabilities', 'attributes': {'availableInNewTerritories': True},
             'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}},
-                              'availableTerritories': {'data': [{'type': 'territories', 'id': 'TUR'}]}}}})
+                              'availableTerritories': {'data': [{'type': 'territories', 'id': t} for t in TERR_ALL]}}}})
+        return f'{len(TERR_ALL)} countries'
     step(f'{pid} availability')(avail)()
     def price():
         cur = api('GET', f'/v1/subscriptions/{SUB}/prices?include=subscriptionPricePoint,territory&limit=50')
