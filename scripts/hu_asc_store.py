@@ -317,14 +317,15 @@ def price():
                       'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free['id']}}}}]})
 price()
 
-TERR_ALL = [t['id'] for t in get_all('/v1/territories?limit=200')]
+TERR_ALL = [t['id'] for t in get_all('/v1/territories?limit=200') if t['id'] != 'CHN']  # Çin ana karası ek belge istiyor (ICP); dışarıda tutulur
 TERR = TERR_ALL  # 29 Kasım 2026: Ömer'in isteğiyle bütün ülkeler
 
 @step('availability: all countries')
 def availability():
     try:
         av = api('GET', f'/v1/apps/{APP}/appAvailabilityV2')['data']
-        kapali = [t for t in get_all(f"/v2/appAvailabilities/{av['id']}/territoryAvailabilities?limit=200") if not t['attributes'].get('available')]
+        kapali = [t for t in get_all(f"/v2/appAvailabilities/{av['id']}/territoryAvailabilities?limit=200&include=territory") if not t['attributes'].get('available')
+                  and ((t.get('relationships') or {}).get('territory', {}).get('data') or {}).get('id') != 'CHN']  # Çin ana karası kapalı kalır
         for t in kapali:
             try: api('PATCH', f"/v1/territoryAvailabilities/{t['id']}", {'data': {'type': 'territoryAvailabilities', 'id': t['id'], 'attributes': {'available': True}}})
             except ApiError: pass
