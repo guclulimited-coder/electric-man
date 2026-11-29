@@ -118,6 +118,22 @@ export async function docxYap(bloklar){
     ...medya
   });
 }
+export const excelYap = (...a) => xlsxYap(...a);
+// Excel dosyasını sayfa sayfa satırlara çevirir: [{ad, r: [[...]]}]
+export async function excelOku(f){
+  const X = await XLSX(), wb = X.read(new Uint8Array(await f.arrayBuffer()), {type: 'array', codepage: 65001});
+  return wb.SheetNames.map(n => ({ad: n, r: X.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ''})}));
+}
+// dosyayı telefonda paylaş / kaydet (uygulamada paylaşım ekranı, tarayıcıda indirme)
+export async function paylas(veri, ad, mime){
+  if (window.EMNative && window.EMNative.call){
+    let s = ''; for (let i = 0; i < veri.length; i += 32768) s += String.fromCharCode(...veri.subarray(i, i + 32768));
+    return window.EMNative.call({action: 'shareFile', name: ad, mime, base64: btoa(s)});
+  }
+  const dosya = new File([veri], ad, {type: mime});
+  try { if (navigator.canShare && navigator.canShare({files: [dosya]})){ await navigator.share({files: [dosya], title: ad}); return; } } catch(e){ if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(dosya); a.download = ad; document.body.appendChild(a); a.click(); a.remove();
+}
 async function xlsxYap(sayfalar){ // sayfalar: [{ad, r:[[...]]}]
   const X = await XLSX(), wb = X.utils.book_new();
   for (const s of sayfalar){

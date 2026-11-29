@@ -1,6 +1,9 @@
 // SantiyeX — Şantiye yönetimi (29 Kasım 2026): blok/kat iş takibi, günlük rapor, eksik listesi, malzeme talebi ve stok, tutanaklar.
 // Her şey telefonda (IndexedDB) saklanır; raporlar yazdırılır, PDF olarak kaydedilir veya WhatsApp'la gönderilir.
 
+import * as ILR from './ilerleme.mjs';
+import {excelYap, excelOku, paylas} from './dosyalar.mjs';
+
 const VT = {
   db: null,
   ac(){ return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('santiyex-santiye', 1);
@@ -31,7 +34,7 @@ const TUTANAK = {
   isg: 'İş güvenliği günlük kontrol listesi', topraklama: 'Topraklama ölçüm tutanağı', yalitim: 'Yalıtım direnci ölçüm tutanağı', kar: 'Kaçak akım rölesi test tutanağı', teslim: 'Teslim tutanağı', bitim: 'İş bitim (tamamlama) tutanağı'
 };
 
-export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
+export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hakedisAktar}){
   const $ = s => ekran.querySelector(s);
   const resim = (f, en = 1280) => new Promise((ok, no) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { const k = Math.min(1, en / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .72)); }; i.onerror = () => { URL.revokeObjectURL(u); no(); }; i.src = u; });
   const fotoSec = (cok = true, cek = false) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = cok; if (cek) i.setAttribute('capture', 'environment'); i.onchange = async () => { const r = []; for (const f of i.files) try { r.push(await resim(f)); } catch(e){} ok(r); }; i.click(); });
@@ -49,7 +52,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
   const fotoIzgara = fl => fl && fl.length ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0">${fl.map(u => `<img src="${u}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px">`).join('')}</div>` : '';
 
   /* ---------- şantiye listesi ---------- */
-  const ilerleme = s => { const n = s.isler.length * birimler(s).length; if (!n) return 0; let t = 0; for (const k in s.ilerleme || {}) t += (s.ilerleme[k] || 0) / 2; return Math.round(t / n * 100); };
+  const ilerleme = s => { const g = ILR.genel(s); return g > 0 && g < 10 ? Math.round(g * 10) / 10 : Math.round(g); };
   const birimler = s => s.bloklar.flatMap(b => Array.from({length: s.kat}, (_, i) => `${b}${b ? '-' : ''}${s.katAd ? s.katAd[i] : i + 1}`));
   async function liste(){
     let L = []; try { L = await VT.santiyeler(); } catch(e){}
@@ -66,21 +69,19 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
   function ayarlar(s){
     const yeni = !s;
     s = s || {id: yeniId(), ad: '', adres: '', isveren: '', bas: bugun(), bloklar: ['A'], kat: 4, isler: IS_SABLON.elektrik.slice(), ilerleme: {}};
+    ILR.hazirla(s);
     perde(`<h2>${yeni ? 'Yeni şantiye' : 'Şantiye bilgileri'}</h2>
       <label>Şantiye adı</label><input id="aAd" value="${kacis(s.ad)}" placeholder="Örn. Kandilli Konutları">
       <label>Adres</label><input id="aAdr" value="${kacis(s.adres)}">
       <label>İşveren</label><input id="aIs" value="${kacis(s.isveren || '')}">
       <div class="satir"><div><label>Bloklar (virgülle)</label><input id="aBl" value="${kacis(s.bloklar.join(', '))}" placeholder="A, B, C"></div><div><label>Kat sayısı</label><input id="aKat" type="number" min="1" value="${s.kat}"></div></div>
-      <label>İş kalemleri (her satıra bir iş)</label><div class="secenekler" style="grid-template-columns:repeat(4,1fr);margin:0 0 6px">${Object.keys(IS_SABLON).map(k => `<button data-sab="${k}" style="padding:8px 2px;font-size:12px">${{elektrik: 'Elektrik', insaat: 'Kaba inşaat', mekanik: 'Mekanik', ince: 'İnce işler'}[k]}</button>`).join('')}</div>
-      <textarea id="aIsl" rows="6" style="width:100%">${kacis(s.isler.join('\n'))}</textarea>
+      <p class="not">İş kalemleri, payları ve hazır şablonlar: İlerleme sekmesinde ✎ Kalemler.</p>
       <div class="yanyana"><button class="dugme" id="aKay">Kaydet</button>${yeni ? '' : '<button class="dugme ikincil" id="aSil" style="color:var(--kotu)">Şantiyeyi sil</button>'}</div>`, (p, kapat) => {
-      p.querySelectorAll('[data-sab]').forEach(b => b.onclick = () => p.querySelector('#aIsl').value = IS_SABLON[b.dataset.sab].join('\n'));
       p.querySelector('#aKay').onclick = async () => {
         s.ad = p.querySelector('#aAd').value.trim(); if (!s.ad) return toast('Şantiye adı yaz');
         s.adres = p.querySelector('#aAdr').value.trim(); s.isveren = p.querySelector('#aIs').value.trim();
         s.bloklar = p.querySelector('#aBl').value.split(',').map(x => x.trim()); if (!s.bloklar.filter(Boolean).length) s.bloklar = [''];
         s.kat = Math.max(1, Math.min(80, parseInt(p.querySelector('#aKat').value) || 1));
-        s.isler = p.querySelector('#aIsl').value.split('\n').map(x => x.trim()).filter(Boolean);
         s.son = Date.now(); await VT.santiyeKoy(s); kapat(); toast('Kaydedildi'); detay(s.id);
       };
       if (!yeni) p.querySelector('#aSil').onclick = () => perde(`<h2>Şantiye silinsin mi?</h2><p class="alt-baslik">"${kacis(s.ad)}" ve bütün raporları, eksikleri, tutanakları silinir. Geri alınamaz.</p><div class="yanyana"><button class="dugme" id="eS" style="background:var(--kotu)">Sil</button><button class="dugme ikincil" id="eV">Vazgeç</button></div>`, (q, k2) => {
@@ -109,23 +110,9 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri}){
   }
 
   /* ---------- 1. İlerleme: blok ve kat bazında iş takibi ---------- */
+  const IL = ILR.kur({perde, toast, kacis, baski: (s, b, g, i) => baski(s, b, g, i), kaydet: paylas, wp, tarihYaz, excelYap, excelOku, hakedisAktar: x => hakedisAktar(x)});
   function ilerlemeEkrani(s, K, ic){
-    const B = birimler(s), IK = ['', '½', '✓'], RENK = ['var(--alan)', '#ffe3b3', '#c9efd6'];
-    const isYuzde = i => Math.round(B.reduce((t, b) => t + (s.ilerleme[i + '|' + b] || 0), 0) / (B.length * 2) * 100);
-    ic.innerHTML = `<div class="kart"><p class="not" style="margin:0 0 8px">Hücreye dokun: boş → yarıda ½ → bitti ✓</p>
-      <div style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt" style="border-collapse:separate;border-spacing:3px;font-size:12px">
-      <thead><tr><th style="position:sticky;left:0;background:var(--kart);text-align:left">Kat</th>${s.isler.map((a, i) => `<th style="min-width:64px;font-weight:600;vertical-align:bottom">${kacis(a)}<div class="not" data-y="${i}" style="margin:2px 0 0">%${isYuzde(i)}</div></th>`).join('')}</tr></thead>
-      <tbody>${B.map(b => `<tr><th style="position:sticky;left:0;background:var(--kart);text-align:left;white-space:nowrap">${kacis(b)}</th>${s.isler.map((_, i) => { const d = s.ilerleme[i + '|' + b] || 0; return `<td data-c="${i}|${kacis(b)}" style="background:${RENK[d]};text-align:center;height:34px;border-radius:6px;cursor:pointer;font-size:15px;font-weight:800;color:#1f6b3a">${IK[d]}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-      <div class="yanyana"><button class="dugme ikincil" id="iYaz">🖨 İlerleme raporu</button><button class="dugme ikincil" id="iWp">WhatsApp</button></div></div>`;
-    ic.querySelectorAll('[data-c]').forEach(td => td.onclick = async () => {
-      const k = td.dataset.c, d = ((s.ilerleme[k] || 0) + 1) % 3; if (d) s.ilerleme[k] = d; else delete s.ilerleme[k];
-      td.style.background = RENK[d]; td.textContent = IK[d]; const i = k.split('|')[0], y = ic.querySelector(`[data-y="${i}"]`); if (y) y.textContent = '%' + isYuzde(+i); await VT.santiyeKoy(s);
-    });
-    const ozet = () => s.isler.map((a, i) => `${a}: %${isYuzde(i)}`).join('\n');
-    ic.querySelector('#iWp').onclick = () => wp(`${s.ad} — ilerleme (${tarihYaz(Date.now())})\nGenel: %${ilerleme(s)}\n\n${ozet()}`);
-    ic.querySelector('#iYaz').onclick = () => baski(s, 'İlerleme raporu', `<p>Tarih: ${tarihYaz(Date.now())} · Genel ilerleme: <b>%${ilerleme(s)}</b></p>
-      <table><thead><tr><th>Kat</th>${s.isler.map(a => `<th>${kacis(a)}</th>`).join('')}</tr></thead><tbody>${B.map(b => `<tr><td>${kacis(b)}</td>${s.isler.map((_, i) => `<td style="text-align:center">${['—', 'Devam', 'Bitti'][s.ilerleme[i + '|' + b] || 0]}</td>`).join('')}</tr>`).join('')}
-      <tr><th>Toplam</th>${s.isler.map((_, i) => `<th style="text-align:center">%${isYuzde(i)}</th>`).join('')}</tr></tbody></table>`);
+    IL.ekran(s, ic, async () => { s.son = Date.now(); await VT.santiyeKoy(s); });
   }
 
   /* ---------- 2. Günlük rapor ---------- */
@@ -327,6 +314,6 @@ export const santiyeListesi = () => VT.santiyeler().catch(() => []);
 // ana sayfa özeti: ilerleme, açık eksik, bugünkü raporda yazan personel
 export async function ozet(s){
   const K = await VT.kayitlar(s.id).catch(() => []), b = bugun(), r = K.find(k => k.tur === 'rapor' && k.tarih === b);
-  const n = s.isler.length * s.bloklar.length * s.kat; let t = 0; for (const k in s.ilerleme || {}) t += (s.ilerleme[k] || 0) / 2;
-  return {ilerleme: n ? Math.round(t / n * 100) : 0, eksik: K.filter(k => k.tur === 'eksik' && !k.tamam).length, personel: r ? (+r.usta || 0) + (+r.kalfa || 0) + (+r.isci || 0) : '—'};
+
+  return {ilerleme: Math.round(ILR.genel(s)), eksik: K.filter(k => k.tur === 'eksik' && !k.tamam).length, personel: r ? (+r.usta || 0) + (+r.kalfa || 0) + (+r.isci || 0) : '—'};
 }
