@@ -110,7 +110,7 @@ DESC += ('\n\nUsta Paketi (otomatik yenilenen abonelik): haftalık 99,99 TL, ayl
          'Gizlilik: ' + SITE + '/gizlilik.html')
 import re as _re
 DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
-T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='İnşaatın dijital işletim sistemi',
+T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Şantiyenin dijital asistanı',
          keywords='keşif,metraj,hakediş,dwg,pdf,birim fiyat,puantaj,teklif,şantiye,ihale,kablo,elektrik,inşaat',
          promo='Proje, keşif, hesap, teklif, hakediş, şantiye takibi, dosya çevirme, usta forumu ve ihale dergisi tek uygulamada. İlk 3 gün bütün özellikler açık.',
          description=DESC)

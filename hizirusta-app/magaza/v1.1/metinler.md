@@ -4,7 +4,7 @@ Görseller: `play/1-8.png` (1080×1920), `appstore/1-8.png` (1290×2796). Yükle
 
 ## Türkçe
 
-**Alt başlık:** İnşaatın dijital işletim sistemi
+**Alt başlık:** Şantiyenin dijital asistanı
 
 **Açıklama:**
 SantiyeX; elektrik ustası, tesisatçı, mühendis, şantiye şefi, taşeron, müteahhit ve ofis çalışanı için tek uygulama.
