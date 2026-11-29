@@ -41,3 +41,4 @@ jobs:
           curl -s "$URL/saglik"; echo
           curl -s -X POST -H "X-Yonetici: $Y" "$URL/ihale/yenile"; echo
           curl -s "$URL/ihale" | head -c 600; echo
+          echo "Asistan denemesi:"; curl -s -m 90 -X POST -H 'Content-Type: application/json' "$URL/asistan" -d '{"mesajlar":[{"rol":"kullanici","metin":"Topraklama direnci kac ohm olmali? Kisa cevap."}],"dil":"tr"}' | head -c 500; echo
