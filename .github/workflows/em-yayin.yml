@@ -1,41 +1,15 @@
-name: Electric Man yayinla (Omer onayi 29 Kasim 15:29)
+name: Sayfa kontrolu
 on:
   push:
     branches: [magaza-durum]
 permissions:
   contents: read
 jobs:
-  yayin:
+  kontrol:
     runs-on: ubuntu-latest
     steps:
-      - name: Electric Man 1.0 yayına al
-        env:
-          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
-          KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
-          ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
-        run: |
-          pip install -q pyjwt cryptography
-          python3 - <<'PY'
-          import os, re, textwrap, time, json, urllib.request, urllib.error, jwt
-          raw = os.environ['API_PRIVATE_KEY'].replace('\\n', '\n')
-          body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', raw))
-          key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
-          now = int(time.time())
-          tok = jwt.encode({'iss': os.environ['ISSUER'], 'iat': now, 'exp': now + 1100, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
-          def api(m, p, b=None):
-              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, method=m, data=None if b is None else json.dumps(b).encode(), headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
-              try:
-                  with urllib.request.urlopen(r, timeout=60) as x: t = x.read(); return json.loads(t) if t else {}
-              except urllib.error.HTTPError as e: print('::error::', m, p, e.code, e.read().decode()[:500]); raise
-          app = api('GET', '/v1/apps?filter[bundleId]=com.tusneldax.electricman')['data'][0]
-          v = [x for x in api('GET', f"/v1/apps/{app['id']}/appStoreVersions?limit=5&filter[platform]=IOS")['data'] if x['attributes']['appStoreState'] == 'PENDING_DEVELOPER_RELEASE'][0]
-          api('POST', '/v1/appStoreVersionReleaseRequests', {'data': {'type': 'appStoreVersionReleaseRequests', 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v['id']}}}}})
-          time.sleep(20)
-          s = api('GET', f"/v1/appStoreVersions/{v['id']}")['data']['attributes']
-          print(f"::notice::Electric Man {s['versionString']}: {s.get('appVersionState') or s['appStoreState']} (https://apps.apple.com/app/id{app['id']})")
-          b = api('GET', '/v1/apps?filter[bundleId]=com.tusneldax.busrush')['data'][0]
-          for x in api('GET', f"/v1/apps/{b['id']}/appStoreVersions?limit=2&filter[platform]=IOS")['data']:
-              loc = api('GET', f"/v1/appStoreVersions/{x['id']}/appStoreVersionLocalizations")['data']
-              wn = ' | '.join(f"{l['attributes']['locale']}: {(l['attributes'].get('whatsNew') or '')[:160]}" for l in loc[:2])
-              print(f"::notice::Bus Rush {x['attributes']['versionString']} {x['attributes']['appStoreState']} {x['attributes'].get('createdDate','')} yenilikler: {wn}")
-          PY
+      - run: |
+          for u in gizlilik.html hesap-silme.html; do
+            k=$(curl -s -o /tmp/s -w "%{http_code}" https://electricman.tusneldax.com/hizirusta/$u)
+            echo "::notice::$u $k topluluk=$(grep -c 'Topluluk hesab' /tmp/s)"
+          done
