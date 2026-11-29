@@ -117,6 +117,7 @@ struct AppView: UIViewRepresentable {
                   let body = message.body as? [String: Any], let action = body["action"] as? String else { replyHandler(nil, "INVALID_SOURCE"); return }
             let root = view?.window?.rootViewController
             switch action {
+            case "adtest": replyHandler(["on": ads.toggleTestPhone()], nil)
             case "ad":
                 guard let root = root else { replyHandler(nil, "SCREEN_UNAVAILABLE"); return }
                 ads.show(kind: body["kind"] as? String ?? "", from: root, reply: replyHandler)

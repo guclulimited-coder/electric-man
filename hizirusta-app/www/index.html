@@ -692,6 +692,8 @@ function git(s){
   ({ana: anaEkran, hesap: hesapListesi, teklif: teklifListesi, puantaj: puantajEkrani, tarama: taramaEkrani, ayar: ayarEkrani})[s](); rozet(); scrollTo(0, 0);
 }
 document.querySelectorAll('#altMenu button').forEach(b => b.onclick = () => git(b.dataset.s));
+// 29 Kasım 2026: ekip ve test telefonları logoya 7 kez dokunarak "test telefonu" yapılır; o telefonda yalnız Google'ın deneme reklamı çıkar (AdMob askısı sonrası)
+{ let n = 0, t0 = 0; const lg = document.querySelector('header .logo'); if (lg) lg.addEventListener('click', () => { const t = Date.now(); if (t - t0 > 3000) n = 0; t0 = t; if (++n >= 7 && window.EMNative && window.EMNative.call){ n = 0; window.EMNative.call({action: 'adtest'}).then(r => toast(r && r.on ? 'Test telefonu: gerçek reklam kapalı' : 'Test telefonu kapatıldı')).catch(() => {}); } }); }
 if (!Paket.denemeBasladi){ Paket.denemeBaslat(); setTimeout(() => toast('3 günlük deneme başladı: bütün özellikler açık'), 900); }
 git('ana');
 </script>
