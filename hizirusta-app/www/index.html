@@ -281,7 +281,7 @@ function teklifEkrani(t){
     <label>Adres</label><input id="adres" value="${kacis(taslak.adres)}"></div>
   <div class="kart"><h2>Malzeme ve işçilik</h2><p class="alt-baslik">Malzeme veya iş adı, miktarı, birimi ve birim fiyatı (KDV hariç)</p><div id="kalemler"></div>
     <datalist id="malzemeler">${MALZEME.map(m => `<option value="${m[0]}">`).join('')}</datalist>
-    <button class="dugme ikincil tam" id="ekle">+ Kalem ekle</button>
+    <div class="yanyana"><button class="dugme ikincil" id="ekle">+ Kalem ekle</button><button class="dugme ikincil" id="bfEkle">📖 2026 birim fiyattan ekle</button></div>
     <div class="satir"><div><label>İskonto (%)</label><input id="iskonto" type="number" min="0" max="100" value="${taslak.iskonto}"></div><div><label>KDV (%)</label><select id="kdv">${[20, 10, 1, 0].map(k => `<option ${k == taslak.kdv ? 'selected' : ''}>${k}</option>`).join('')}</select></div></div>
     <div class="toplam" id="toplam"></div>
     <label>Not</label><textarea id="not" rows="2">${kacis(taslak.not)}</textarea>
@@ -292,6 +292,8 @@ function teklifEkrani(t){
   ['musteri', 'tel', 'adres', 'tarih', 'not'].forEach(k => $('#' + k).oninput = e => { taslak[k] = e.target.value; });
   $('#iskonto').oninput = e => { taslak.iskonto = +e.target.value || 0; toplamCiz(); };
   $('#kdv').onchange = e => { taslak.kdv = +e.target.value; toplamCiz(); };
+  $('#bfEkle').onclick = async () => { const bf = await import('./bf.mjs'); if (!document.getElementById('bfStil')){ const st = document.createElement('style'); st.id = 'bfStil'; st.textContent = bf.STIL; document.head.appendChild(st); }
+    bf.pencere(x => { const bos = taslak.kalemler.findIndex(k => !k.ad && !k.fiyat); const k = {ad: x.poz + ' ' + x.ad, miktar: 1, birim: bf.birimCevir(x.birim), fiyat: String(x.fiyat)}; if (bos >= 0) taslak.kalemler[bos] = k; else taslak.kalemler.push(k); kalemCiz(); toplamCiz(); toast('Poz eklendi; miktarı girin'); }); };
   $('#ekle').onclick = () => { taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); ekran.querySelectorAll('.kalem input[data-k="ad"]').forEach((x, i, a) => i === a.length - 1 && x.focus()); };
   $('#kaydet').onclick = () => { kaydet(); toast('Teklif kaydedildi'); Reklam.islem(); };
   $('#yazdir').onclick = () => { kaydet(); belgeHazirla(); setTimeout(() => yazdir('Teklif-' + taslak.no), 50); };
@@ -299,7 +301,7 @@ function teklifEkrani(t){
   $('#yeni').onclick = () => { kaydet(); teklifEkrani(yeniTeklif()); };
 }
 function kalemCiz(){
-  $('#kalemler').innerHTML = taslak.kalemler.map((k, i) => `<div class="kalem" data-i="${i}"><input data-k="ad" list="malzemeler" placeholder="Malzeme veya iş" value="${kacis(k.ad)}"><input data-k="miktar" type="number" inputmode="decimal" value="${kacis(k.miktar)}"><select data-k="birim">${BIRIMLER.map(b => `<option ${b === k.birim ? 'selected' : ''}>${b}</option>`).join('')}</select><input data-k="fiyat" type="number" inputmode="decimal" placeholder="₺" value="${kacis(k.fiyat)}"><button aria-label="Sil">×</button></div>`).join('');
+  $('#kalemler').innerHTML = taslak.kalemler.map((k, i) => `<div class="kalem" data-i="${i}"><input data-k="ad" list="malzemeler" placeholder="Malzeme veya iş" value="${kacis(k.ad)}"><input data-k="miktar" type="number" inputmode="decimal" value="${kacis(k.miktar)}"><select data-k="birim">${(BIRIMLER.includes(k.birim) ? BIRIMLER : [k.birim, ...BIRIMLER]).map(b => `<option ${b === k.birim ? 'selected' : ''}>${b}</option>`).join('')}</select><input data-k="fiyat" type="number" inputmode="decimal" placeholder="₺" value="${kacis(k.fiyat)}"><button aria-label="Sil">×</button></div>`).join('');
   $('#kalemler').querySelectorAll('.kalem').forEach(r => {
     const i = +r.dataset.i;
     r.querySelectorAll('input,select').forEach(inp => inp.oninput = () => { const k = taslak.kalemler[i]; k[inp.dataset.k] = inp.value; if (inp.dataset.k === 'ad'){ const m = MALZEME.find(m => m[0] === inp.value); if (m){ k.birim = m[1]; r.querySelector('select').value = m[1]; } } toplamCiz(); });
