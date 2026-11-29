@@ -34,7 +34,7 @@ jobs:
           path: ci-vault
           persist-credentials: false
       - name: Uygulama sayfalarını pakete koy
-        run: mkdir -p hizirusta-app/ios/HizirUsta/www && cp hizirusta-app/www/*.html hizirusta-app/www/*.mjs hizirusta-app/ios/HizirUsta/www/
+        run: mkdir -p hizirusta-app/ios/HizirUsta/www && cp -R hizirusta-app/www/. hizirusta-app/ios/HizirUsta/www/
       - name: Xcode 26 and project
         run: |
           set -euo pipefail
