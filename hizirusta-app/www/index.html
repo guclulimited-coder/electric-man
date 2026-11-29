@@ -113,6 +113,8 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
 <div class="toast" id="toast"></div>
 
 <script type="module">
+import * as DIL from './i18n.mjs';
+DIL.baslat();
 import * as H from './hesap.mjs';
 import * as T from './tarama.mjs';
 import * as H2 from './dxf.mjs';
@@ -570,11 +572,13 @@ function ayarEkrani(){
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
+    <div class="kart"><h2>Dil · Language · اللغة · Язык</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="not" style="text-align:center">SantiyeX · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili mühendis ve ustanındır.</div>`;
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
     const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 360 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); f.logo = c.toDataURL('image/png'); depo.koy('firma', f); ayarEkrani(); toast('Logo eklendi'); }; img.src = o.result; }; o.readAsDataURL(d); };
   $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vd', 'vno'].forEach(k => f[k] = $('#' + k).value.trim()); f.vergi = [f.vd && f.vd + ' V.D.', f.vno && 'VKN ' + f.vno].filter(Boolean).join(' · '); depo.koy('firma', f); toast('Kaydedildi'); };
   paketBagla(() => git(aktifSekme));
+  $('#dilSec').onchange = e => DIL.sec(e.target.value);
   aboneBagla();
 }
 

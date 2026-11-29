@@ -10,7 +10,7 @@
 	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleDevelopmentRegion</key><string>tr</string>
-	<key>CFBundleLocalizations</key><array><string>tr</string></array>
+	<key>CFBundleLocalizations</key><array><string>tr</string><string>en</string><string>ar</string><string>ru</string></array>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string></string></dict>

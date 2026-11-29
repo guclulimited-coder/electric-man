@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "SantiyeX";
+"NSCameraUsageDescription" = "يُستخدم لالتقاط الصور عند مسح المستندات. تُعالج الصور على هاتفك فقط.";
+"NSPhotoLibraryUsageDescription" = "يُستخدم لاختيار صور المستندات من المعرض. تُعالج الصور على هاتفك فقط.";
+"NSUserTrackingUsageDescription" = "يُستخدم لعرض إعلانات حسب اهتماماتك وإبقاء الميزات الأساسية مجانية.";

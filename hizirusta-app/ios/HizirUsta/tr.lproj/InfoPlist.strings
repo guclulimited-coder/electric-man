@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "SantiyeX";
+"NSCameraUsageDescription" = "Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
+"NSPhotoLibraryUsageDescription" = "Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
+"NSUserTrackingUsageDescription" = "Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.";
