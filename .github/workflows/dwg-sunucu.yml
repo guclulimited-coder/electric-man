@@ -61,6 +61,8 @@ jobs:
           workers_dev = true
           [limits]
           cpu_ms = 60000
+          [triggers]
+          crons = ["*/10 * * * *"]
           [define]
           process = "undefined"
           "self.location.href" = '""'

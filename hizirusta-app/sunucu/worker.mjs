@@ -16,11 +16,12 @@ export class DwgKutu extends Container {
   sleepAfter = '15m';
 }
 
-const CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-HU, X-Ozet', 'Access-Control-Expose-Headers': 'X-Kaynak'};
+const CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-HU, X-Ozet', 'Access-Control-Expose-Headers': 'X-Kaynak, X-Sure'};
 const yanit = (veri, durum = 200, ek = {}) => new Response(typeof veri === 'string' ? veri : JSON.stringify(veri), {status: durum, headers: {...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...ek}});
 const OZET = /^[0-9a-f]{64}$/;
 const WASM_SINIR = 12 * 1024 * 1024; // bu sunucunun belleği daha büyük dosyalara yetmez
-const KUTU_SAYISI = 4;
+const SICAK = 'k0'; // her 10 dakikada dürtülerek sıcak tutulan kutu: soğuk açılış beklemesi olmaz
+const YARIS_MS = 2500; // kutu bu sürede bitmezse küçük dosyada WebAssembly de başlar, hangisi önce biterse o
 
 async function ozetAl(veri){ const h = await crypto.subtle.digest('SHA-256', veri); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function sikistir(metin){ return new Response(new Blob([metin]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
@@ -28,7 +29,7 @@ async function ac(govde){ return new Response(govde.pipeThrough(new Decompressio
 
 async function kutudaCevir(env, veri){
   if (!env.KUTU) return null;
-  const kutu = getContainer(env.KUTU, 'k' + Math.floor(Math.random() * KUTU_SAYISI));
+  const kutu = getContainer(env.KUTU, SICAK);
   const r = await kutu.fetch(new Request('http://kutu/cevir', {method: 'POST', body: veri}));
   const metin = await r.text();
   if (r.status >= 500) throw new Error('KUTU ' + r.status + ' ' + metin.slice(0, 120));
@@ -78,13 +79,25 @@ export default {
       if (o) return yanit(await ac(o.body), 200, {'X-Kaynak': 'onbellek'});
     }
     let sonuc = null, kutuHatasi = '';
-    try { sonuc = await kutudaCevir(env, veri); } catch(e){ kutuHatasi = String(e && e.message || e).slice(0, 160); }
+    const t0 = Date.now();
+    const kutuIs = kutudaCevir(env, veri).catch(e => { kutuHatasi = String(e && e.message || e).slice(0, 160); return null; });
+    if (veri.length <= WASM_SINIR){
+      // Yarış: kutu hızlı cevap verirse onu al; gecikirse WebAssembly'yi de başlat, ilk başarılı sonucu kullan.
+      const ilk = await Promise.race([kutuIs, new Promise(r => setTimeout(() => r('BEKLE'), YARIS_MS))]);
+      if (ilk !== 'BEKLE' && ilk && ilk.durum === 200) sonuc = ilk;
+      else {
+        const wasmIs = wasmdaCevir(veri.slice(), imza).catch(() => null);
+        const basarili = p => p.then(x => x && x.durum === 200 ? x : Promise.reject(x));
+        sonuc = await Promise.any([basarili(kutuIs), basarili(wasmIs)]).catch(async () => (await wasmIs) || (await kutuIs));
+      }
+    } else sonuc = await kutuIs;
     if (!sonuc){
       if (veri.length > WASM_SINIR) return yanit({hata: 'SUNUCU', ileti: 'büyük dosya çeviricisine ulaşılamadı', kutu: kutuHatasi}, 503);
-      try { sonuc = await wasmdaCevir(veri, imza); }
-      catch(e){ return yanit({hata: 'SUNUCU', ileti: String(e && e.message || e).slice(0, 200), kutu: kutuHatasi}, 500); }
+      return yanit({hata: 'SUNUCU', ileti: 'çevrilemedi', kutu: kutuHatasi}, 500);
     }
     if (sonuc.durum === 200 && env.ONBELLEK) ctx.waitUntil(sikistir(sonuc.metin).then(g => env.ONBELLEK.put('cizim/' + ozet, g, {customMetadata: {boyut: String(veri.length)}})).catch(() => {}));
-    return yanit(sonuc.metin, sonuc.durum, {'X-Kaynak': 'cevrildi', ...(kutuHatasi ? {'X-Kutu-Hata': kutuHatasi.replace(/[^\x20-\x7e]/g, '?')} : {})});
-  }
+    return yanit(sonuc.metin, sonuc.durum, {'X-Kaynak': 'cevrildi', 'X-Sure': String(Date.now() - t0), ...(kutuHatasi ? {'X-Kutu-Hata': kutuHatasi.replace(/[^\x20-\x7e]/g, '?')} : {})});
+  },
+  // Sıcak tutma: kutu 15 dakika boşta kalınca uyur; 10 dakikada bir dürtülür.
+  async scheduled(olay, env, ctx){ if (env.KUTU) ctx.waitUntil(getContainer(env.KUTU, SICAK).fetch(new Request('http://kutu/')).catch(() => {})); }
 };
