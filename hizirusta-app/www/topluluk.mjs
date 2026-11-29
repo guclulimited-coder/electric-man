@@ -185,21 +185,37 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     return Math.round(K * ort2 / (n * C) * 100) / 100;
   }
   const ajanda = () => depo.al('ihaleAjanda', []) || [];
+  // takip edilen aramalar: yeni ilan çıkınca ihale dergisinde ve ana sayfada "yeni" sayısı görünür
+  const takipler = () => depo.al('ihaleTakip', []) || [];
+  async function takipYeni(){
+    const T = takipler(), son = depo.al('ihaleTakipSon', 0) || 0; if (!T.length) return {sayi: 0, liste: []};
+    const gor = new Map();
+    for (const t of T.slice(0, 5)){ try { const v = await api(`/ihale?il=${encodeURIComponent(t.il || '')}&ara=${encodeURIComponent(t.ara || '')}`, {giris: false}); for (const x of v.liste) if (x.eklendi > son && !gor.has(x.id)) gor.set(x.id, {...x, takip: t}); } catch(e){} }
+    return {sayi: gor.size, liste: [...gor.values()]};
+  }
   let hIl = '', hAra = '', hSek = 'ilan';
   async function ihale(){
     ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>İhale dergisi</h2><p class="alt-baslik">Resmî ihale ilanları, sonuçlar, kazanan ve bütün teklifler, sınır değer. İlanlar günde birkaç kez güncellenir.</p>
       <div class="secenekler" style="grid-template-columns:1fr 1fr 1fr;margin-top:0">${[['ilan', 'İlanlar'], ['sonuc', 'Sonuçlar'], ['ajanda', '⭐ Ajandam']].map(([k, a]) => `<button data-s="${k}" class="${hSek === k ? 'on' : ''}">${a}</button>`).join('')}</div>
       ${hSek === 'ajanda' ? '' : `<div class="satir" style="margin-top:10px"><div><input id="hI" placeholder="İl" value="${kacis(hIl)}"></div><div><input id="hA" type="search" placeholder="İş adı, idare, ihale no" value="${kacis(hAra)}"></div></div>`}
-      <div class="yanyana"><button class="dugme ikincil" id="hY">+ Listede olmayan ihalenin sonucunu gir</button></div></div><div id="hL">${yukleniyor()}</div>`;
+      <div class="yanyana" style="flex-wrap:wrap">${hSek === 'ilan' ? '<button class="dugme ikincil" id="hT">🔔 Bu aramayı takip et</button>' : ''}<button class="dugme ikincil" id="hY">+ Listede olmayan ihalenin sonucunu gir</button></div></div><div id="hL">${yukleniyor()}</div>`;
     $('.geri').onclick = geri;
     ekran.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { hSek = b.dataset.s; ihale(); });
     $('#hY').onclick = () => kural(ihaleEkle);
+    const ht = $('#hT'); if (ht) ht.onclick = () => { const il = ($('#hI').value || '').trim(), ara = ($('#hA').value || '').trim(); if (!il && !ara) return toast('Önce il ya da arama sözcüğü yaz (ör. Manisa, elektrik)');
+      const T = takipler().filter(t => !(t.il === il && t.ara === ara)); T.unshift({il, ara}); depo.koy('ihaleTakip', T.slice(0, 5)); if (!depo.al('ihaleTakipSon', 0)) depo.koy('ihaleTakipSon', Date.now()); toast('Takibe alındı: yeni ilanlar "⭐ Ajandam"da ve ana sayfada görünür'); };
     const kutu = $('#hL'); kutu.addEventListener('tekrar', () => yukle());
     const kartHtml = x => `<div class="kart" data-ih="${kacis(x.id)}" style="padding:12px;cursor:pointer"><b translate="no">${kacis(x.ad)}</b><div class="not" style="margin:4px 0" translate="no">${kacis(x.idare || '')}</div>
       <div class="not" style="margin:0">${[x.il, x.tur, x.tarih ? 'İhale: ' + x.tarih : '', x.ikn ? 'No: ' + x.ikn : ''].filter(Boolean).map(kacis).join(' · ')}</div>
       ${x.ss ? '<div style="margin-top:6px;font-size:13px;font-weight:700;color:#1f8a4c">📊 Sonuç ve teklif listesi var</div>' : ''}</div>`;
     const yukle = async () => {
-      if (hSek === 'ajanda'){ const A = ajanda(); kutu.innerHTML = A.map(kartHtml).join('') || '<div class="kart"><p class="not">Ajandan boş. İhale detayında "⭐ Ajandaya ekle" ile takip et.</p></div>'; bagla(); return; }
+      if (hSek === 'ajanda'){ const A = ajanda(), T = takipler(); kutu.innerHTML = yukleniyor();
+        const Y = await takipYeni(); depo.koy('ihaleTakipSon', Date.now());
+        kutu.innerHTML = (T.length ? `<div class="kart"><h2>🔔 Takip ettiğin aramalar</h2>${T.map((t, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--cizgi)"><span style="flex:1">${kacis([t.il, t.ara].filter(Boolean).join(' · '))}</span><button class="dugme ikincil" data-tx="${i}" style="padding:5px 10px">✕</button></div>`).join('')}
+          <p class="not">${Y.sayi ? Y.sayi + ' yeni ilan:' : 'Son bakışından beri yeni ilan yok.'}</p></div>${Y.liste.map(x => kartHtml(x).replace('<b translate="no">', '<span style="background:#ff9f1c;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;margin-right:6px">YENİ</span><b translate="no">')).join('')}` : '')
+          + (A.length ? '<h2 style="margin:14px 0 8px">⭐ Ajandadaki ihaleler</h2>' + A.map(kartHtml).join('') : '') || '<div class="kart"><p class="not">Ajandan boş. İhale detayında "⭐ Ajandaya ekle" ile ihale kaydet; ilanlar sekmesinde il ya da sözcük yazıp "🔔 Bu aramayı takip et" ile yeni ilanları yakala.</p></div>';
+        kutu.querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { const T2 = takipler(); T2.splice(+b.dataset.tx, 1); depo.koy('ihaleTakip', T2); ihale(); });
+        bagla(); return; }
       kutu.innerHTML = yukleniyor();
       try { const v = await api(`/ihale?il=${encodeURIComponent(hIl)}&ara=${encodeURIComponent(hAra)}${hSek === 'sonuc' ? '&sonuclu=1' : ''}`, {giris: false});
         kutu.innerHTML = v.liste.map(kartHtml).join('') || `<div class="kart"><p class="not">${hSek === 'sonuc' ? 'Henüz sonuç girilmemiş. İhaleye katıldıysan tutanaktaki teklifleri gir, 7 gün Usta Paketi kazan.' : 'Kayıt bulunamadı.'}</p></div>`;
@@ -335,5 +351,5 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
-  return {forum, ilanlar, ihale, profil};
+  return {forum, ilanlar, ihale, profil, takipYeni, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
 }

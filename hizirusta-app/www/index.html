@@ -668,6 +668,7 @@ async function anaEkran(){
       ${I2.map(x => satir('👷', x.baslik, [x.sehir, x.ucret].filter(Boolean).join(' · ') || 'İş ilanı', 'ilan')).join('')}
       ${sorular && ilanlar && !S2.length && !I2.length ? '<p class="not" style="margin:0">Henüz soru ve ilan yok. İlk soruyu sen sor ya da ilan ver.</p>' : ''}</div>`;
     kutu.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => kutuAc(b.dataset.tk));
+    try { const Y = await TP.takipYeni(); if (Y.sayi && document.body.contains(kutu)){ kutu.querySelector('.kart').insertAdjacentHTML('beforeend', `<button class="secim" id="tkYeni" style="width:100%;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-color:#ff9f1c"><span style="font-size:20px">🔔</span><b>Takip ettiğin aramalarda ${Y.sayi} yeni ihale</b></button>`); kutu.querySelector('#tkYeni').onclick = () => TP.ajandaAc(); } } catch(e){}
   })();
   // aktif şantiye özeti
   try {
