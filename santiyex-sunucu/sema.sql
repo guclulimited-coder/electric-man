@@ -47,3 +47,10 @@ CREATE INDEX IF NOT EXISTS ihale_sonuc_ihale ON ihale_sonuc(ihale);
 CREATE TABLE IF NOT EXISTS ihale_teklif (sonuc INTEGER NOT NULL, sira INTEGER NOT NULL, firma TEXT NOT NULL, teklif REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS ihale_teklif_sonuc ON ihale_teklif(sonuc);
 CREATE INDEX IF NOT EXISTS ihale_teklif_firma ON ihale_teklif(firma);
+
+-- yapay zekâ mühendisin öğrenmesi (29 Kasım 2026): kişisel bilgi tutulmaz
+-- kullanıcıların keşifte elle seçtiği pozlar (satır adı sadeleştirilerek), sonraki eşleştirmelerde öneri olarak kullanılır
+CREATE TABLE IF NOT EXISTS kesif_ogren (anahtar TEXT NOT NULL, poz TEXT NOT NULL, sayi INTEGER NOT NULL DEFAULT 1, zaman INTEGER NOT NULL, PRIMARY KEY(anahtar, poz));
+-- cevaplara verilen beğeni (👍/👎); iyi cevaplar örnek olarak kullanılır
+CREATE TABLE IF NOT EXISTS yz_geri (id INTEGER PRIMARY KEY AUTOINCREMENT, soru TEXT NOT NULL, cevap TEXT NOT NULL, puan INTEGER NOT NULL, zaman INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS yz_geri_puan ON yz_geri(puan, zaman DESC);

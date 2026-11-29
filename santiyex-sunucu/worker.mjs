@@ -77,6 +77,8 @@ async function kimlik(req, env){
   if (simdi() - k.son > 3600e3) await env.DB.prepare('UPDATE kullanici SET son = ? WHERE id = ?').bind(simdi(), id).run();
   return k;
 }
+// keşif satır adını sadeleştir (öğrenme anahtarı): küçük harf, sayılar ve işaretler atılır
+const sadeAd = a => String(a || '').toLocaleLowerCase('tr').replace(/[^a-zçğıöşü ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 async function sinirla(env, anahtar, [en, sure]){
   const t = simdi(), s = await env.DB.prepare('SELECT * FROM sayac WHERE anahtar = ?').bind(anahtar).first();
   if (!s || s.bitis < t){ await env.DB.prepare('INSERT OR REPLACE INTO sayac VALUES (?, 1, ?)').bind(anahtar, t + sure * 1000).run(); return true; }
@@ -312,7 +314,7 @@ export default {
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
       }
-      if (yol === '/asistan' && M === 'POST'){ // SantiyeX yapay zekâ asistanı: şantiye, elektrik, tesisat, hakediş, mevzuat soruları
+      if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": elektrik ve inşaat mühendisi gibi sohbet; fotoğraf ve proje özeti okunur, uygulama araçları önerilir
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';
         if (!await sinirla(env, 'asistan:' + ip, [60, 86400])) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
@@ -320,14 +322,59 @@ export default {
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
         if (!temiz(gecmis[gecmis.length - 1].content)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
         if (await yzUygunsuz(env, gecmis[gecmis.length - 1].content)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
-        const dil = metin(govde.dil, 5) || 'tr';
-        const sistem = `Sen SantiyeX uygulamasının yapay zekâ asistanısın. Türkiye'de çalışan elektrik ustalarına, tesisatçılara, şantiye şeflerine, mühendislere ve müteahhitlere yardım ediyorsun.
-Konuların: elektrik iç tesisatı, kablo kesiti, gerilim düşümü, topraklama, kaçak akım, pano, aydınlatma, zayıf akım, mekanik tesisat, inşaat metrajı ve keşfi, Çevre ve Şehircilik Bakanlığı birim fiyatları ve pozları, hakediş, KDV ve tevkifat, puantaj ve işçilik, iş güvenliği, kamu ihaleleri (4734, sınır değer, aşırı düşük teklif), ilgili yönetmelikler (Elektrik İç Tesisleri Yönetmeliği, Topraklamalar Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik).
-Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle hesapla, sonucu birimiyle ver. Emin olmadığın sayıyı, poz numarasını ya da yönetmelik maddesini uydurma; "kontrol edilmeli" de. Can güvenliği gerektiren işlerde (gerilim altında çalışma, topraklama, yangın) ehil kişi ve ölçüm uyarısı ekle. Hukuki ve vergi konularında son kararın uzmana ait olduğunu belirt. Konu dışı isteklerde kibarca şantiye konularına yönlendir. ${dil === 'tr' ? 'Yalnız Türkçe yaz, İngilizce kelime kullanma.' : 'Kullanıcının dilinde yaz (' + dil + ').'}`;
+        const baglam = metin(govde.baglam, 6000);
+        const gorsel = typeof govde.gorsel === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(govde.gorsel) && govde.gorsel.length < 2_000_000 ? govde.gorsel : null;
+        // kullanıcıların beğendiği son cevaplardan birkaç örnek (üslup ve doğruluk için)
+        let ornek = ''; try { const o = (await env.DB.prepare('SELECT soru, cevap FROM yz_geri WHERE puan > 0 ORDER BY zaman DESC LIMIT 3').all()).results || []; ornek = o.map(x => `S: ${x.soru.slice(0, 200)}\nC: ${x.cevap.slice(0, 500)}`).join('\n---\n'); } catch(e){}
+        const sistem = `Sen SantiyeX uygulamasındaki "Mühendis"sin: Türkiye'de çalışan, sahada yıllarını geçirmiş bir elektrik ve inşaat mühendisi. Elektrik ustalarına, tesisatçılara, şantiye şeflerine, mühendislere ve müteahhitlere yardım ediyorsun; sohbet eder, soru sorar, öneride bulunursun.
+Konuların: elektrik iç tesisatı, kablo kesiti, gerilim düşümü, topraklama, kaçak akım, pano, aydınlatma, zayıf akım, yangın algılama, mekanik tesisat, inşaat metrajı ve keşfi, Çevre ve Şehircilik Bakanlığı birim fiyatları ve pozları, hakediş, pursantaj, KDV ve tevkifat, puantaj, iş güvenliği, kamu ihaleleri (4734, sınır değer, aşırı düşük teklif), ilgili yönetmelikler (Elektrik İç Tesisleri Yönetmeliği, Topraklama Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, TS HD 60364).
+Fotoğraf gelirse (pano, tesisat, tutanak, çizim, arıza): gördüğünü kısaca anlat, hata ve tehlike varsa açıkça söyle, ne yapılması gerektiğini sırala.
+Proje özeti gelirse (çizimden sayılan semboller, hat uzunlukları): sayıları yorumla, eksik ya da tutarsız görünenleri söyle, keşif için öneride bulun.
+Uygulamanın araçları: projeden keşif ve fiyat çıkarma [[ARAC:kesif]], hazır keşif listesinden fiyat çıkarma [[ARAC:hazirkesif]], proje klasörünü inceleme ve eksik listesi [[ARAC:incele]], teklif hazırlama [[ARAC:teklif]], şantiye iş takibi ve hakediş [[ARAC:santiye]], bu cevabı PDF yapma [[ARAC:pdf]]. Kullanıcının işine yarayacaksa cevabın en sonuna ilgili etiketleri ekle (en çok iki tane); uygulama onları düğmeye çevirir.
+Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle hesapla, sonucu birimiyle ver. Emin olmadığın sayıyı, poz numarasını ya da yönetmelik maddesini uydurma; "kontrol edilmeli" de. Can güvenliği gerektiren işlerde (gerilim altında çalışma, topraklama, yangın) ehil kişi ve ölçüm uyarısı ekle. Hukuki ve vergi konularında son kararın uzmana ait olduğunu belirt. Konu dışı isteklere kibarca konuya dön. Kullanıcının dilinde cevap ver (dil kodu: ${metin(govde.dil, 5) || 'tr'}).${ornek ? '\nKullanıcıların beğendiği örnek cevaplar:\n' + ornek : ''}`;
+        if (baglam) gecmis[gecmis.length - 1].content = `[Eklenen proje özeti]\n${baglam}\n\n[Soru]\n${gecmis[gecmis.length - 1].content}`;
+        const cevap = r => String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim();
         try {
-          const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 1100, temperature: 0.3, messages: [{role: 'system', content: sistem}, ...gecmis]});
-          return json({metin: String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim() || 'Şu an cevap üretemedim; biraz sonra tekrar dene.'});
+          let c = '';
+          if (gorsel){
+            const son = gecmis.pop();
+            const mesaj = [{role: 'system', content: sistem}, ...gecmis.slice(-4), {role: 'user', content: [{type: 'text', text: son.content}, {type: 'image_url', image_url: {url: gorsel}}]}];
+            for (const model of ['@cf/google/gemma-3-12b-it', '@cf/mistralai/mistral-small-3.1-24b-instruct']){
+              try { c = cevap(await env.AI.run(model, {max_tokens: 1200, temperature: 0.3, messages: mesaj})); if (c) break; } catch(e){}
+            }
+            if (!c) return json({metin: 'Fotoğrafı şu an okuyamadım; biraz sonra tekrar dene ya da fotoğrafta ne olduğunu yaz.'});
+          } else c = cevap(await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 1400, temperature: 0.3, messages: [{role: 'system', content: sistem}, ...gecmis]}));
+          return json({metin: c || 'Şu an cevap üretemedim; biraz sonra tekrar dene.'});
         } catch(e){ return hata('Asistan şu an cevap veremiyor; biraz sonra tekrar dene', 503); }
+      }
+      if (yol === '/asistan/geri' && M === 'POST'){ // 👍/👎: iyi cevaplar örnek olarak kullanılır (kişisel bilgi tutulmaz)
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'yzgeri:' + ip, [60, 86400])) return json({ok: true});
+        const soru = metin(govde.soru, 600), cv = metin(govde.cevap, 2000), puan = +govde.puan > 0 ? 1 : -1;
+        if (soru && cv && temiz(soru, cv)) await env.DB.prepare('INSERT INTO yz_geri (soru, cevap, puan, zaman) VALUES (?, ?, ?, ?)').bind(soru, cv, puan, simdi()).run();
+        return json({ok: true});
+      }
+      if (yol === '/kesif-ogren' && M === 'POST'){ // kullanıcının elle seçtiği poz: aynı satır adına sonraki eşleştirmelerde öneri
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'kogren:' + ip, [300, 86400])) return json({ok: true});
+        const an = sadeAd(govde.ad), pozlar = (Array.isArray(govde.pozlar) ? govde.pozlar : []).slice(0, 4).map(x => metin(x, 20)).filter(x => /^[\d.]{5,20}$/.test(x));
+        if (an && pozlar.length) await env.DB.batch(pozlar.map(z => env.DB.prepare('INSERT INTO kesif_ogren (anahtar, poz, sayi, zaman) VALUES (?, ?, 1, ?) ON CONFLICT(anahtar, poz) DO UPDATE SET sayi = sayi + 1, zaman = excluded.zaman').bind(an, z, simdi())));
+        return json({ok: true});
+      }
+      if (yol === '/kesif-oku' && M === 'POST'){ // hazır keşif listesi (PDF ya da yapıştırılan metin) → satırlar
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'kesifoku:' + ip, [40, 3600])) return hata('Çok sık istek; biraz sonra tekrar deneyin', 429);
+        if (!env.AI) return json({satirlar: []});
+        const yazi = metin(govde.metin, 9000); if (yazi.length < 10) return json({satirlar: []});
+        const sema = {type: 'object', properties: {satirlar: {type: 'array', items: {type: 'object', properties: {ad: {type: 'string'}, miktar: {type: 'number'}, birim: {type: 'string'}, poz: {type: 'string'}}, required: ['ad', 'miktar', 'birim']}}}, required: ['satirlar']};
+        try {
+          const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 3500, temperature: 0, response_format: {type: 'json_schema', json_schema: sema}, messages: [
+            {role: 'system', content: 'Sana bir keşif, metraj ya da malzeme listesinden (PDF veya Excel metni) alınmış yazı veriliyor. Her kalemi çıkar: ad (malzeme ya da işin tanımı, kısaltmadan), miktar (sayı), birim (adet, m, m², kg, takım, set...), varsa poz numarası. Başlık, toplam, ara toplam, fiyat ve tutar satırlarını alma. Miktarı olmayan satırı alma. Uydurma.'},
+            {role: 'user', content: yazi}]});
+          let c = r && r.response; if (typeof c === 'string'){ const m = c.match(/\{[\s\S]*\}/); c = m ? JSON.parse(m[0]) : {}; }
+          const L = (c && Array.isArray(c.satirlar) ? c.satirlar : []).map(x => ({ad: metin(x.ad, 160), miktar: +x.miktar || 0, birim: metin(x.birim, 12) || 'adet', poz: metin(x.poz, 20)})).filter(x => x.ad && x.miktar > 0).slice(0, 300);
+          return json({satirlar: L});
+        } catch(e){ return json({satirlar: [], hata: String(e && e.message || e).slice(0, 120)}); }
       }
       if (yol === '/kesif-yz' && M === 'POST'){ // keşif satırlarını birim fiyat pozlarıyla mühendis gibi eşleştirir
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';
@@ -336,6 +383,8 @@ Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle he
         const satirlar = (Array.isArray(govde.satirlar) ? govde.satirlar : []).slice(0, 20).map(x => ({no: +x.no, ad: metin(x.ad, 80), katman: metin(x.katman, 80), miktar: +x.miktar || 0, birim: metin(x.birim, 10),
           adaylar: (Array.isArray(x.adaylar) ? x.adaylar : []).slice(0, 12).map(a => [metin(a[0], 20), metin(a[1], 100), metin(a[2], 10), +a[3] || 0])}));
         if (!satirlar.length) return json({satirlar: []});
+        try { for (const x of satirlar){ const o = (await env.DB.prepare('SELECT poz, sayi FROM kesif_ogren WHERE anahtar = ? ORDER BY sayi DESC LIMIT 2').bind(sadeAd(x.ad)).all()).results || [];
+          for (const z of o) { const a = x.adaylar.find(y => y[0] === z.poz); if (a && z.sayi >= 2 && !a[1].includes('(kullanıcılar seçti)')) a[1] += ' (kullanıcılar seçti)'; } } } catch(e){}
         const kural = `Sen Türkiye'de çalışan deneyimli bir elektrik keşif mühendisisin. Bir elektrik projesi çiziminden sayılan semboller (blok adı, katman adı, adet) ve ölçülen hat uzunlukları veriliyor. Her satır için Çevre ve Şehircilik Bakanlığı 2026 birim fiyat listesinden verilen ADAY pozlar arasından doğru olanları seç.
 Kurallar:
 - Yalnız o satırın aday listesindeki poz numaralarını kullan; uydurma.
@@ -344,6 +393,8 @@ Kurallar:
 - Aydınlatma sembolü: aydınlatma sortisi + uygun armatür. Anahtar sembolü: yalnız anahtarın kendisi (sorti lambada sayılır).
 - Kablo/hat katmanı uzunluğu: besleme/linye/kolon hattıysa (FEED, LINYE, KOLON, BESLEME, SUB-MAIN) uygun kablo pozu, çarpan 1.10-1.15 (fire, dikey çıkış). Sorti/devre hatlarıysa (CIRC, CIRCUIT, SORTI, priz/aydınlatma devre çizgileri) sorti fiyatına dahildir: malzemeDegil=true, gerekçe 'sorti fiyatına dahil'.
 - Ok, yazı, açıklama, faz işareti (SPHASE gibi), ölçü, pafta, mobilya, mimari katmanlar malzeme değildir: malzemeDegil=true.
+- Katman "hazır keşif" ise satır bir keşif listesindeki kalemin tanımıdır (çizim değil): tanıma en uygun tek pozu seç, çarpan 1, malzemeDegil yalnız açıkça kalem değilse.
+- "(kullanıcılar seçti)" yazan aday, başka kullanıcıların bu satır için en çok seçtiği pozdur; uygunsa tercih et.
 - Emin değilsen pozlar boş bırak ve gerekçede ne gerektiğini yaz.
 - gerekce: en fazla 15 kelime, Türkçe.
 Bağlam: ${metin(govde.baglam, 600) || 'yok'}`;
