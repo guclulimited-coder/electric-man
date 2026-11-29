@@ -119,16 +119,28 @@ export function kur(o){
   }
   async function arsivIce(f){
     const klasor = f.name.replace(/\.(rar|zip)$/i, '');
-    const bekle = perde(`<h2>Proje arşivi açılıyor…</h2><p class="alt-baslik">${kacis(f.name)} · ${BOYUT(f.size)}</p><p id="aDurum" class="not"></p><div class="not">Büyük arşivlerde DWG dosyaları tek tek sunucuda çevrilir; birkaç dakika sürebilir. Uygulamayı kapatmayın.</div>`, () => {});
+    const bekle = perde(`<h2>Proje arşivi açılıyor…</h2><p class="alt-baslik">${kacis(f.name)} · ${BOYUT(f.size)}</p><div style="height:10px;border-radius:99px;background:#f0e4d2;overflow:hidden;margin:14px 0 6px"><div id="aCubuk" style="height:100%;width:2%;background:linear-gradient(90deg,#ffb53c,#ff8a1f);border-radius:99px;transition:width .4s"></div></div>
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span id="aYuzde">%0</span><span id="aKalan">Süre hesaplanıyor…</span></div>
+      <p id="aDurum" class="not"></p><div class="not">Büyük arşivlerde DWG dosyaları tek tek sunucuda çevrilir; birkaç dakika sürebilir. Uygulamayı kapatmayın.</div>`, () => {});
     bekle.onclick = null;
     const durum = m => { const x = bekle.querySelector('#aDurum'); if (x) x.textContent = m; };
     let cizim = 0, pdf = 0, hata = 0;
+    const bas = Date.now();
+    const ilerle = (bitti, toplam) => {
+      const o = toplam ? bitti / toplam : 0, yuzde = Math.round(o * 100);
+      const c = bekle.querySelector('#aCubuk'), y = bekle.querySelector('#aYuzde'), kl = bekle.querySelector('#aKalan');
+      if (c) c.style.width = Math.max(2, yuzde) + '%'; if (y) y.textContent = '%' + yuzde + ` (${bitti}/${toplam} dosya)`;
+      if (kl){ if (bitti < 1) kl.textContent = 'Süre hesaplanıyor…'; else { const sn = Math.round((Date.now() - bas) / bitti * (toplam - bitti) / 1000);
+        kl.textContent = sn <= 0 ? 'Bitiyor…' : sn < 60 ? `~${sn} sn kaldı` : `~${Math.ceil(sn / 60)} dk kaldı`; } }
+    };
     try {
-      const sonuc = await A.ac(f, async ({ad, veri}) => {
+      const sonuc = await A.ac(f, async ({ad, veri, sira, toplam}) => {
+        ilerle(sira - 1, toplam);
         try {
           if (/\.pdf$/i.test(ad)){ await pdfKaydet(ad, veri, {klasor}); pdf++; }
           else { await donustur(new File([veri], ad), m => durum(ad + ': ' + m), {klasor}); cizim++; }
         } catch(e){ hata++; console.warn('arsiv dosyasi', ad, e && e.message); }
+        ilerle(sira, toplam);
       }, durum);
       bekle.remove();
       arama = klasor.toLocaleLowerCase('tr'); sekme = 'son'; await projeler();

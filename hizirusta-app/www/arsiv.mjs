@@ -33,7 +33,7 @@ export async function ac(f, her, durum = () => {}){
     for (const dosya of ac.files){
       if (!dosya.extraction) continue;
       bulunan++; durum(`Çıkarılıyor ${bulunan}/${istenen.length}: ${kisaAd(dosya.fileHeader.name)}`);
-      await her({ad: kisaAd(dosya.fileHeader.name), yol: dosya.fileHeader.name, veri: dosya.extraction});
+      await her({ad: kisaAd(dosya.fileHeader.name), yol: dosya.fileHeader.name, veri: dosya.extraction, sira: bulunan, toplam: istenen.length});
     }
   } else {
     durum('ZIP açılıyor…');
@@ -45,7 +45,7 @@ export async function ac(f, her, durum = () => {}){
     for (const yol of adlar){
       bulunan++; durum(`Çıkarılıyor ${bulunan}/${adlar.length}: ${kisaAd(yol)}`);
       // ZIP içindeki Türkçe adlar bazen eski kod sayfasıyla yazılır; okunamazsa olduğu gibi kalır
-      await her({ad: adDuzelt(kisaAd(yol)), yol, veri: cikan[yol]});
+      await her({ad: adDuzelt(kisaAd(yol)), yol, veri: cikan[yol], sira: bulunan, toplam: adlar.length});
     }
   }
   return {bulunan, atlanan};
