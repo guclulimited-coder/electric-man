@@ -1,5 +1,5 @@
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
-// Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (EKAP'tan günlük çekilir).
+// Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (ilan.gov.tr'den günde birkaç kez çekilir).
 // Giriş: uygulama ilk açılışta hesap açar; kimlik + gizli anahtar telefonda saklanır, sunucuda yalnız anahtarın özeti durur.
 
 const KATEGORI = ['elektrik', 'mekanik', 'insaat', 'ince', 'proje', 'mevzuat', 'is-guvenligi', 'diger'];
@@ -207,36 +207,31 @@ export default {
   async scheduled(olay, env, ctx){ ctx.waitUntil(ihaleCek(env)); }
 };
 
-/* EKAP herkese açık ihale arama servisinden yapım ve hizmet ihalelerini çeker (günde birkaç kez). */
-const ANAHTAR = /elektri|tesisat|aydınlat|aydinlat|trafo|enerji|yapım|yapim|inşaat|insaat|onarım|onarim|bakım|bakim|mekanik|asansör|asansor|yangın|yangin|kamera|zayıf akım|güneş|gunes|altyapı|altyapi|bina/i;
+/* İhale dergisi kaynağı: Basın İlan Kurumu'nun resmî ilan sitesi ilan.gov.tr (herkese açık ilan arama).
+   Yapım, inşaat, elektrik, tesisat ve bakım-onarım ihaleleri günde birkaç kez çekilir. */
+const ANAHTAR = /elektri|tesisat|aydınlat|trafo|enerji|yapım|yapı|inşaat|onarım|bakım|mekanik|asansör|yangın|kamera|zayıf akım|güneş|altyapı|bina|kurulum|montaj|doğalgaz|ısıtma|klima|havalandırma|kanalizasyon|içme suyu|asfalt|beton/i;
+const IGT = 'https://www.ilan.gov.tr';
 async function ihaleCek(env){
   let eklenen = 0, okunan = 0, hataMesaji = null;
-  const govde = s => ({searchText: '', filterType: null, ikNdeAra: true, ihaleAdindaAra: true, ihaleIlanindaAra: true, teknikSartnamedeAra: false, idariSartnamedeAra: false, benzerIsMaddesindeAra: false,
-    isinYapilacagiYerMaddesindeAra: false, nitelikTurMiktarMaddesindeAra: false, ihaleBilgilerindeAra: true, sozlesmeTasarisindaAra: false, teklifCetvelindeAra: false, searchType: 'GirdigimGibi',
-    iknYili: null, iknSayi: null, ihaleTarihSaatBaslangic: null, ihaleTarihSaatBitis: null, ilanTarihSaatBaslangic: null, ilanTarihSaatBitis: null, yasaKapsami4734List: [], ihaleTuruIdList: [], ihaleUsulIdList: [],
-    ihaleUsulAltIdList: [], ihaleIlIdList: [], ihaleDurumIdList: [], idareIdList: [], ihaleIlanTuruIdList: [], teklifTuruIdList: [], asiriDusukTeklifIdList: [], istisnaMaddeIdList: [], okasBransKodList: [],
-    okasBransAdiList: [], titubbKodList: [], gmdnKodList: [], eIhale: null, eEksiltmeYapilacakMi: null, ortakAlimMi: null, kismiTeklifMi: null, fiyatDisiUnsurVarmi: null,
-    ekonomikVeMaliYeterlilikBelgeleriIsteniyorMu: null, meslekiTeknikYeterlilikBelgeleriIsteniyorMu: null, isDeneyimiGosterenBelgelerIsteniyorMu: null, yerliIstekliyeFiyatAvantajiUgulaniyorMu: null,
-    yabanciIsteklilereIzinVeriliyorMu: null, alternatifTeklifVerilebilirMi: null, konsorsiyumKatilabilirMi: null, altYukleniciCalistirilabilirMi: null, fiyatFarkiVerilecekMi: null, avansVerilecekMi: null,
-    cerceveAnlasmaMi: null, personelCalistirilmasinaDayaliMi: null, orderBy: 'ihaleTarihi', siralamaTipi: 'desc', paginationSkip: s, paginationTake: 100});
+  const basliklar = {'accept': 'text/plain', 'content-type': 'application/json-patch+json', 'x-request-origin': 'IGT-UI', 'x-requested-with': 'XMLHttpRequest', 'origin': IGT, 'referer': IGT + '/ilan/tum-ilanlar', 'accept-language': 'tr-TR,tr;q=0.9', 'user-agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'};
   try {
-    for (let s = 0; s < 500; s += 100){
-      const r = await fetch('https://ekapv2.kik.gov.tr/b_ihalearama/api/Ihale/GetListByParameters', {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'Origin': 'https://ekapv2.kik.gov.tr', 'Referer': 'https://ekapv2.kik.gov.tr/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'}, body: JSON.stringify(govde(s))});
-      if (!r.ok){ hataMesaji = 'EKAP ' + r.status; break; }
-      const v = await r.json(), L = v.list || [];
+    for (let sayfa = 0; sayfa < 8; sayfa++){
+      const keys = {ats: [3]}; if (sayfa) keys.currentPage = [sayfa + 1];
+      const r = await fetch(IGT + '/api/api/services/app/Ad/AdsByFilter', {method: 'POST', headers: basliklar, body: JSON.stringify({keys, skipCount: sayfa * 50, maxResultCount: 50})});
+      if (!r.ok){ hataMesaji = 'ilan.gov.tr ' + r.status; break; }
+      const L = ((await r.json()).result || {}).ads || [];
       okunan += L.length;
       const t = simdi(), adimlar = [];
       for (const x of L){
-        const tur = x.ihaleTipAciklama || '', ad = x.ihaleAdi || '';
-        if (!/yapım|yapim|hizmet/i.test(tur) && !ANAHTAR.test(ad)) continue;
+        const f = Object.fromEntries((x.adTypeFilters || []).map(z => [z.key, z.value])), tur = f['İhale Türü'] || '', ad = x.title || '';
+        if (/kiraya|satış|satis|kiralama/i.test(tur) || (!/yapım|yapim|hizmet/i.test(tur) && !ANAHTAR.test(ad + ' ' + (x.slugifyTitle || '')))) continue;
         adimlar.push(env.DB.prepare('INSERT OR IGNORE INTO ihale (id, ikn, ad, idare, il, tur, usul, durum, tarih, kaynak, url, eklendi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind('ekap-' + x.id, x.ikn || '', ad.slice(0, 400), (x.idareAdi || '').slice(0, 200), x.ihaleIlAdi || '', tur, x.ihaleUsulAciklama || '', x.ihaleDurumAciklama || '', x.ihaleTarihSaat || '', 'EKAP', 'https://ekapv2.kik.gov.tr/ekap/search', t));
+          .bind('igt-' + x.id, x.adNo || '', ad.slice(0, 400), (x.advertiserName || '').slice(0, 200), [x.addressCityName, x.addressCountyName].filter(Boolean).join(' / '), tur, f['İhale Usulü'] || '', '', f['İhale ve Teklif Açma Tarihi'] || f['İhale Tarihi'] || '', x.adSourceName || 'ilan.gov.tr', IGT + (x.urlStr || ''), t));
       }
       if (adimlar.length){ const sonuc = await env.DB.batch(adimlar); eklenen += sonuc.reduce((a, b) => a + (b.meta.changes || 0), 0); }
-      if (L.length < 100) break;
+      if (L.length < 50) break;
     }
-    // 120 günden eski kayıtları temizle
-    await env.DB.prepare('DELETE FROM ihale WHERE eklendi < ?').bind(simdi() - 120 * 864e5).run();
+    await env.DB.prepare('DELETE FROM ihale WHERE eklendi < ?').bind(simdi() - 90 * 864e5).run();
   } catch(e){ hataMesaji = String(e && e.message || e); }
   return {okunan, eklenen, hata: hataMesaji};
 }

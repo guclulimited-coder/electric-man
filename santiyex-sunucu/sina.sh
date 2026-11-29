@@ -26,6 +26,6 @@ j -X POST -H "Authorization: Bearer $K2" $A/ilan/1/basvuru -d '{"mesaj":"12 yıl
 j -H "Authorization: Bearer $K1" $A/ilan/1/basvuru; j -H "Authorization: Bearer $K2" $A/benim
 echo "== engel ve şikâyet"; j -X POST -H "Authorization: Bearer $K1" $A/engel -d "{\"hedef\":\"$U2\"}"; j -H "Authorization: Bearer $K1" "$A/forum"
 j -X POST -H "Authorization: Bearer $K1" $A/sikayet -d '{"tur":"konu","hedef":"1","neden":"deneme"}'
-echo "== ihale (EKAP)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
+echo "== ihale (ilan.gov.tr)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true
