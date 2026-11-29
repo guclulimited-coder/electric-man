@@ -1,0 +1,43 @@
+name: SantiyeX sunucu
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['santiyex-sunucu/**', '.github/workflows/sx-sunucu.yml']
+concurrency: sx-sunucu
+jobs:
+  sina:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: bash santiyex-sunucu/sina.sh
+  yayin:
+    needs: sina
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SX_CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sırlar var mı
+        id: sir
+        run: if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "var=1" >> $GITHUB_OUTPUT; else echo "Cloudflare sırları henüz kayıtlı değil, yayın atlandı"; fi
+      - name: Veritabanı, şema ve yayın
+        if: steps.sir.outputs.var == '1'
+        working-directory: santiyex-sunucu
+        run: |
+          set -e
+          npm i -g wrangler@3 >/dev/null 2>&1
+          ID=$(wrangler d1 list --json | python3 -c "import json,sys;print(next((d['uuid'] for d in json.load(sys.stdin) if d['name']=='santiyex'),''))")
+          if [ -z "$ID" ]; then wrangler d1 create santiyex >/dev/null; ID=$(wrangler d1 list --json | python3 -c "import json,sys;print(next(d['uuid'] for d in json.load(sys.stdin) if d['name']=='santiyex'))"); fi
+          sed -i "s/VERITABANI_KIMLIGI/$ID/" wrangler.toml
+          wrangler d1 execute santiyex --remote --file sema.sql -y
+          wrangler deploy 2>&1 | tee yayin.log
+          URL=$(grep -o 'https://[a-z0-9.-]*workers.dev' yayin.log | head -1); echo "Adres: $URL"
+          Y=$(openssl rand -hex 16); echo "$Y" | wrangler secret put YONETICI >/dev/null
+          sleep 8
+          curl -s "$URL/saglik"; echo
+          curl -s -X POST -H "X-Yonetici: $Y" "$URL/ihale/yenile"; echo
+          curl -s "$URL/ihale" | head -c 600; echo

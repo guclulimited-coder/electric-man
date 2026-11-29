@@ -1,0 +1,242 @@
+// SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
+// Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (EKAP'tan günlük çekilir).
+// Giriş: uygulama ilk açılışta hesap açar; kimlik + gizli anahtar telefonda saklanır, sunucuda yalnız anahtarın özeti durur.
+
+const KATEGORI = ['elektrik', 'mekanik', 'insaat', 'ince', 'proje', 'mevzuat', 'is-guvenligi', 'diger'];
+const ILAN_TUR = ['eleman', 'is', 'taseron', 'kiralik'];
+const GIZLE_SIKAYET = 3; // bu kadar farklı kişi şikâyet edince içerik otomatik gizlenir
+const SINIR = {konu: [10, 3600], cevap: [60, 3600], ilan: [5, 86400], basvuru: [30, 86400], hesap: [5, 3600]};
+
+const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400'};
+const json = (v, durum = 200) => new Response(JSON.stringify(v), {status: durum, headers: {'Content-Type': 'application/json; charset=utf-8', ...cors}});
+const hata = (mesaj, durum = 400) => json({hata: mesaj}, durum);
+const simdi = () => Date.now();
+const metin = (x, en) => String(x ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, en);
+const rastgele = n => { const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); };
+async function ozet(s){ const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+// küçük JPEG (data URL), en çok ~300 KB
+const foto = x => typeof x === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 420000 ? x : null;
+
+async function kimlik(req, env){
+  const a = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''), [id, gizli] = a.split('.');
+  if (!id || !gizli) return null;
+  const k = await env.DB.prepare('SELECT * FROM kullanici WHERE id = ?').bind(id).first();
+  if (!k || k.yasakli || k.anahtar !== await ozet(gizli)) return null;
+  if (simdi() - k.son > 3600e3) await env.DB.prepare('UPDATE kullanici SET son = ? WHERE id = ?').bind(simdi(), id).run();
+  return k;
+}
+async function sinirla(env, anahtar, [en, sure]){
+  const t = simdi(), s = await env.DB.prepare('SELECT * FROM sayac WHERE anahtar = ?').bind(anahtar).first();
+  if (!s || s.bitis < t){ await env.DB.prepare('INSERT OR REPLACE INTO sayac VALUES (?, 1, ?)').bind(anahtar, t + sure * 1000).run(); return true; }
+  if (s.deger >= en) return false;
+  await env.DB.prepare('UPDATE sayac SET deger = deger + 1 WHERE anahtar = ?').bind(anahtar).run(); return true;
+}
+const profilAlan = k => ({id: k.id, ad: k.ad, meslek: k.meslek, sehir: k.sehir, firma: k.firma, hakkinda: k.hakkinda, deneyim: k.deneyim, belgeler: k.belgeler, uye: k.olusturma});
+const engelliler = async (env, k) => k ? (await env.DB.prepare('SELECT hedef FROM engel WHERE kid = ?').bind(k.id).all()).results.map(r => r.hedef) : [];
+const yer = n => Array(n).fill('?').join(',');
+
+export default {
+  async fetch(req, env){
+    if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
+    const url = new URL(req.url), yol = url.pathname.replace(/\/+$/, ''), q = url.searchParams, M = req.method;
+    let govde = {}; if (M === 'POST' || M === 'PUT') { try { govde = await req.json(); } catch(e){ govde = {}; } }
+    try {
+      if (yol === '' || yol === '/saglik') return json({ok: true, ad: 'santiyex-api', zaman: simdi()});
+
+      /* ---------- hesap ---------- */
+      if (yol === '/hesap' && M === 'POST'){
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'hesap:' + ip, SINIR.hesap)) return hata('Çok fazla deneme, biraz sonra tekrar deneyin', 429);
+        const id = rastgele(8), gizli = rastgele(24), ad = metin(govde.ad, 60) || 'Usta';
+        await env.DB.prepare('INSERT INTO kullanici (id, anahtar, ad, meslek, sehir, dil, olusturma, son) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, await ozet(gizli), ad, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.dil, 5) || 'tr', simdi(), simdi()).run();
+        return json({id, anahtar: id + '.' + gizli});
+      }
+      const k = await kimlik(req, env);
+      if (yol === '/ben'){
+        if (!k) return hata('Giriş gerekli', 401);
+        if (M === 'PUT'){
+          await env.DB.prepare('UPDATE kullanici SET ad = ?, meslek = ?, sehir = ?, firma = ?, hakkinda = ?, deneyim = ?, belgeler = ?, tel = ? WHERE id = ?')
+            .bind(metin(govde.ad, 60) || k.ad, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.firma, 80), metin(govde.hakkinda, 1500), Math.max(0, Math.min(70, parseInt(govde.deneyim) || 0)), metin(govde.belgeler, 800), metin(govde.tel, 25), k.id).run();
+          return json({ok: true});
+        }
+        if (M === 'DELETE'){ // hesabı ve bütün içeriği sil (mağaza kuralı)
+          for (const s of ['DELETE FROM konu WHERE kid = ?', 'DELETE FROM cevap WHERE kid = ?', 'DELETE FROM ilan WHERE kid = ?', 'DELETE FROM basvuru WHERE kid = ?', 'DELETE FROM engel WHERE kid = ?', 'DELETE FROM kullanici WHERE id = ?']) await env.DB.prepare(s).bind(k.id).run();
+          return json({ok: true});
+        }
+        return json({...profilAlan(k), tel: k.tel});
+      }
+      let m;
+      if ((m = yol.match(/^\/profil\/([0-9a-f]{16})$/))){
+        const p = await env.DB.prepare('SELECT * FROM kullanici WHERE id = ? AND yasakli = 0').bind(m[1]).first(); if (!p) return hata('Bulunamadı', 404);
+        const sayi = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM konu WHERE kid = ?1 AND gizli = 0) AS konu, (SELECT COUNT(*) FROM cevap WHERE kid = ?1 AND gizli = 0) AS cevap').bind(m[1]).first();
+        return json({...profilAlan(p), ...sayi});
+      }
+
+      /* ---------- forum ---------- */
+      if (yol === '/forum' && M === 'GET'){
+        const kat = q.get('kat'), ara = metin(q.get('ara'), 60), sayfa = Math.max(0, parseInt(q.get('sayfa')) || 0), eng = await engelliler(env, k);
+        let s = 'SELECT k.id, k.kid, k.kat, k.baslik, substr(k.metin, 1, 180) AS ozet, k.foto IS NOT NULL AS fotolu, k.cevap, k.zaman, k.son, u.ad, u.meslek FROM konu k JOIN kullanici u ON u.id = k.kid WHERE k.gizli = 0';
+        const b = [];
+        if (KATEGORI.includes(kat)){ s += ' AND k.kat = ?'; b.push(kat); }
+        if (ara){ s += ' AND (k.baslik LIKE ? OR k.metin LIKE ?)'; b.push('%' + ara + '%', '%' + ara + '%'); }
+        if (eng.length){ s += ` AND k.kid NOT IN (${yer(eng.length)})`; b.push(...eng); }
+        s += ' ORDER BY k.son DESC LIMIT 30 OFFSET ?'; b.push(sayfa * 30);
+        return json({liste: (await env.DB.prepare(s).bind(...b).all()).results});
+      }
+      if (yol === '/forum' && M === 'POST'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const baslik = metin(govde.baslik, 140), yazi = metin(govde.metin, 5000), kat = KATEGORI.includes(govde.kat) ? govde.kat : 'diger';
+        if (baslik.length < 5 || yazi.length < 5) return hata('Başlık ve soru en az 5 harf olmalı');
+        if (!await sinirla(env, 'konu:' + k.id, SINIR.konu)) return hata('Bir saatte en çok 10 soru sorabilirsin', 429);
+        const r = await env.DB.prepare('INSERT INTO konu (kid, kat, baslik, metin, foto, zaman, son) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(k.id, kat, baslik, yazi, foto(govde.foto), simdi(), simdi()).run();
+        return json({id: r.meta.last_row_id});
+      }
+      if ((m = yol.match(/^\/forum\/(\d+)$/))){
+        const id = +m[1];
+        if (M === 'DELETE'){ if (!k) return hata('Giriş gerekli', 401); await env.DB.prepare('DELETE FROM konu WHERE id = ? AND kid = ?').bind(id, k.id).run(); await env.DB.prepare('DELETE FROM cevap WHERE konu = ?').bind(id).run(); return json({ok: true}); }
+        const konu = await env.DB.prepare('SELECT k.*, u.ad, u.meslek FROM konu k JOIN kullanici u ON u.id = k.kid WHERE k.id = ? AND k.gizli = 0').bind(id).first(); if (!konu) return hata('Bulunamadı', 404);
+        const eng = await engelliler(env, k);
+        const cevaplar = (await env.DB.prepare('SELECT c.id, c.kid, c.metin, c.foto, c.zaman, u.ad, u.meslek FROM cevap c JOIN kullanici u ON u.id = c.kid WHERE c.konu = ? AND c.gizli = 0 ORDER BY c.zaman LIMIT 300').bind(id).all()).results.filter(c => !eng.includes(c.kid));
+        return json({konu, cevaplar});
+      }
+      if ((m = yol.match(/^\/forum\/(\d+)\/cevap$/)) && M === 'POST'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const id = +m[1], yazi = metin(govde.metin, 4000); if (yazi.length < 2) return hata('Cevap boş olamaz');
+        if (!await env.DB.prepare('SELECT id FROM konu WHERE id = ? AND gizli = 0').bind(id).first()) return hata('Bulunamadı', 404);
+        if (!await sinirla(env, 'cevap:' + k.id, SINIR.cevap)) return hata('Çok hızlı yazıyorsun, biraz bekle', 429);
+        const r = await env.DB.prepare('INSERT INTO cevap (konu, kid, metin, foto, zaman) VALUES (?, ?, ?, ?, ?)').bind(id, k.id, yazi, foto(govde.foto), simdi()).run();
+        await env.DB.prepare('UPDATE konu SET cevap = cevap + 1, son = ? WHERE id = ?').bind(simdi(), id).run();
+        return json({id: r.meta.last_row_id});
+      }
+      if ((m = yol.match(/^\/cevap\/(\d+)$/)) && M === 'DELETE'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const c = await env.DB.prepare('SELECT konu FROM cevap WHERE id = ? AND kid = ?').bind(+m[1], k.id).first(); if (!c) return hata('Bulunamadı', 404);
+        await env.DB.prepare('DELETE FROM cevap WHERE id = ?').bind(+m[1]).run(); await env.DB.prepare('UPDATE konu SET cevap = MAX(0, cevap - 1) WHERE id = ?').bind(c.konu).run();
+        return json({ok: true});
+      }
+
+      /* ---------- şikâyet ve engelleme ---------- */
+      if (yol === '/sikayet' && M === 'POST'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const tur = ['konu', 'cevap', 'ilan', 'kullanici'].includes(govde.tur) ? govde.tur : null, hedef = metin(govde.hedef, 20); if (!tur || !hedef) return hata('Eksik bilgi');
+        await env.DB.prepare('INSERT OR IGNORE INTO sikayet (kid, tur, hedef, neden, zaman) VALUES (?, ?, ?, ?, ?)').bind(k.id, tur, hedef, metin(govde.neden, 300), simdi()).run();
+        const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM sikayet WHERE tur = ? AND hedef = ?').bind(tur, hedef).first()).n;
+        if (tur !== 'kullanici'){ await env.DB.prepare(`UPDATE ${tur} SET sikayet = ? WHERE id = ?`).bind(n, +hedef).run(); if (n >= GIZLE_SIKAYET) await env.DB.prepare(`UPDATE ${tur} SET gizli = 1 WHERE id = ?`).bind(+hedef).run(); }
+        return json({ok: true});
+      }
+      if (yol === '/engel'){
+        if (!k) return hata('Giriş gerekli', 401);
+        if (M === 'GET') return json({liste: (await env.DB.prepare('SELECT e.hedef, u.ad FROM engel e LEFT JOIN kullanici u ON u.id = e.hedef WHERE e.kid = ?').bind(k.id).all()).results});
+        const hedef = metin(govde.hedef, 20); if (!hedef || hedef === k.id) return hata('Eksik bilgi');
+        if (M === 'POST') await env.DB.prepare('INSERT OR IGNORE INTO engel VALUES (?, ?)').bind(k.id, hedef).run();
+        if (M === 'DELETE') await env.DB.prepare('DELETE FROM engel WHERE kid = ? AND hedef = ?').bind(k.id, hedef).run();
+        return json({ok: true});
+      }
+
+      /* ---------- iş ilanları ---------- */
+      if (yol === '/ilan' && M === 'GET'){
+        const tur = q.get('tur'), sehir = metin(q.get('sehir'), 40), meslek = metin(q.get('meslek'), 40), ara = metin(q.get('ara'), 60), sayfa = Math.max(0, parseInt(q.get('sayfa')) || 0), eng = await engelliler(env, k);
+        let s = 'SELECT i.id, i.kid, i.tur, i.baslik, i.meslek, i.sehir, i.ulke, i.ucret, substr(i.aciklama, 1, 200) AS ozet, i.zaman, u.ad, (SELECT COUNT(*) FROM basvuru b WHERE b.ilan = i.id) AS basvuru FROM ilan i JOIN kullanici u ON u.id = i.kid WHERE i.gizli = 0 AND i.kapali = 0 AND (i.bitis IS NULL OR i.bitis > ?)';
+        const b = [simdi()];
+        if (ILAN_TUR.includes(tur)){ s += ' AND i.tur = ?'; b.push(tur); }
+        if (sehir){ s += ' AND i.sehir LIKE ?'; b.push('%' + sehir + '%'); }
+        if (meslek){ s += ' AND i.meslek LIKE ?'; b.push('%' + meslek + '%'); }
+        if (ara){ s += ' AND (i.baslik LIKE ? OR i.aciklama LIKE ?)'; b.push('%' + ara + '%', '%' + ara + '%'); }
+        if (eng.length){ s += ` AND i.kid NOT IN (${yer(eng.length)})`; b.push(...eng); }
+        s += ' ORDER BY i.zaman DESC LIMIT 30 OFFSET ?'; b.push(sayfa * 30);
+        return json({liste: (await env.DB.prepare(s).bind(...b).all()).results});
+      }
+      if (yol === '/ilan' && M === 'POST'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const baslik = metin(govde.baslik, 120), aciklama = metin(govde.aciklama, 4000), tur = ILAN_TUR.includes(govde.tur) ? govde.tur : 'eleman';
+        if (baslik.length < 5 || aciklama.length < 10) return hata('Başlık ve açıklamayı doldur');
+        if (!await sinirla(env, 'ilan:' + k.id, SINIR.ilan)) return hata('Günde en çok 5 ilan verebilirsin', 429);
+        const r = await env.DB.prepare('INSERT INTO ilan (kid, tur, baslik, meslek, sehir, ulke, ucret, aciklama, iletisim, bitis, zaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(k.id, tur, baslik, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.ulke, 2).toUpperCase() || 'TR', metin(govde.ucret, 40), aciklama, metin(govde.iletisim, 120), simdi() + 30 * 864e5, simdi()).run();
+        return json({id: r.meta.last_row_id});
+      }
+      if ((m = yol.match(/^\/ilan\/(\d+)$/))){
+        const id = +m[1];
+        if (M === 'DELETE' || M === 'PUT'){ if (!k) return hata('Giriş gerekli', 401);
+          if (M === 'DELETE') await env.DB.prepare('DELETE FROM ilan WHERE id = ? AND kid = ?').bind(id, k.id).run();
+          else await env.DB.prepare('UPDATE ilan SET kapali = ? WHERE id = ? AND kid = ?').bind(govde.kapali ? 1 : 0, id, k.id).run();
+          return json({ok: true}); }
+        const i = await env.DB.prepare('SELECT i.*, u.ad, u.meslek AS umeslek FROM ilan i JOIN kullanici u ON u.id = i.kid WHERE i.id = ? AND i.gizli = 0').bind(id).first(); if (!i) return hata('Bulunamadı', 404);
+        const benim = k && k.id === i.kid, basvurdum = k ? !!await env.DB.prepare('SELECT id FROM basvuru WHERE ilan = ? AND kid = ?').bind(id, k.id).first() : false;
+        if (!benim && !basvurdum) i.iletisim = ''; // iletişim bilgisi başvurandan sonra görünür
+        return json({...i, benim, basvurdum});
+      }
+      if ((m = yol.match(/^\/ilan\/(\d+)\/basvuru$/))){
+        if (!k) return hata('Giriş gerekli', 401);
+        const id = +m[1], i = await env.DB.prepare('SELECT kid FROM ilan WHERE id = ?').bind(id).first(); if (!i) return hata('Bulunamadı', 404);
+        if (M === 'GET'){ if (i.kid !== k.id) return hata('Yetki yok', 403);
+          return json({liste: (await env.DB.prepare('SELECT b.id, b.mesaj, b.durum, b.zaman, u.id AS uid, u.ad, u.meslek, u.sehir, u.deneyim, u.tel, u.belgeler, u.hakkinda FROM basvuru b JOIN kullanici u ON u.id = b.kid WHERE b.ilan = ? ORDER BY b.zaman DESC').bind(id).all()).results}); }
+        if (i.kid === k.id) return hata('Kendi ilanına başvuramazsın');
+        if (!await sinirla(env, 'basvuru:' + k.id, SINIR.basvuru)) return hata('Günlük başvuru sınırına ulaştın', 429);
+        await env.DB.prepare('INSERT OR IGNORE INTO basvuru (ilan, kid, mesaj, zaman) VALUES (?, ?, ?, ?)').bind(id, k.id, metin(govde.mesaj, 1500), simdi()).run();
+        return json({ok: true});
+      }
+      if (yol === '/benim'){
+        if (!k) return hata('Giriş gerekli', 401);
+        const ilanlar = (await env.DB.prepare('SELECT i.id, i.tur, i.baslik, i.kapali, i.zaman, (SELECT COUNT(*) FROM basvuru b WHERE b.ilan = i.id) AS basvuru FROM ilan i WHERE i.kid = ? ORDER BY i.zaman DESC').bind(k.id).all()).results;
+        const basvurular = (await env.DB.prepare('SELECT b.id, b.durum, b.zaman, i.id AS ilan, i.baslik, i.sehir FROM basvuru b JOIN ilan i ON i.id = b.ilan WHERE b.kid = ? ORDER BY b.zaman DESC').bind(k.id).all()).results;
+        const konular = (await env.DB.prepare('SELECT id, baslik, cevap, zaman FROM konu WHERE kid = ? ORDER BY zaman DESC LIMIT 50').bind(k.id).all()).results;
+        return json({ilanlar, basvurular, konular});
+      }
+
+      /* ---------- ihale dergisi ---------- */
+      if (yol === '/ihale' && M === 'GET'){
+        const il = metin(q.get('il'), 40), ara = metin(q.get('ara'), 60), tur = metin(q.get('tur'), 30), sayfa = Math.max(0, parseInt(q.get('sayfa')) || 0);
+        let s = 'SELECT * FROM ihale WHERE 1 = 1'; const b = [];
+        if (il){ s += ' AND il LIKE ?'; b.push('%' + il + '%'); }
+        if (tur){ s += ' AND tur LIKE ?'; b.push('%' + tur + '%'); }
+        if (ara){ s += ' AND (ad LIKE ? OR idare LIKE ?)'; b.push('%' + ara + '%', '%' + ara + '%'); }
+        s += ' ORDER BY eklendi DESC, tarih DESC LIMIT 40 OFFSET ?'; b.push(sayfa * 40);
+        return json({liste: (await env.DB.prepare(s).bind(...b).all()).results, guncelleme: (await env.DB.prepare('SELECT MAX(eklendi) AS t FROM ihale').first()).t});
+      }
+      if (yol === '/ihale/yenile' && M === 'POST'){ // elle tetikleme (yalnız yönetici anahtarıyla)
+        if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
+        return json(await ihaleCek(env));
+      }
+      return hata('Bulunamadı', 404);
+    } catch(e){
+      return hata('Sunucu hatası: ' + (e && e.message || e), 500);
+    }
+  },
+  async scheduled(olay, env, ctx){ ctx.waitUntil(ihaleCek(env)); }
+};
+
+/* EKAP herkese açık ihale arama servisinden yapım ve hizmet ihalelerini çeker (günde birkaç kez). */
+const ANAHTAR = /elektri|tesisat|aydınlat|aydinlat|trafo|enerji|yapım|yapim|inşaat|insaat|onarım|onarim|bakım|bakim|mekanik|asansör|asansor|yangın|yangin|kamera|zayıf akım|güneş|gunes|altyapı|altyapi|bina/i;
+async function ihaleCek(env){
+  let eklenen = 0, okunan = 0, hataMesaji = null;
+  const govde = s => ({searchText: '', filterType: null, ikNdeAra: true, ihaleAdindaAra: true, ihaleIlanindaAra: true, teknikSartnamedeAra: false, idariSartnamedeAra: false, benzerIsMaddesindeAra: false,
+    isinYapilacagiYerMaddesindeAra: false, nitelikTurMiktarMaddesindeAra: false, ihaleBilgilerindeAra: true, sozlesmeTasarisindaAra: false, teklifCetvelindeAra: false, searchType: 'GirdigimGibi',
+    iknYili: null, iknSayi: null, ihaleTarihSaatBaslangic: null, ihaleTarihSaatBitis: null, ilanTarihSaatBaslangic: null, ilanTarihSaatBitis: null, yasaKapsami4734List: [], ihaleTuruIdList: [], ihaleUsulIdList: [],
+    ihaleUsulAltIdList: [], ihaleIlIdList: [], ihaleDurumIdList: [], idareIdList: [], ihaleIlanTuruIdList: [], teklifTuruIdList: [], asiriDusukTeklifIdList: [], istisnaMaddeIdList: [], okasBransKodList: [],
+    okasBransAdiList: [], titubbKodList: [], gmdnKodList: [], eIhale: null, eEksiltmeYapilacakMi: null, ortakAlimMi: null, kismiTeklifMi: null, fiyatDisiUnsurVarmi: null,
+    ekonomikVeMaliYeterlilikBelgeleriIsteniyorMu: null, meslekiTeknikYeterlilikBelgeleriIsteniyorMu: null, isDeneyimiGosterenBelgelerIsteniyorMu: null, yerliIstekliyeFiyatAvantajiUgulaniyorMu: null,
+    yabanciIsteklilereIzinVeriliyorMu: null, alternatifTeklifVerilebilirMi: null, konsorsiyumKatilabilirMi: null, altYukleniciCalistirilabilirMi: null, fiyatFarkiVerilecekMi: null, avansVerilecekMi: null,
+    cerceveAnlasmaMi: null, personelCalistirilmasinaDayaliMi: null, orderBy: 'ihaleTarihi', siralamaTipi: 'desc', paginationSkip: s, paginationTake: 100});
+  try {
+    for (let s = 0; s < 500; s += 100){
+      const r = await fetch('https://ekapv2.kik.gov.tr/b_ihalearama/api/Ihale/GetListByParameters', {method: 'POST', headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'Origin': 'https://ekapv2.kik.gov.tr', 'Referer': 'https://ekapv2.kik.gov.tr/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'}, body: JSON.stringify(govde(s))});
+      if (!r.ok){ hataMesaji = 'EKAP ' + r.status; break; }
+      const v = await r.json(), L = v.list || [];
+      okunan += L.length;
+      const t = simdi(), adimlar = [];
+      for (const x of L){
+        const tur = x.ihaleTipAciklama || '', ad = x.ihaleAdi || '';
+        if (!/yapım|yapim|hizmet/i.test(tur) && !ANAHTAR.test(ad)) continue;
+        adimlar.push(env.DB.prepare('INSERT OR IGNORE INTO ihale (id, ikn, ad, idare, il, tur, usul, durum, tarih, kaynak, url, eklendi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind('ekap-' + x.id, x.ikn || '', ad.slice(0, 400), (x.idareAdi || '').slice(0, 200), x.ihaleIlAdi || '', tur, x.ihaleUsulAciklama || '', x.ihaleDurumAciklama || '', x.ihaleTarihSaat || '', 'EKAP', 'https://ekapv2.kik.gov.tr/ekap/search', t));
+      }
+      if (adimlar.length){ const sonuc = await env.DB.batch(adimlar); eklenen += sonuc.reduce((a, b) => a + (b.meta.changes || 0), 0); }
+      if (L.length < 100) break;
+    }
+    // 120 günden eski kayıtları temizle
+    await env.DB.prepare('DELETE FROM ihale WHERE eklendi < ?').bind(simdi() - 120 * 864e5).run();
+  } catch(e){ hataMesaji = String(e && e.message || e); }
+  return {okunan, eklenen, hata: hataMesaji};
+}

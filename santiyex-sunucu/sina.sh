@@ -1,0 +1,31 @@
+#!/bin/bash
+# Yerel sınama: wrangler dev (yerel D1) ile bütün uçları dener. Cloudflare girişi gerekmez.
+set -e
+cd "$(dirname "$0")"
+export WRANGLER_SEND_METRICS=false
+sed "s/VERITABANI_KIMLIGI/00000000-0000-0000-0000-000000000000/" wrangler.toml > wrangler.sina.toml
+npx wrangler@3 d1 execute santiyex --local --file sema.sql -c wrangler.sina.toml >/dev/null
+echo "YONETICI=deneme" > .dev.vars
+npx wrangler@3 dev -c wrangler.sina.toml --port 8799 --local >dev.log 2>&1 &
+for i in $(seq 1 60); do curl -s localhost:8799/saglik >/dev/null && break; sleep 1; done
+A=http://localhost:8799
+j(){ curl -s -H 'Content-Type: application/json' "$@"; echo; }
+echo "== sağlık"; j $A/saglik
+H1=$(j -X POST $A/hesap -d '{"ad":"Ömer","meslek":"Elektrikçi","sehir":"İstanbul"}'); echo "$H1"
+K1=$(echo "$H1" | python3 -c "import json,sys;print(json.load(sys.stdin)['anahtar'])")
+H2=$(j -X POST $A/hesap -d '{"ad":"Ali Usta","meslek":"Tesisatçı","sehir":"Ankara"}'); K2=$(echo "$H2" | python3 -c "import json,sys;print(json.load(sys.stdin)['anahtar'])")
+U2=$(echo "$H2" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+echo "== profil"; j -X PUT -H "Authorization: Bearer $K1" $A/ben -d '{"ad":"Ömer","meslek":"Elektrik taahhüt","deneyim":12,"hakkinda":"Şantiye elektrik işleri"}'; j -H "Authorization: Bearer $K1" $A/ben
+echo "== forum"; j -X POST -H "Authorization: Bearer $K2" $A/forum -d '{"kat":"elektrik","baslik":"Kaçak akım rölesi sürekli atıyor","metin":"Banyo hattında 30 mA röle yağmurda atıyor, ne yapmalı?"}'
+j -X POST -H "Authorization: Bearer $K1" $A/forum/1/cevap -d '{"metin":"Dış cephe buatını kontrol et, nem alıyordur."}'
+j "$A/forum?kat=elektrik"; j $A/forum/1
+echo "== izinsiz yazma"; j -X POST $A/forum -d '{"baslik":"x","metin":"y"}'
+echo "== ilan"; j -X POST -H "Authorization: Bearer $K1" $A/ilan -d '{"tur":"eleman","baslik":"Elektrik ustası aranıyor","meslek":"Elektrikçi","sehir":"İstanbul","ucret":"Günlük 2.500 ₺","aciklama":"Kandilli şantiyesi için 3 usta","iletisim":"0555 000 00 00"}'
+j "$A/ilan?tur=eleman"; echo "-- başvurmadan iletişim görünmemeli"; j -H "Authorization: Bearer $K2" $A/ilan/1
+j -X POST -H "Authorization: Bearer $K2" $A/ilan/1/basvuru -d '{"mesaj":"12 yıllık ustayım"}'; j -H "Authorization: Bearer $K2" $A/ilan/1
+j -H "Authorization: Bearer $K1" $A/ilan/1/basvuru; j -H "Authorization: Bearer $K2" $A/benim
+echo "== engel ve şikâyet"; j -X POST -H "Authorization: Bearer $K1" $A/engel -d "{\"hedef\":\"$U2\"}"; j -H "Authorization: Bearer $K1" "$A/forum"
+j -X POST -H "Authorization: Bearer $K1" $A/sikayet -d '{"tur":"konu","hedef":"1","neden":"deneme"}'
+echo "== ihale (EKAP)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
+echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
+kill %1 || true
