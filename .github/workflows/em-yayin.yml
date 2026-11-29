@@ -1,23 +1,35 @@
-name: Yapay zeka kesif deneme
+name: EKAP deneme
 on:
   push:
     branches: [magaza-durum]
 permissions:
   contents: read
 jobs:
-  kontrol:
+  ekap:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          sleep 150
-          U=https://santiyex-api.guclu-limited.workers.dev
-          cat > /tmp/g.json <<'J'
-          {"baslik":"01_Priz-1","baglam":"NYM 3x2,5 | sıva altı","satirlar":[
-           {"no":1,"ad":"OK","katman":"E-POWR-LINES SIGN","miktar":78,"birim":"adet","adaylar":[]},
-           {"no":2,"ad":"socket 3","katman":"SOCKET","miktar":75,"birim":"adet","adaylar":[["35.160.1611","Linye ve sorti hatları kurşunsuz antigron nevinden malzeme ile normal priz sortisi","adet",3725.31],["35.160.1500","Güvenlik hatlı priz sortisi","adet",5916.76],["35.185.1201","PRİZLER: Gömme topraklı priz","adet",622.95],["35.185.1203","PRİZLER: Etanj Priz","adet",665.14]]},
-           {"no":3,"ad":"SPHASE","katman":"E-ANNO-SYMB","miktar":67,"birim":"adet","adaylar":[]},
-           {"no":4,"ad":"ups socket","katman":"E-POWR-UPS","miktar":12,"birim":"adet","adaylar":[["35.160.1500","Güvenlik hatlı priz sortisi","adet",5916.76],["35.185.1201","PRİZLER: Gömme topraklı priz","adet",622.95]]},
-           {"no":5,"ad":"E-POWR-CIRC","katman":"çizgi uzunluğu","miktar":840,"birim":"m","adaylar":[["35.140.2508","NVV (NYM) 3 x 2,5 mm2","m",205.15],["35.140.2514","NVV (NYM) 4 x 2,5 mm2","m",236.76]]}]}
-          J
-          echo "::notice::kesif-yz $(curl -s -X POST -H 'Content-Type: application/json' --data @/tmp/g.json $U/kesif-yz)"
-          echo "::notice::incele $(curl -s -X POST -H 'Content-Type: application/json' -d '{"baslik":"TOKİ","ozet":"Elektrik sembolleri: priz=150; lamba=80\nKablolar: NYM 3X2,5(12)\nPanolar: ADP-1, TP-2\nEksikler: Tek hat şeması görünmüyor"}' $U/incele | head -c 1500)"
+          cat > e.py <<'PY'
+          import json, urllib.request, ssl, re, html
+          ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+          try: ctx.set_ciphers('DEFAULT@SECLEVEL=1')
+          except Exception: pass
+          H = {'Accept': 'application/json', 'Accept-Language': 'null', 'Content-Type': 'application/json', 'Origin': 'https://ekapv2.kik.gov.tr', 'Referer': 'https://ekapv2.kik.gov.tr/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0'}
+          def post(p, b):
+              r = urllib.request.Request('https://ekapv2.kik.gov.tr' + p, data=json.dumps(b).encode(), headers=H, method='POST')
+              try:
+                  with urllib.request.urlopen(r, context=ctx, timeout=40) as x: return json.load(x)
+              except urllib.error.HTTPError as e: print('HATA', p, e.code, e.read()[:300]); return {}
+          b = {"searchText": "elektrik", "searchType": "GirdigimGibi", "ihaleTarihSaatBaslangic": "01.11.2026", "ihaleTarihSaatBitis": "20.11.2026", "orderBy": "ihaleTarihi", "siralamaTipi": "desc", "paginationSkip": 0, "paginationTake": 10}
+          L = post('/b_ihalearama/api/Ihale/GetListByParameters', b)
+          print('ANAHTARLAR', list(L.keys()), 'toplam', L.get('totalCount'))
+          lst = L.get('list') or []
+          if lst: print('ORNEK', json.dumps(lst[0], ensure_ascii=False)[:1200])
+          for t in lst[:6]:
+              il = post('/b_ihalearama/api/Ilan/GetList', {'ihaleId': t.get('id')})
+              for a in il.get('list') or []:
+                  if str(a.get('ilanTip')) == '4':
+                      txt = re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', a.get('veriHtml') or '')))
+                      print('SONUC', t.get('ihaleAdi', '')[:60], '|', a.get('istekliAdi'), '|', txt[:1800]); break
+          PY
+          python3 e.py
