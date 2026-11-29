@@ -145,7 +145,7 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on
    Telefon uygulamasında abonelik mağaza üzerinden alınır (window.EMNative, 2. aşama). */
 const Paket = {
   DENEME_GUN: 3,
-  get aktif(){ return !!window.HU_TESTFLIGHT || depo.al('abone', false) || this.kalanGun > 0 || (depo.al('odulBitis', 0) || 0) > Date.now(); }, // ödül: ihale sonucu girene 7 gün
+  get aktif(){ return !!window.HU_TESTFLIGHT || depo.al('abone', false) || this.kalanGun > 0 || (depo.al('odulBitis', 0) || 0) > Date.now() || (depo.al('kodBitis', 0) || 0) > Date.now(); }, // kod: mağaza incelemesi için // ödül: ihale sonucu girene 7 gün
   get kalanGun(){ const b = depo.al('denemeBas', 0); if (!b) return 0; return Math.max(0, this.DENEME_GUN - Math.floor((Date.now() - b) / 864e5)); },
   get denemeBasladi(){ return !!depo.al('denemeBas', 0); },
   denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
@@ -175,7 +175,7 @@ window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.re
   const g = ekran.querySelector('.geri'); if (g){ g.click(); return true; } if (aktifSekme !== 'ana'){ git('ana'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
-function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : od > 0 ? `Usta Paketi: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
+function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) > 0 ? `Usta Paketi: ${Math.ceil(Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) / 864e5)} gün` : od > 0 ? `Usta Paketi: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
 
 /* ---------- Hesaplar ---------- */
 const HESAPLAR = [
@@ -273,9 +273,15 @@ function paketBagla(sonra){
 }
 function aboneBilgi(){
   return `<div class="not" style="text-align:center;margin-top:10px">Usta Paketi: haftalık 99,99 ₺, aylık 249,99 ₺ veya yıllık 2.499,99 ₺. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
-  ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a></div>`;
+  ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a> · <a href="#" id="kodVar">Kodum var</a></div>
+  <div id="kodKutu" style="display:none;margin-top:8px;gap:6px"><input id="kodGir" placeholder="Kod" autocomplete="off" style="flex:1"><button class="dugme" id="kodTamam">Uygula</button></div>`;
 }
+const KOD_OZET = '9019034b45153d65f289a6e4b3333b51773f62af3eed6b797ac81add380e2484', KOD_SON = Date.parse('2027-06-30');
 function aboneBagla(){
+  const kv = $('#kodVar'); if (kv) kv.onclick = e => { e.preventDefault(); $('#kodKutu').style.display = 'flex'; $('#kodGir').focus(); };
+  const kt = $('#kodTamam'); if (kt) kt.onclick = async () => {
+    const v = ($('#kodGir').value || '').trim().toUpperCase(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    if (h === KOD_OZET && Date.now() < KOD_SON){ depo.koy('kodBitis', Date.now() + 30 * 864e5); rozet(); toast('Kod uygulandı: Usta Paketi 30 gün açık'); git(aktifSekme); } else toast('Kod geçersiz'); };
   const g = $('#geriYukle'); if (!g) return;
   g.onclick = async e => { e.preventDefault();
     if (!(window.EMNative && window.EMNative.call)){ toast('Telefon uygulamasında çalışır'); return; }
