@@ -215,9 +215,9 @@ async function ihaleCek(env){
   let eklenen = 0, okunan = 0, hataMesaji = null;
   const basliklar = {'accept': 'text/plain', 'content-type': 'application/json-patch+json', 'x-request-origin': 'IGT-UI', 'x-requested-with': 'XMLHttpRequest', 'origin': IGT, 'referer': IGT + '/ilan/tum-ilanlar', 'accept-language': 'tr-TR,tr;q=0.9', 'user-agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'};
   try {
-    for (let sayfa = 0; sayfa < 8; sayfa++){
+    for (let sayfa = 0; sayfa < 20; sayfa++){
       const keys = {ats: [3]}; if (sayfa) keys.currentPage = [sayfa + 1];
-      const r = await fetch(IGT + '/api/api/services/app/Ad/AdsByFilter', {method: 'POST', headers: basliklar, body: JSON.stringify({keys, skipCount: sayfa * 50, maxResultCount: 50})});
+      const r = await fetch(IGT + '/api/api/services/app/Ad/AdsByFilter', {method: 'POST', headers: basliklar, body: JSON.stringify({keys, skipCount: sayfa * 20, maxResultCount: 20})});
       if (!r.ok){ hataMesaji = 'ilan.gov.tr ' + r.status; break; }
       const L = ((await r.json()).result || {}).ads || [];
       okunan += L.length;
@@ -229,7 +229,7 @@ async function ihaleCek(env){
           .bind('igt-' + x.id, x.adNo || '', ad.slice(0, 400), (x.advertiserName || '').slice(0, 200), [x.addressCityName, x.addressCountyName].filter(Boolean).join(' / '), tur, f['İhale Usulü'] || '', '', f['İhale ve Teklif Açma Tarihi'] || f['İhale Tarihi'] || '', x.adSourceName || 'ilan.gov.tr', IGT + (x.urlStr || ''), t));
       }
       if (adimlar.length){ const sonuc = await env.DB.batch(adimlar); eklenen += sonuc.reduce((a, b) => a + (b.meta.changes || 0), 0); }
-      if (L.length < 50) break;
+      if (!L.length) break;
     }
     await env.DB.prepare('DELETE FROM ihale WHERE eklendi < ?').bind(simdi() - 90 * 864e5).run();
   } catch(e){ hataMesaji = String(e && e.message || e); }
