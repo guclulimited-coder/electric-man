@@ -510,7 +510,8 @@ async function pdfIndir(ad){
 }
 
 /* ---------- Projeler (DWG/DXF görüntüleyici, proje.mjs) ---------- */
-const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => hesapListesi()});
+const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => hesapListesi(), Paket,
+  teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = (baslik ? baslik + ' projesinden çıkarılan yaklaşık keşif. ' : '') + t.not; git('teklif'); teklifEkrani(t); }});
 const projeEkrani = () => PR.projeler();
 
 /* ---------- Metal ve akım bulucu ---------- */

@@ -121,6 +121,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         s.setSupportZoom(false);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/gelen/", new WebViewAssetLoader.InternalStoragePathHandler(this, new File(getCacheDir(), "gelen")))
                 .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -195,14 +196,19 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 try (android.database.Cursor c = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                     if (c != null && c.moveToFirst()) ad = c.getString(0);
                 } catch (Exception ignored) { }
-                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                    byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 41_943_040) return; }
+                // dosya önbelleğe kopyalanır (RAR/ZIP arşivleri yüzlerce MB olabilir), sayfa adresten okur
+                File dir = new File(getCacheDir(), "gelen"); dir.mkdirs();
+                File[] old = dir.listFiles(); if (old != null) for (File o : old) o.delete();
+                String guvenli = ad.replaceAll("[^A-Za-z0-9ÇĞİÖŞÜçğıöşü ._-]", "-");
+                if (guvenli.isEmpty()) guvenli = "dosya";
+                File hedef = new File(dir, System.currentTimeMillis() + "-" + guvenli);
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(hedef)) {
+                    byte[] b = new byte[262144]; int n; long top = 0; while ((n = in.read(b)) > 0) { out.write(b, 0, n); top += n; if (top > 1_073_741_824L) return; }
                 }
-                final String js = "window.__dosyaAc&&window.__dosyaAc(" + JSONObject.quote(ad) + "," + JSONObject.quote(Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)) + ")";
+                final String js = "window.__dosyaUrl&&window.__dosyaUrl(" + JSONObject.quote(ad) + "," + JSONObject.quote("/gelen/" + Uri.encode(hedef.getName())) + ")";
                 final int[] deneme = {0};
                 main.post(new Runnable() { @Override public void run() {
-                    web.evaluateJavascript("!!window.__dosyaAc", v -> {
+                    web.evaluateJavascript("!!window.__dosyaUrl", v -> {
                         if ("true".equals(v)) web.evaluateJavascript(js, null);
                         else if (++deneme[0] < 40) main.postDelayed(this, 250);
                     });
@@ -270,7 +276,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             File f = new File(dir, name);
             try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
             Uri u = FileProvider.getUriForFile(this, getPackageName() + ".dosyalar", f);
-            Intent send = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent send = m.optBoolean("view") ? new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    : new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             main.post(() -> { try { startActivity(Intent.createChooser(send, name)); } catch (Exception ignored) { } });
             reply(proxy, rid, null, jsonOf("ok", true));
         } catch (Exception e) { reply(proxy, rid, "SHARE_FAILED", null); }

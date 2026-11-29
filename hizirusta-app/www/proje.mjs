@@ -2,21 +2,24 @@
 // DXF telefonda açılır; DWG sunucuda çizim verisine çevrilir (DWG_SUNUCU). Projeler ve notlar telefonda (IndexedDB) saklanır.
 import * as D from './dxf.mjs';
 import * as T from './tarama.mjs';
+import * as A from './arsiv.mjs';
 
 export const DWG_SUNUCU = 'https://hizirusta-dwg.guclu-limited.workers.dev/cevir';
 
 /* ---------- depo (IndexedDB) ---------- */
 const VT = {
   db: null,
-  ac(){ return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('hizirusta-projeler', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('ozet', {keyPath: 'id'}); d.createObjectStore('veri', {keyPath: 'id'}); };
+  ac(){ return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('hizirusta-projeler', 2);
+    r.onupgradeneeded = () => { const d = r.result; for (const n of ['ozet', 'veri', 'dosya']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, {keyPath: 'id'}); };
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
   async is(depo, kip, f){ const d = await this.ac(); return new Promise((ok, no) => { const t = d.transaction(depo, kip), s = t.objectStore(depo), r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); },
   liste(){ return this.is('ozet', 'readonly', s => s.getAll()); },
   ozet(o){ return this.is('ozet', 'readwrite', s => s.put(o)); },
   veri(id){ return this.is('veri', 'readonly', s => s.get(id)); },
   veriKoy(v){ return this.is('veri', 'readwrite', s => s.put(v)); },
-  async sil(id){ await this.is('ozet', 'readwrite', s => s.delete(id)); await this.is('veri', 'readwrite', s => s.delete(id)); }
+  dosya(id){ return this.is('dosya', 'readonly', s => s.get(id)); },
+  dosyaKoy(v){ return this.is('dosya', 'readwrite', s => s.put(v)); },
+  async sil(id){ await this.is('ozet', 'readwrite', s => s.delete(id)); await this.is('veri', 'readwrite', s => s.delete(id)); await this.is('dosya', 'readwrite', s => s.delete(id)); }
 };
 
 const YOL = new WeakMap(); // çizim -> renk başına Path2D (IndexedDB'ye yazılmaz)
@@ -24,7 +27,7 @@ const BOYUT = n => n > 1048576 ? (n / 1048576).toFixed(2).replace('.', ',') + ' 
 const TARIH = t => new Date(t).toLocaleString('tr-TR', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
 
 export function kur(o){
-  const {ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri} = o;
+  const {ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri, Paket, teklifeAktar} = o;
   const $ = s => document.querySelector(s);
   let sekme = 'son', arama = '';
 
@@ -33,21 +36,21 @@ export function kur(o){
     let liste = [];
     try { liste = await VT.liste(); } catch(e){}
     liste.sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih));
-    const goster = liste.filter(p => (sekme === 'son' || p.fav) && (!arama || p.ad.toLocaleLowerCase('tr').includes(arama)));
+    const goster = liste.filter(p => (sekme === 'son' || p.fav) && (!arama || (p.ad + ' ' + (p.klasor || '')).toLocaleLowerCase('tr').includes(arama)));
     ekran.innerHTML = `<button class="geri">‹ Hesaplar</button>
     <div class="kart" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1;margin:0">Projeler</h2><button class="dugme" id="pAc" style="padding:9px 14px">+ Proje aç</button></div>
       <div class="secenekler" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-sekme="son" class="${sekme === 'son' ? 'on' : ''}">Son açılanlar</button><button data-sekme="fav" class="${sekme === 'fav' ? 'on' : ''}">★ Favoriler</button></div>
       <input id="pAra" placeholder="Projelerde ara" value="${kacis(arama)}" style="margin-top:10px">
-      <input type="file" id="pDosya" accept=".dwg,.dxf,application/acad,image/vnd.dwg,application/dxf,image/vnd.dxf,application/octet-stream" hidden></div>
+      <input type="file" id="pDosya" accept=".dwg,.dxf,.pdf,.rar,.zip,application/acad,image/vnd.dwg,application/dxf,image/vnd.dxf,application/pdf,application/zip,application/x-rar-compressed,application/vnd.rar,application/octet-stream" hidden></div>
     <div id="pListe">${goster.length ? goster.map(p => `<div class="kart pr" data-id="${p.id}" style="display:flex;gap:12px;padding:10px;align-items:center;cursor:pointer;margin-bottom:8px">
-        <img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">
+        ${p.tur === 'pdf' ? '<div style="width:96px;height:68px;border-radius:8px;background:#fde8e6;color:#c0392b;display:grid;place-items:center;font-weight:800;flex:none">PDF</div>' : `<img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">`}
         <div style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px">${p.fav ? '★ ' : ''}${kacis(p.ad)}</b>
-        <span class="not" style="margin:2px 0 0;display:block">${TARIH(p.acilis || p.tarih)} · ${BOYUT(p.boyut || 0)}</span></div>
+        <span class="not" style="margin:2px 0 0;display:block">${p.tur === 'pdf' ? 'PDF · ' : ''}${p.klasor ? '📁 ' + kacis(p.klasor) + ' · ' : ''}${TARIH(p.acilis || p.tarih)} · ${BOYUT(p.boyut || 0)}</span></div>
         <button class="pMenu" data-id="${p.id}" aria-label="Menü" style="border:0;background:none;color:var(--soluk);font-size:22px;padding:6px 8px">⋮</button></div>`).join('')
-      : `<div class="kart bos">${sekme === 'fav' ? 'Favori proje yok.' : 'Henüz proje yok. "+ Proje aç" ile telefondaki DWG veya DXF dosyasını seç.'}</div>`}</div>`;
+      : `<div class="kart bos">${sekme === 'fav' ? 'Favori proje yok.' : 'Henüz proje yok. "+ Proje aç" ile telefondaki DWG, DXF, PDF ya da RAR/ZIP proje arşivini seç.'}</div>`}</div>`;
     ekran.querySelector('.geri').onclick = geri;
     $('#pAc').onclick = () => $('#pDosya').click();
-    $('#pDosya').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ice(f); };
+    $('#pDosya').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) girdi(f); };
     $('#pAra').oninput = e => { arama = e.target.value.toLocaleLowerCase('tr'); clearTimeout(projeler._z); projeler._z = setTimeout(() => { projeler().then(() => { const a = $('#pAra'); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }); }, 250); };
     ekran.querySelectorAll('[data-sekme]').forEach(b => b.onclick = () => { sekme = b.dataset.sekme; projeler(); });
     ekran.querySelectorAll('.pr').forEach(k => k.onclick = e => { if (e.target.closest('.pMenu')) return; ac(k.dataset.id); });
@@ -56,10 +59,11 @@ export function kur(o){
   }
   function menu(p){
     perde(`<h2 style="word-break:break-word">${kacis(p.ad)}</h2><div class="secenekler" style="grid-template-columns:1fr">
-      <button data-m="ac">Aç</button><button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="ad">Yeniden adlandır</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (pp, kapat) => {
+      <button data-m="ac">Aç</button>${p.tur === 'pdf' ? '' : '<button data-m="kesif">📋 Keşif ve maliyet</button>'}${p.klasor ? `<button data-m="kklasor">📁 Klasörün tamamından keşif</button>` : ''}<button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="ad">Yeniden adlandır</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (pp, kapat) => {
       pp.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
         const m = b.dataset.m; kapat();
         if (m === 'ac') return ac(p.id);
+        if (m === 'kesif' || m === 'kklasor') return kesifAc(m === 'kklasor' ? p.klasor : null, p);
         if (m === 'fav'){ p.fav = !p.fav; await VT.ozet(p); return projeler(); }
         if (m === 'ad') return perde(`<h2>Yeniden adlandır</h2><input id="yAd" value="${kacis(p.ad)}"><div class="yanyana"><button class="dugme tam" id="yK">Kaydet</button></div>`, (q, k2) => {
           q.querySelector('#yK').onclick = async () => { const v = q.querySelector('#yAd').value.trim(); if (v){ p.ad = v; await VT.ozet(p); } k2(); projeler(); }; });
@@ -70,38 +74,98 @@ export function kur(o){
   }
 
   /* ---------- dosya içe alma: DXF telefonda, DWG sunucuda ---------- */
+  /** DWG/DXF dosyasını çizim verisine çevirip kaydeder; proje kimliğini döndürür (açmaz). */
+  async function donustur(f, durum = () => {}, ek = {}){
+    const bas = new Uint8Array(await f.slice(0, 6).arrayBuffer()), imza = String.fromCharCode(...bas);
+    let d;
+    if (imza.startsWith('AC10')){
+      if (!navigator.onLine) throw new Error('INTERNET');
+      durum('DWG çiziliyor (sunucuda çevriliyor)…');
+      let r;
+      try { r = await fetch(DWG_SUNUCU, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-HU': '1'}, body: f}); } catch(e){ throw new Error('SUNUCU_YOK'); }
+      const j = await r.json().catch(() => ({hata: 'SUNUCU'}));
+      if (!r.ok || j.hata) throw new Error(j.hata === 'DWG_DEGIL' ? 'BICIM' : j.hata === 'BOYUT' ? 'BOYUT' : j.hata === 'CEVRILEMEDI' ? 'BOZUK' : 'SUNUCU');
+      d = j;
+    } else {
+      durum('DXF okunuyor…');
+      d = D.dxfOku(await f.text());
+    }
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, resim: kucukResim(d), ...ek};
+    await VT.veriKoy({id, d, notlar: []}); await VT.ozet(p);
+    return id;
+  }
+  async function pdfKaydet(ad, veri, ek = {}){
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await VT.dosyaKoy({id, blob: new Blob([veri], {type: 'application/pdf'})});
+    await VT.ozet({id, ad: ad.replace(/\.pdf$/i, ''), tur: 'pdf', boyut: veri.byteLength ?? veri.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek});
+    return id;
+  }
+  const HATA = e => ({INTERNET: 'DWG dosyası için internet bağlantısı gerekiyor.', SUNUCU_YOK: 'DWG çeviri hizmetine ulaşılamadı. Biraz sonra tekrar deneyin ya da dosyayı DXF olarak açın.',
+    BICIM: 'Bu dosya tanınan bir DWG değil.', BOYUT: 'Dosya çok büyük (en fazla 40 MB).', BOZUK: 'Bu DWG dosyası okunamadı.', SUNUCU: 'DWG çevrilemedi. Biraz sonra tekrar deneyin.',
+    DWG: 'Bu bir DWG dosyası.', VARLIK: 'Dosyada çizim bulunamadı.'}[e && e.message] || 'Dosya okunamadı. DWG, DXF, PDF, RAR veya ZIP olduğundan emin olun.');
+  /** Dışarıdan gelen her dosyanın kapısı: arşiv, PDF ya da çizim. */
+  async function girdi(f){
+    if (await A.arsivMi(f)) return arsivIce(f);
+    if (/\.pdf$/i.test(f.name)){ const id = await pdfKaydet(f.name, await f.arrayBuffer()); return ac(id); }
+    return ice(f);
+  }
   async function ice(f){
     const bekle = perde(`<h2>Proje açılıyor…</h2><p class="alt-baslik" id="iDurum">${kacis(f.name)}</p><div class="not">Büyük projeler birkaç saniye sürebilir.</div>`, () => {});
     bekle.onclick = null;
     const durum = m => { const x = bekle.querySelector('#iDurum'); if (x) x.textContent = m; };
+    try { const id = await donustur(f, durum); bekle.remove(); ac(id); }
+    catch(e){ console.warn('proje acilamadi', e && e.message); bekle.remove(); toast(HATA(e)); }
+  }
+  async function arsivIce(f){
+    const klasor = f.name.replace(/\.(rar|zip)$/i, '');
+    const bekle = perde(`<h2>Proje arşivi açılıyor…</h2><p class="alt-baslik">${kacis(f.name)} · ${BOYUT(f.size)}</p><p id="aDurum" class="not"></p><div class="not">Büyük arşivlerde DWG dosyaları tek tek sunucuda çevrilir; birkaç dakika sürebilir. Uygulamayı kapatmayın.</div>`, () => {});
+    bekle.onclick = null;
+    const durum = m => { const x = bekle.querySelector('#aDurum'); if (x) x.textContent = m; };
+    let cizim = 0, pdf = 0, hata = 0;
     try {
-      const bas = new Uint8Array(await f.slice(0, 6).arrayBuffer()), imza = String.fromCharCode(...bas);
-      let d;
-      if (imza.startsWith('AC10')){
-        if (!navigator.onLine) throw new Error('INTERNET');
-        durum('DWG çiziliyor (sunucuda çevriliyor)…');
-        let r;
-        try { r = await fetch(DWG_SUNUCU, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-HU': '1'}, body: f}); } catch(e){ throw new Error('SUNUCU_YOK'); }
-        const j = await r.json().catch(() => ({hata: 'SUNUCU'}));
-        if (!r.ok || j.hata) throw new Error(j.hata === 'DWG_DEGIL' ? 'BICIM' : j.hata === 'BOYUT' ? 'BOYUT' : j.hata === 'CEVRILEMEDI' ? 'BOZUK' : 'SUNUCU');
-        d = j;
-      } else {
-        durum('DXF okunuyor…');
-        d = D.dxfOku(await f.text());
-      }
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, resim: kucukResim(d)};
-      await VT.veriKoy({id, d, notlar: []}); await VT.ozet(p);
-      bekle.remove(); ac(id);
-    } catch(e){
-      console.warn('proje acilamadi', e && e.message);
+      const sonuc = await A.ac(f, async ({ad, veri}) => {
+        try {
+          if (/\.pdf$/i.test(ad)){ await pdfKaydet(ad, veri, {klasor}); pdf++; }
+          else { await donustur(new File([veri], ad), m => durum(ad + ': ' + m), {klasor}); cizim++; }
+        } catch(e){ hata++; console.warn('arsiv dosyasi', ad, e && e.message); }
+      }, durum);
       bekle.remove();
-      const m = {INTERNET: 'DWG dosyası için internet bağlantısı gerekiyor.', SUNUCU_YOK: 'DWG çeviri hizmetine ulaşılamadı. Biraz sonra tekrar deneyin ya da dosyayı DXF olarak açın.',
-        BICIM: 'Bu dosya tanınan bir DWG değil.', BOYUT: 'Dosya çok büyük (en fazla 40 MB).', BOZUK: 'Bu DWG dosyası okunamadı.', SUNUCU: 'DWG çevrilemedi. Biraz sonra tekrar deneyin.',
-        DWG: 'Bu bir DWG dosyası.', VARLIK: 'Dosyada çizim bulunamadı.'}[e.message] || 'Dosya okunamadı. DWG veya DXF olduğundan emin olun.';
-      toast(m);
+      arama = klasor.toLocaleLowerCase('tr'); sekme = 'son'; await projeler();
+      toast(`${cizim} çizim, ${pdf} PDF eklendi${hata ? `, ${hata} dosya açılamadı` : ''}${sonuc.atlanan ? ` (${sonuc.atlanan} başka dosya atlandı)` : ''}`);
+    } catch(e){
+      console.warn('arsiv acilamadi', e && e.message); bekle.remove();
+      toast(/password/i.test(e && e.message || '') ? 'Arşiv şifreli; şifresiz arşiv gerekiyor.' : /memory/i.test(e && e.message || '') ? 'Arşiv telefon belleği için çok büyük.' : 'Arşiv açılamadı.');
     }
   }
+  async function kesifAc(klasor, p){
+    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet Usta Paketi\'nde');
+    const liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && (klasor ? q.klasor === klasor : q.id === p.id));
+    const cizimler = [];
+    for (const q of liste){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({ad: q.ad, d: v.d}); }
+    if (!cizimler.length) return toast('Çizim bulunamadı');
+    if (!cizimler.some(c => c.d.sayim)) toast('Bu çizimler eski yöntemle açılmış; sembol sayımı için projeyi yeniden açın');
+    const K = await import('./kesif.mjs');
+    K.ekran({baslik: klasor || p.ad, cizimler, kacis, toast, teklifeAktar});
+  }
+  async function pdfAc(p){
+    const v = await VT.dosya(p.id); if (!v) return toast('Dosya bulunamadı');
+    p.acilis = Date.now(); VT.ozet(p);
+    if (window.EMNative && window.EMNative.platform === 'android'){
+      // Android görüntüleyicisi sayfa içinde PDF göstermez: telefonun PDF uygulamasıyla açılır
+      const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(v.blob); });
+      try { await window.EMNative.call({action: 'shareFile', name: p.ad + '.pdf', mime: 'application/pdf', base64: b64, view: true}); } catch(e){ toast('PDF açılamadı'); }
+      return;
+    }
+    const url = URL.createObjectURL(v.blob);
+    const k = document.createElement('div'); k.id = 'pdfGor';
+    k.style.cssText = 'position:fixed;inset:0;z-index:40;background:#fff;display:flex;flex-direction:column';
+    k.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--cizgi)"><button id="pdfK" style="border:0;background:none;font-size:22px">✕</button><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${kacis(p.ad)}</b></div><iframe src="${url}" style="flex:1;border:0;width:100%"></iframe>`;
+    document.body.appendChild(k);
+    const kapat = () => { k.remove(); URL.revokeObjectURL(url); geriKanca = null; };
+    k.querySelector('#pdfK').onclick = kapat; geriKanca = () => { kapat(); return true; };
+  }
+
   function kucukResim(d){
     const c = document.createElement('canvas'); c.width = 240; c.height = 170; const x = c.getContext('2d');
     x.fillStyle = '#000'; x.fillRect(0, 0, 240, 170); cizimiCiz(x, d, gorunumSigdir(d, 240, 170), 240, 170, new Set(), true);
@@ -143,6 +207,8 @@ export function kur(o){
 
   /* ---------- görüntüleyici ---------- */
   async function ac(id){
+    const ozetler0 = await VT.liste(), p0 = ozetler0.find(q => q.id === id);
+    if (p0 && p0.tur === 'pdf') return pdfAc(p0);
     const [ozetler, v] = await Promise.all([VT.liste(), VT.veri(id)]);
     const p = ozetler.find(q => q.id === id); if (!p || !v) return toast('Proje bulunamadı');
     p.acilis = Date.now(); VT.ozet(p);
@@ -366,7 +432,9 @@ export function kur(o){
 
   let geriKanca = null;
   // telefonun "HızırUsta ile aç" özelliği: yerli kabuk dosyayı base64 olarak verir
-  window.__dosyaAc = (ad, b64) => { try { const b = atob(b64), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; projeler().then(() => ice(new File([a], ad))); } catch(e){ toast('Dosya açılamadı'); } };
+  window.__dosyaAc = (ad, b64) => { try { const b = atob(b64), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; projeler().then(() => girdi(new File([a], ad))); } catch(e){ toast('Dosya açılamadı'); } };
+  // büyük dosyalar (RAR/ZIP arşivleri) telefon kabuğundan adres olarak gelir
+  window.__dosyaUrl = async (ad, url) => { try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); const k = document.getElementById('cizici'); if (k) k.remove(); geriKanca = null; await projeler(); girdi(new File([b], ad)); } catch(e){ toast('Dosya açılamadı'); } };
   return {projeler, geri: () => geriKanca ? geriKanca() : false};
 }
 

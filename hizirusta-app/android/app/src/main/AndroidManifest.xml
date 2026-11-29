@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- DWG / DXF proje dosyalarını "HızırUsta ile aç" ve "paylaş" -->
+            <!-- DWG / DXF / PDF ve RAR / ZIP proje arşivlerini "SantiyeX ile aç" ve "paylaş" -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
@@ -51,6 +51,12 @@
                 <data android:mimeType="application/dxf" />
                 <data android:mimeType="image/vnd.dxf" />
                 <data android:mimeType="image/x-dxf" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-rar" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>

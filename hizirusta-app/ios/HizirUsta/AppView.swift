@@ -5,15 +5,26 @@ import CoreMotion
 /// Uygulama sayfaları (www/) huapp://app/ altında sunulur; ES modülleri internet sürümündeki gibi çalışır.
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "huapp"
+    static var gelenDizin: URL { FileManager.default.temporaryDirectory.appendingPathComponent("gelen", isDirectory: true) }
     let root = Bundle.main.resourceURL!.appendingPathComponent("www", isDirectory: true)
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url, url.host == "app" else { task.didFailWithError(URLError(.badURL)); return }
         var path = url.path; if path.isEmpty || path == "/" { path = "/index.html" }
+        // "Birlikte aç" ile gelen dosyalar (RAR/ZIP arşivleri yüzlerce MB olabilir)
+        if path.hasPrefix("/gelen/") {
+            let dir = BundleSchemeHandler.gelenDizin
+            let file = dir.appendingPathComponent(String(path.dropFirst("/gelen/".count))).standardizedFileURL
+            guard file.path.hasPrefix(dir.standardizedFileURL.path + "/"), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+                task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!); task.didFinish(); return
+            }
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/octet-stream", "Content-Length": String(data.count)])!)
+            task.didReceive(data); task.didFinish(); return
+        }
         let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
         guard file.path.hasPrefix(root.standardizedFileURL.path + "/"), let data = try? Data(contentsOf: file) else {
             task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!); task.didFinish(); return
         }
-        let types = ["html": "text/html; charset=utf-8", "mjs": "text/javascript; charset=utf-8", "js": "text/javascript; charset=utf-8", "png": "image/png", "svg": "image/svg+xml"]
+        let types = ["html": "text/html; charset=utf-8", "mjs": "text/javascript; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json", "wasm": "application/wasm", "png": "image/png", "svg": "image/svg+xml"]
         let headers = ["Content-Type": types[file.pathExtension.lowercased()] ?? "application/octet-stream", "Content-Length": String(data.count), "Cache-Control": "no-cache"]
         task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!)
         task.didReceive(data); task.didFinish()
@@ -56,6 +67,34 @@ struct AppView: UIViewRepresentable {
         let store = StoreManager()
         let motion = CMMotionManager()
         weak var view: WKWebView?
+        private var gelenGozcu: NSObjectProtocol?
+        override init() {
+            super.init()
+            gelenGozcu = NotificationCenter.default.addObserver(forName: .gelenDosya, object: nil, queue: .main) { [weak self] n in
+                if let u = n.object as? URL { self?.gelenDosya(u) }
+            }
+        }
+        /// "SantiyeX ile aç": dosya geçici klasöre kopyalanır, sayfa huapp://app/gelen/… adresinden okur.
+        func gelenDosya(_ u: URL) {
+            let erisim = u.startAccessingSecurityScopedResource(); defer { if erisim { u.stopAccessingSecurityScopedResource() } }
+            let fm = FileManager.default, dir = BundleSchemeHandler.gelenDizin
+            try? fm.removeItem(at: dir); try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let ad = u.lastPathComponent
+            let guvenli = ad.components(separatedBy: CharacterSet(charactersIn: "/\\:?#%")).joined(separator: "-")
+            let hedef = dir.appendingPathComponent("\(Int(Date().timeIntervalSince1970))-\(guvenli)")
+            do { try fm.copyItem(at: u, to: hedef) } catch { return }
+            let yol = "huapp://app/gelen/" + (hedef.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "")
+            let adJS = (try? String(data: JSONSerialization.data(withJSONObject: [ad, yol]), encoding: .utf8)) ?? "[]"
+            var deneme = 0
+            func dene() {
+                guard let v = view else { return }
+                v.evaluateJavaScript("!!window.__dosyaUrl") { r, _ in
+                    if (r as? Bool) == true { v.evaluateJavaScript("window.__dosyaUrl(...\(adJS))") }
+                    else if deneme < 60 { deneme += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { dene() } }
+                }
+            }
+            dene()
+        }
         private var magBuf: [Double] = []
         private var magTimer: Timer?
 
@@ -132,3 +171,5 @@ struct AppView: UIViewRepresentable {
         func stopMag() { motion.stopMagnetometerUpdates(); magTimer?.invalidate(); magTimer = nil; magBuf.removeAll() }
     }
 }
+
+extension Notification.Name { static let gelenDosya = Notification.Name("SantiyeXGelenDosya") }

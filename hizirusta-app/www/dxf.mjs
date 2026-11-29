@@ -178,6 +178,10 @@ export function dxfOku(metin){
       for (const ic of bl.ic.ekler) yerlestir({...ic, k: katman(ic.k)}, derin + 1, T, olcek * Math.abs(ek.sy), benimRenk);
     }
   };
+  // keşif için blok sayımı (ölçü blokları hariç): ad + katman başına adet
+  const say = new Map();
+  for (const ek of ana.ekler){ if (/^\*[DTd]/.test(ek.ad)) continue; const a = ek.ad + '\u0001' + ek.k; say.set(a, (say.get(a) || 0) + ek.kol * ek.sat); }
+  const sayim = [...say].map(([a, n]) => { const [ad, k] = a.split('\u0001'); return {ad, k, n}; }).sort((x, y) => y.n - x.n);
   for (const ek of ana.ekler) yerlestir(ek, 0, q => q, 1, null);
   // renk: katmana göre (BYLAYER) ve blok dışında kalan BYBLOCK beyaz
   const katmanRenk = k => (katmanBilgi[k] && katmanBilgi[k].renk) || '#ffffff';
@@ -190,7 +194,7 @@ export function dxfOku(metin){
   const yuzde = (a, f) => { const s = Float64Array.from(a).sort(); return s[Math.min(s.length - 1, Math.max(0, Math.floor(f * (s.length - 1))))]; };
   const sinir = xs.length > 200 ? [yuzde(xs, .005), yuzde(ys, .005), yuzde(xs, .995), yuzde(ys, .995)] : [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const katmanlar = [...new Set([...temiz.map(c2 => c2.k), ...yazTemiz.map(y => y.k)])].sort((a, b2) => a.localeCompare(b2, 'tr'));
-  return {birim, katmanlar, katmanBilgi, cizgiler: temiz, yazilar: yazTemiz, sinir};
+  return {birim, katmanlar, katmanBilgi, cizgiler: temiz, yazilar: yazTemiz, sinir, sayim};
 }
 
 export const uzunluk = p => p.reduce((t, q, i) => i ? t + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);

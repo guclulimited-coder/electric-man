@@ -33,7 +33,7 @@ export default {
       const out = {surum: 2, imza, birim: d.birim, katmanlar: d.katmanlar, katmanBilgi: d.katmanBilgi, sinir: d.sinir,
         cizgiler: d.cizgiler.map(c => ({k: c.k, r: c.r, p: c.p.map(q => [yuvarla(q[0]), yuvarla(q[1])]), ...(c.kapali ? {kapali: 1} : {}), ...(c.merkez ? {merkez: [yuvarla(c.merkez[0]), yuvarla(c.merkez[1])]} : {})})),
         yazilar: d.yazilar.map(y => ({k: y.k, r: y.r, x: yuvarla(y.x), y: yuvarla(y.y), h: yuvarla(y.h), t: y.t, a: Math.round(y.a * 100) / 100, ha: y.ha || 0, va: y.va || 0})),
-        sure: Date.now() - t0};
+        sayim: d.sayim, sure: Date.now() - t0};
       return yanit(out);
     } catch(e){
       return yanit({hata: 'SUNUCU', ileti: String(e && e.message || e).slice(0, 200), gunluk: gunluk.slice(0, 5)}, 500);

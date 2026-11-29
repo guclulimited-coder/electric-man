@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key><string>SantiyeX</string>
 	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-	<key>CFBundleName</key><string>HizirUsta</string>
+	<key>CFBundleName</key><string>SantiyeX</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
@@ -24,6 +24,28 @@
 	<key>NSCameraUsageDescription</key><string>Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
 	<key>NSUserTrackingUsageDescription</key><string>Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict><key>CFBundleTypeName</key><string>Proje arşivi</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.rarlab.rar-archive</string><string>public.zip-archive</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>Proje çizimi</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.autodesk.dwg</string><string>com.autodesk.dxf</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>PDF</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array></dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict><key>UTTypeIdentifier</key><string>com.rarlab.rar-archive</string><key>UTTypeDescription</key><string>RAR arşivi</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>rar</string></array><key>public.mime-type</key><array><string>application/x-rar-compressed</string><string>application/vnd.rar</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>com.autodesk.dwg</string><key>UTTypeDescription</key><string>DWG çizimi</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>dwg</string></array><key>public.mime-type</key><array><string>image/vnd.dwg</string><string>application/acad</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>com.autodesk.dxf</string><key>UTTypeDescription</key><string>DXF çizimi</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>dxf</string></array><key>public.mime-type</key><array><string>image/vnd.dxf</string><string>application/dxf</string></array></dict></dict>
+	</array>
 	<key>SKAdNetworkItems</key>
 	<array><dict><key>SKAdNetworkIdentifier</key><string>cstr6suwn9.skadnetwork</string></dict></array>
 </dict>
