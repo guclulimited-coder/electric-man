@@ -112,7 +112,7 @@ import re as _re
 DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
 T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Şantiyenin dijital asistanı',
          keywords='keşif,metraj,hakediş,dwg,pdf,birim fiyat,puantaj,teklif,şantiye,ihale,kablo,elektrik,inşaat',
-         promo='Proje, keşif, hesap, teklif, hakediş, şantiye takibi, dosya çevirme, usta forumu ve ihale dergisi tek uygulamada. İlk 3 gün bütün özellikler açık.',
+         promo='Proje, keşif, hesap, teklif, hakediş, şantiye takibi, dosya çevirme, şantiye forumu ve ihale dergisi tek uygulamada. İlk 3 gün bütün özellikler açık.',
          description=DESC)
 REVIEW_NOTES = (
  'No sign-in is required. The app opens on the Home screen and starts a 3-day in-app trial automatically (no payment).\n'
@@ -121,7 +121,7 @@ REVIEW_NOTES = (
  '(1) Home screen, top card "Paketi gör" (See the pack), or (2) bottom tab "Firmam" (My company) > "Paketim" (My pack) section. '
  'It shows the three plans with price and period, auto-renew terms, Terms of Use (Apple standard EULA), Privacy Policy and "Satın alımları geri yükle" (Restore Purchases).\n'
  'Free with ads: calculators, opening/measuring drawings, timesheet, file viewing and printing. Paid: quotes, takeoff, site management, finance tools, file conversion, asking in the forum, applying to jobs, tender journal.\n'
- 'USER-GENERATED CONTENT (Home > Usta forumu / İş ilanları): users accept community rules (zero tolerance for objectionable content) before posting; '
+ 'USER-GENERATED CONTENT (Home > Şantiye forumu / İş ilanları): users accept community rules (zero tolerance for objectionable content) before posting; '
  'every post and reply has a "⋯" menu with Report and Block; profanity is filtered on the server; every report is reviewed immediately by an automated AI moderator (Llama Guard) that hides objectionable content and bans abusive accounts, unreviewed reports are re-checked every hour (well within 24 hours), and content reported by 3 users is hidden automatically; '
  'users delete their own content and their community account in Home > Profilim > "Topluluk hesabımı sil".\n'
  'Location (Puantaj > Konumla giriş-çıkış) is used only when tapped and stays on the device. Camera/photos: document scanning and site photos, processed on the device. '

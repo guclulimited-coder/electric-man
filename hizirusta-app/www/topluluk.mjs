@@ -55,7 +55,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
   /* ---------- Forum ---------- */
   let fKat = '', fAra = '';
   async function forum(){
-    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Usta forumu</h2><p class="alt-baslik">Ustaya, mühendise sor. Fotoğraflı teknik soru, arıza çözümü, mevzuat.</p>
+    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Şantiye forumu</h2><p class="alt-baslik">Ustaya, mühendise sor. Fotoğraflı teknik soru, arıza çözümü, mevzuat.</p>
       <input id="fAra" type="search" placeholder="Forumda ara" value="${kacis(fAra)}">
       <div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:4px">${[['', 'Hepsi'], ...KAT].map(([k, a]) => `<button class="dugme ${fKat === k ? '' : 'ikincil'}" data-k="${k}" style="padding:7px 12px;font-size:13px;white-space:nowrap;flex:none">${a}</button>`).join('')}</div>
       <div class="yanyana"><button class="dugme tam" id="fSor">+ Soru sor</button></div></div><div id="fL">${yukleniyor()}</div>`;
