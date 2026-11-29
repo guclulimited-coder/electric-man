@@ -128,6 +128,7 @@ import * as HS2 from './hesap2.mjs';
 import * as SNT from './santiye.mjs';
 import * as FIN from './finans.mjs';
 import * as KNM from './konum.mjs';
+import * as TPL from './topluluk.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
 const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
@@ -536,6 +537,7 @@ const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), te
 const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme)});
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
+const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */
@@ -609,7 +611,8 @@ function ayarEkrani(){
 const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
-  ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
+  ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Usta forumu'], ['ilan', '👷', 'İş ilanları'],
+  ['ihale', '🏛', 'İhale dergisi'], ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
   if (k === 'projeler' || k === 'kesif'){ if (k === 'kesif') toast('Projenin yanındaki ⋮ menüsünden "Keşif ve maliyet"i seç'); return projeEkrani(); }
   if (k === 'hesap' || k === 'teklif' || k === 'puantaj' || k === 'tarama' || k === 'ayar') return git(k);
@@ -618,6 +621,10 @@ function kutuAc(k){
   if (k === 'finans') return FN.ana();
   if (k === 'hakedis') return FN.ac('hakedis');
   if (k === 'radar') return radarEkrani();
+  if (k === 'forum') return TP.forum();
+  if (k === 'ilan') return TP.ilanlar();
+  if (k === 'ihale') return TP.ihale();
+  if (k === 'profil') return TP.profil();
 }
 // arama dizini: ana kutular + bütün hesaplar
 const aramaDizini = () => [...KUTULAR.map(([k, ik, ad]) => ({ad, ik, ac: () => kutuAc(k)})),
