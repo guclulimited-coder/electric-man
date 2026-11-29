@@ -10,19 +10,26 @@ jobs:
     steps:
       - run: |
           cat > e.py <<'PY'
-          import json, urllib.request, collections
-          IGT='https://www.ilan.gov.tr'
-          H={'accept':'text/plain','content-type':'application/json-patch+json','x-request-origin':'IGT-UI','x-requested-with':'XMLHttpRequest','origin':IGT,'referer':IGT+'/ilan/tum-ilanlar','accept-language':'tr-TR','user-agent':'Mozilla/5.0'}
-          def ara(keys, skip=0, n=20):
-              r=urllib.request.Request(IGT+'/api/api/services/app/Ad/AdsByFilter',data=json.dumps({'keys':keys,'skipCount':skip,'maxResultCount':n}).encode(),headers=H,method='POST')
-              with urllib.request.urlopen(r,timeout=40) as x: return (json.load(x).get('result') or {})
-          c=collections.Counter(); ornek={}
-          for s in range(0,100,20):
-              for x in ara({'ats':[3]},s).get('ads',[]):
-                  for f in x.get('adTypeFilters') or []:
-                      c[(f['key'],f['value'])]+=1; ornek.setdefault(f['key'],x)
-          for k,v in c.most_common(60): print('FILTRE',k,v)
-          r=ara({'ats':[3],'q':['sonuç']}); print('SONUC_ARAMA', r.get('numFound'), [a.get('title') for a in r.get('ads',[])[:5]])
-          x=ara({'ats':[3]}).get('ads',[])[0]; print('ORNEK', json.dumps(x,ensure_ascii=False)[:1500])
+          import json, urllib.request, ssl, re, html
+          ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+          try: ctx.set_ciphers('DEFAULT@SECLEVEL=1')
+          except Exception: pass
+          H = {'Accept': 'application/json', 'Accept-Language': 'null', 'Content-Type': 'application/json', 'Origin': 'https://ekapv2.kik.gov.tr', 'Referer': 'https://ekapv2.kik.gov.tr/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0'}
+          def post(p, b):
+              r = urllib.request.Request('https://ekapv2.kik.gov.tr' + p, data=json.dumps(b).encode(), headers=H, method='POST')
+              try:
+                  with urllib.request.urlopen(r, context=ctx, timeout=40) as x: return json.load(x)
+              except urllib.error.HTTPError as e: print('HATA', p, e.code, e.read()[:300]); return {}
+          b = {"searchText": "elektrik", "searchType": "GirdigimGibi", "ihaleTarihSaatBaslangic": "01.11.2026", "ihaleTarihSaatBitis": "20.11.2026", "orderBy": "ihaleTarihi", "siralamaTipi": "desc", "paginationSkip": 0, "paginationTake": 3}
+          L = post('/b_ihalearama/api/Ihale/GetListByParameters', b)
+          print('ANAHTARLAR', list(L.keys()), 'toplam', L.get('totalCount'))
+          lst = L.get('list') or []
+          if lst: print('ORNEK', json.dumps(lst[0], ensure_ascii=False)[:1200])
+          for t in lst[:2]:
+              il = post('/b_ihalearama/api/Ilan/GetList', {'ihaleId': t.get('id')})
+              for a in il.get('list') or []:
+                  if str(a.get('ilanTip')) == '4':
+                      txt = re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', a.get('veriHtml') or '')))
+                      print('SONUC', t.get('ihaleAdi', '')[:60], '|', a.get('istekliAdi'), '|', txt[:1800]); break
           PY
           python3 e.py
