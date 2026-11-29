@@ -36,7 +36,7 @@ TOPLULUK
 Türkçe, İngilizce, Arapça, Rusça, Almanca. İlk 3 gün bütün özellikler ücretsiz; sonrasında hesaplar, proje görüntüleme ve puantaj reklamlı olarak ücretsiz kalır. Usta Paketi: haftalık 99,99 ₺, aylık 249,99 ₺, yıllık 2.499,99 ₺.
 
 **Yenilikler (1.1):**
-Yeni ana sayfa. Dosya merkezi: PDF, Word, Excel çevirme, birleştirme, imzalama, yazdırma. PDF projelerde ölçüm. Şantiye yönetimi, hakediş ve finans araçları. 19 yeni hesap. Konumla puantaj. Şantiye forumu, iş ilanları ve ihale dergisi. Almanca dil desteği.
+Yeni ana sayfa. Dosya merkezi: PDF, Word, Excel çevirme, birleştirme, imzalama, yazdırma. PDF projelerde ölçüm. Şantiye yönetimi, hakediş ve finans araçları. 19 yeni hesap. Konumla puantaj. Şantiye forumu, iş ilanları ve ihale dergisi (kazanan, bütün teklifler, sınır değer). RAR proje klasörünü tek seferde inceleme ve yapay zekâ ile keşif. Büyük DWG projeler. Almanca dil desteği.
 
 **Anahtar kelimeler (App Store, 100 karakter):** keşif,metraj,hakediş,dwg,pdf,birim fiyat,puantaj,teklif,şantiye,ihale,kablo,elektrik
 
@@ -44,7 +44,7 @@ Yeni ana sayfa. Dosya merkezi: PDF, Word, Excel çevirme, birleştirme, imzalama
 
 **Subtitle:** Construction toolkit in your pocket
 
-**What's new (1.1):** New home screen. File centre: convert PDF, Word and Excel, merge, sign and print. Measure on PDF drawings. Site management, progress payments and finance tools. 19 new calculators. Location-based timesheets. Trade forum, jobs and tender journal. German language.
+**What's new (1.1):** New home screen. File centre: convert PDF, Word and Excel, merge, sign and print. Measure on PDF drawings. Site management, progress payments and finance tools. 19 new calculators. Location-based timesheets. Site forum, jobs and tender journal (winner, all bids, threshold value). Review a whole RAR project folder and AI-assisted takeoff. Large DWG drawings. German language.
 
 ## العربية
 
