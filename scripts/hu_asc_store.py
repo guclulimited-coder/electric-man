@@ -289,6 +289,7 @@ def sub_group():
     return GID
 sub_group()
 SUBS = []
+SUB_HATA = []
 
 def paket(pid, ad, sure, tl, seviye):
     SUB = None
@@ -380,14 +381,18 @@ def paket(pid, ad, sure, tl, seviye):
         return api('GET', f'/v1/subscriptions/{SUB}')['data']['attributes'].get('state')
     step(f'{pid} state')(state)()
     if os.environ.get('SUBMIT') == '1':
-        step(f'{pid} submission')(lambda: api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
-            'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}}))()
+        r = step(f'{pid} submission')(lambda: api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
+            'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}}) or 'ok')()
+        if r is None:
+            SUB_HATA.append(pid)
 
 if GID:
     for pk in PAKETLER:
         paket(*pk)
 
-if os.environ.get('SUBMIT') == '1':
+if os.environ.get('SUBMIT') == '1' and SUB_HATA:
+    note('abonelik gönderimi başarısız, uygulama gönderilmedi: ' + ','.join(SUB_HATA), 'warning')
+if os.environ.get('SUBMIT') == '1' and not SUB_HATA:
     @step('SUBMIT app version for review')
     def submit():
         rs = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
