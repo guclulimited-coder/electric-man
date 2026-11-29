@@ -8,6 +8,7 @@ async function yukle(){
   VERI = d.map(x => ({poz: x[0], ad: x[1], birim: x[2], fiyat: x[3], mal: x[4], mon: x[5], ara: kucuk(x[0] + ' ' + x[1])}));
   return VERI;
 }
+export const hepsi = () => yukle();
 export async function ara(metin, sinir = 60){
   const v = await yukle(); const t = kucuk(metin).split(/\s+/).filter(Boolean);
   if (!t.length) return [];

@@ -52,37 +52,66 @@ export function ekran({baslik, cizimler, kacis, toast, teklifeAktar}){
 .kesif .alt-cubuk{border-top:1px solid var(--cizgi);padding-top:10px;display:flex;align-items:center;gap:10px}.kesif .alt-cubuk .t{flex:1;font-size:13px;color:var(--soluk)}.kesif .alt-cubuk .t b{display:block;font-size:19px;color:var(--yazi)}`;
     document.head.appendChild(st);
   }
-  const satirlar = () => sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar;
-  const tutar = r => { const e = esle[r.anahtar]; return e ? r.miktar * (e.kat || 1) * e.fiyat : 0; };
-  const hepsi = () => [...M.bloklar, ...M.uzunluklar, ...M.alanlar].filter(r => esle[r.anahtar]);
+  // eşleştirme biçimi: {kat, pozlar: [{poz, ad, birim, fiyat}]} (eski tek poz kayıtları çevrilir)
+  for (const [a2, v] of Object.entries(esle)) if (v && v.poz) esle[a2] = {kat: v.kat || 1, pozlar: [{poz: v.poz, ad: v.ad, birim: v.birim, fiyat: v.fiyat}]};
+  const ELEK = /(socket|soket|priz|light|lamba|armat|\blum|spot|switch|anahtar|\bjb\b|buat|\btv\b|internet|data|rj|tel|ups|panel|pano|\bdb\b|^e[-_ ]|elek|elec|power|sphase|cable|kablo|hat|circ|aydınlat|sorti|linye)/i;
+  const elekMi = r => ELEK.test(r.ad) || ELEK.test(r.alt || '');
+  const satirlar = () => { const l = sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar; return [...l.filter(elekMi), ...(digerAcik ? l.filter(r => !elekMi(r)) : [])]; };
+  let digerAcik = false;
+  const pozTutar = (r, e) => e ? e.pozlar.reduce((t, z) => t + r.miktar * (e.kat || 1) * z.fiyat, 0) : 0;
+  const tutar = r => pozTutar(r, esle[r.anahtar]);
+  const hepsi = () => [...M.bloklar, ...M.uzunluklar, ...M.alanlar].filter(r => esle[r.anahtar] && esle[r.anahtar].pozlar.length);
+  // otomatik eşleştirme kuralları (sembol/katman adına göre; Türkçe ve İngilizce çizimler)
+  const KURAL = [
+    [/ups/i, ['35.160.1500', '35.190.1702']],
+    [/(internet|data|rj ?45|network|cat ?6|cat ?5)/i, ['35.190.1704']],
+    [/(tel(efon)?\b|phone|rj ?11)/i, ['35.190.1703']],
+    [/(socket|soket|priz|13a)/i, ['35.160.1500', '35.185.1201']],
+    [/(light|lamba|armat|\blum|spot|aydınlat|avize)/i, ['35.160.1101', '35.170.1102']]
+  ];
+  const KABLO = /(e[-_ ]?powr|circ|cable|kablo|^hat$|linye|nym|nvv)/i;
+  async function otomatik(){
+    const bf = await import('./bf.mjs'); const v = await bf.hepsi(); const bul = poz => v.find(x => x.poz === poz);
+    let n = 0;
+    for (const r of M.bloklar){ if (esle[r.anahtar] || /^tv|tv/i.test(r.ad)) continue; const kr = KURAL.find(([rx]) => rx.test(r.ad) || rx.test(r.alt)); if (!kr) continue;
+      const pozlar = kr[1].map(bul).filter(Boolean).map(x => ({poz: x.poz, ad: x.ad, birim: bf.birimCevir(x.birim), fiyat: x.fiyat})); if (pozlar.length){ esle[r.anahtar] = {kat: 1, pozlar}; n++; } }
+    for (const r of M.uzunluklar){ if (esle[r.anahtar] || !KABLO.test(r.ad)) continue; const x = bul('35.140.2508'); if (x){ esle[r.anahtar] = {kat: 1.1, pozlar: [{poz: x.poz, ad: x.ad, birim: 'm', fiyat: x.fiyat}]}; n++; } }
+    esleKoy(esle); ciz(); toast(n ? n + ' satır otomatik eşleştirildi; kontrol edin' : 'Otomatik eşleşecek satır bulunamadı');
+  }
   function ciz(){
-    const s = satirlar().filter(r => !ara || r.ad.toLocaleLowerCase('tr').includes(ara)).slice(0, 150);
-    const top = hepsi().reduce((t, r) => t + tutar(r), 0);
+    const s = satirlar().filter(r => !ara || r.ad.toLocaleLowerCase('tr').includes(ara)).slice(0, 200);
+    const tumSay = (sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar).length, elekSay = (sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar).filter(elekMi).length;
+    const top = hepsi().reduce((t, r) => t + tutar(r), 0), kalem = hepsi().reduce((t, r) => t + esle[r.anahtar].pozlar.length, 0);
+    const sayimYok = !cizimler.some(c => c.d.sayim);
     k.innerHTML = `<div class="ust"><b>Keşif · ${kacis(baslik)}</b><button class="kapat" aria-label="Kapat">✕</button></div>
-      <div class="not" style="margin:4px 0 0">${cizimler.length} çizim. Satırı bir birim fiyat pozuyla eşleştir; adet, metre ve m² kendiliğinden fiyatlanır. Sonuç yaklaşıktır, çizim kalitesine bağlıdır.</div>
+      <div class="not" style="margin:4px 0 0">${cizimler.length} çizim. Elektrik sembolleri ve kablo katmanları üstte. Sonuç yaklaşıktır, çizim kalitesine bağlıdır.</div>
+      ${sayimYok ? '<div class="not" style="color:#c25e00">Bu çizimde sembol sayımı yok: DWG sunucusu güncellenince proje yeniden hazırlanır ve semboller sayılır.</div>' : ''}
       <div class="sek"><button data-s="b" class="${sekme === 'b' ? 'on' : ''}">Semboller (${M.bloklar.length})</button><button data-s="u" class="${sekme === 'u' ? 'on' : ''}">Uzunluk (${M.uzunluklar.length})</button><button data-s="a" class="${sekme === 'a' ? 'on' : ''}">Alan (${M.alanlar.length})</button></div>
-      <input class="kAra" placeholder="${sekme === 'b' ? 'Sembol adı ara (priz, armatür…)' : 'Katman adı ara (kablo, duvar…)'}" value="${kacis(ara)}">
+      <div style="display:flex;gap:8px"><input class="kAra" style="flex:1" placeholder="${sekme === 'b' ? 'Sembol adı ara (priz, armatür…)' : 'Katman adı ara (kablo, duvar…)'}" value="${kacis(ara)}"><button class="dugme ikincil" id="kOto" style="white-space:nowrap">⚡ Otomatik eşleştir</button></div>
       <div class="liste">${s.map((r, i) => { const e = esle[r.anahtar]; return `<div class="sat" data-i="${i}"><div class="a"><b>${kacis(r.ad)}</b><span>${r.miktar.toLocaleString('tr-TR')} ${r.birim}</span></div>
         <div class="alt">${kacis(r.alt)}</div>
-        ${e ? `<div class="poz">${kacis(e.poz)} ${kacis(e.ad.slice(0, 90))} · ${para(e.fiyat)} ₺/${kacis(e.birim)}${e.kat && e.kat !== 1 ? ` · ×${e.kat}` : ''} → <b>${para(tutar(r))} ₺</b></div>` : ''}
-        <div class="dg"><button data-p="${i}">${e ? 'Pozu değiştir' : 'Poz seç'}</button>${e ? `<label style="display:flex;align-items:center;gap:4px;margin:0;font-size:12px">Çarpan<input data-c="${i}" type="number" inputmode="decimal" step="0.01" min="0.01" value="${e.kat || 1}" style="width:70px;padding:6px"></label><button data-x="${i}">Kaldır</button>` : ''}</div></div>`; }).join('') || '<div class="not">Bu bölümde satır yok.</div>'}</div>
-      <div class="alt-cubuk"><div class="t">Yaklaşık maliyet (KDV hariç)<b>${para(top)} ₺</b>${hepsi().length} kalem</div><button class="dugme" id="kAktar" ${hepsi().length ? '' : 'disabled'}>Teklife aktar</button></div>`;
+        ${e ? e.pozlar.map((z, j) => `<div class="poz">${kacis(z.poz)} ${kacis(z.ad.slice(0, 80))} · ${para(z.fiyat)} ₺/${kacis(z.birim)} <button data-xz="${i}:${j}" style="border:0;background:none;color:#c0392b;font-weight:700">✕</button></div>`).join('') + `<div class="poz"><b>${para(tutar(r))} ₺</b>${(e.kat || 1) !== 1 ? ` (×${e.kat})` : ''}</div>` : ''}
+        <div class="dg"><button data-p="${i}">+ Poz ${e ? 'ekle' : 'seç'}</button>${e ? `<label style="display:flex;align-items:center;gap:4px;margin:0;font-size:12px">Çarpan<input data-c="${i}" type="number" inputmode="decimal" step="0.01" min="0.01" value="${e.kat || 1}" style="width:70px;padding:6px"></label><button data-x="${i}">Kaldır</button>` : ''}</div></div>`; }).join('') || '<div class="not">Bu bölümde satır yok.</div>'}
+        ${tumSay > elekSay ? `<button class="dugme ikincil tam" id="kDiger" style="margin:4px 0 10px">${digerAcik ? 'Diğer katmanları gizle' : `Diğer ${tumSay - elekSay} satırı göster (mimari, mobilya…)`}</button>` : ''}</div>
+      <div class="alt-cubuk"><div class="t">Yaklaşık maliyet (KDV hariç)<b>${para(top)} ₺</b>${kalem} kalem</div><button class="dugme" id="kAktar" ${kalem ? '' : 'disabled'}>Teklife aktar</button></div>`;
     k.querySelector('.kapat').onclick = () => k.remove();
+    k.querySelector('#kOto').onclick = otomatik;
+    const dg = k.querySelector('#kDiger'); if (dg) dg.onclick = () => { digerAcik = !digerAcik; ciz(); };
     k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sekme = b.dataset.s; ara = ''; ciz(); });
     const a = k.querySelector('.kAra'); a.oninput = e => { ara = e.target.value.toLocaleLowerCase('tr'); clearTimeout(a._z); a._z = setTimeout(() => { ciz(); const y = k.querySelector('.kAra'); y.focus(); y.setSelectionRange(y.value.length, y.value.length); }, 300); };
     k.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
       const r = s[+b.dataset.p]; const bf = await import('./bf.mjs');
       if (!document.getElementById('bfStil')){ const st = document.createElement('style'); st.id = 'bfStil'; st.textContent = bf.STIL; document.head.appendChild(st); }
-      bf.pencere(x => { esle[r.anahtar] = {poz: x.poz, ad: x.ad, birim: bf.birimCevir(x.birim), fiyat: x.fiyat, kat: 1}; esleKoy(esle); ciz(); });
-      const g = document.querySelector('.bf-pencere .bf-ara'); if (g){ g.value = r.ad.replace(/[_\-.]+/g, ' ').slice(0, 30); g.dispatchEvent(new Event('input')); }
+      bf.pencere(x => { const e = esle[r.anahtar] || (esle[r.anahtar] = {kat: 1, pozlar: []}); e.pozlar.push({poz: x.poz, ad: x.ad, birim: bf.birimCevir(x.birim), fiyat: x.fiyat}); esleKoy(esle); ciz(); });
+      const g = document.querySelector('.bf-pencere .bf-ara'); if (g){ g.value = r.ad.replace(/[_\-.$]+/g, ' ').slice(0, 30); g.dispatchEvent(new Event('input')); }
     });
-    // çarpan: ör. bir çizgide 3 kablo varsa 3, fire için 1,05
     k.querySelectorAll('input[data-c]').forEach(b => b.onchange = () => {
       const r = s[+b.dataset.c], e = esle[r.anahtar]; const n = parseFloat(String(b.value).replace(',', '.')); if (n > 0){ e.kat = n; esleKoy(esle); ciz(); }
     });
+    k.querySelectorAll('[data-xz]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.xz.split(':').map(Number); const e = esle[s[i].anahtar]; e.pozlar.splice(j, 1); if (!e.pozlar.length) delete esle[s[i].anahtar]; esleKoy(esle); ciz(); });
     k.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { delete esle[s[+b.dataset.x].anahtar]; esleKoy(esle); ciz(); });
     k.querySelector('#kAktar').onclick = () => {
-      const kalemler = hepsi().map(r => { const e = esle[r.anahtar]; return {ad: e.poz + ' ' + e.ad, miktar: String(Math.round(r.miktar * (e.kat || 1) * 100) / 100), birim: e.birim, fiyat: String(e.fiyat)}; });
+      const kalemler = hepsi().flatMap(r => { const e = esle[r.anahtar]; return e.pozlar.map(z => ({ad: z.poz + ' ' + z.ad, miktar: String(Math.round(r.miktar * (e.kat || 1) * 100) / 100), birim: z.birim, fiyat: String(z.fiyat)})); });
       k.remove(); teklifeAktar(kalemler, baslik); toast(kalemler.length + ' kalem teklife aktarıldı');
     };
   }

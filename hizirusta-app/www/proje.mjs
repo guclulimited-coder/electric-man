@@ -94,7 +94,8 @@ export function kur(o){
     const id = ek.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, resim: kucukResim(d)};
     delete p.tur;
-    await VT.veriKoy({id, d, notlar: []}); await VT.ozet(p);
+    const eski = ek.id ? await VT.veri(id).catch(() => null) : null;
+    await VT.veriKoy({id, d, notlar: (eski && eski.notlar) || [], ...(eski && eski.kal ? {kal: eski.kal} : {})}); await VT.ozet(p);
     return id;
   }
   /* ---------- çevrilmemiş (ham) çizimler: arşivden gelir, dokununca ya da arka planda çevrilir ---------- */
@@ -111,7 +112,7 @@ export function kur(o){
       const v = await VT.dosya(p.id); if (!v) throw new Error('YOK');
       const ek = {...p}; delete ek.tur; delete ek.dosyaAdi; delete ek.resim;
       await donustur(new File([v.blob], p.dosyaAdi || p.ad + '.dwg'), durum, ek);
-      await VT.is('dosya', 'readwrite', s2 => s2.delete(p.id));
+      // asıl dosya saklanır: sunucu geliştikçe (ör. sembol sayımı) çizim yeniden hazırlanabilir
     })();
     cevriliyor.set(p.id, is); is.finally(() => cevriliyor.delete(p.id)).catch(() => {});
     return is;
@@ -147,7 +148,7 @@ export function kur(o){
     const bekle = perde(`<h2>Proje açılıyor…</h2><p class="alt-baslik" id="iDurum">${kacis(f.name)}</p><div class="not">Büyük projeler birkaç saniye sürebilir.</div>`, () => {});
     bekle.onclick = null;
     const durum = m => { const x = bekle.querySelector('#iDurum'); if (x) x.textContent = m; };
-    try { const id = await donustur(f, durum); bekle.remove(); ac(id); }
+    try { const id = await donustur(f, durum); VT.dosyaKoy({id, blob: f, ham: 1}).catch(() => {}); bekle.remove(); ac(id); }
     catch(e){ console.warn('proje acilamadi', e && e.message); bekle.remove(); toast(HATA(e)); }
   }
   async function arsivIce(f){
@@ -199,7 +200,25 @@ export function kur(o){
     const cizimler = [];
     for (const q of liste){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({ad: q.ad, d: v.d}); }
     if (!cizimler.length) return toast('Çizim bulunamadı');
-    if (!cizimler.some(c => c.d.sayim)) toast('Bu çizimler eski yöntemle açılmış; sembol sayımı için projeyi yeniden açın');
+    // sembol sayımı olmayan çizimler asıl dosyadan yeniden hazırlanır (sunucu güncellendiyse sayım gelir)
+    const eksik = liste.filter((q, i) => !cizimler[i] || !cizimler[i].d.sayim);
+    if (eksik.length){
+      const bekle = perde(`<h2>Semboller sayılıyor…</h2><p class="alt-baslik" id="sDurum">0/${eksik.length}</p>`, () => {}); bekle.onclick = null;
+      let n = 0;
+      for (const q of eksik){
+        const v = await VT.dosya(q.id).catch(() => null); n++;
+        const x = bekle.querySelector('#sDurum'); if (x) x.textContent = n + '/' + eksik.length;
+        if (!v || !v.blob) continue;
+        try {
+          const ek = {...q}; delete ek.resim;
+          await donustur(new File([v.blob], q.dosyaAdi || q.ad + (/^AC10/.test(await v.blob.slice(0, 4).text()) ? '.dwg' : '.dxf')), () => {}, ek);
+          const yeni = await VT.veri(q.id); const i = cizimler.findIndex(c => c.ad === q.ad);
+          if (yeni && i >= 0) cizimler[i] = {ad: q.ad, d: yeni.d};
+          if (!yeni || !yeni.d.sayim) break; // sunucu henüz sayım vermiyor: diğerlerini boşuna gönderme
+        } catch(e){ break; }
+      }
+      bekle.remove();
+    }
     const K = await import('./kesif.mjs');
     K.ekran({baslik: klasor || p.ad, cizimler, kacis, toast, teklifeAktar});
   }
