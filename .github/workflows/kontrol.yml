@@ -1,10 +1,14 @@
 name: Canli kontrol
 on: push
+permissions: { contents: write }
 jobs:
   k:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: bash indir.sh 2>&1 | tail -80
-      - uses: actions/upload-artifact@v4
-        with: { name: birimfiyat, path: out, retention-days: 2 }
+      - run: |
+          mkdir -p /tmp/p && cd /tmp/p && npm init -y >/dev/null && npm i node-unrar-js fflate >/dev/null
+          mkdir -p $GITHUB_WORKSPACE/vendor && cd $GITHUB_WORKSPACE/vendor
+          cp -r /tmp/p/node_modules/node-unrar-js unrar && cp -r /tmp/p/node_modules/fflate fflate
+          rm -rf unrar/node_modules fflate/node_modules; du -sh *; find . -name "*.wasm" | head
+          cd $GITHUB_WORKSPACE && git config user.email a@b.c && git config user.name bot && git checkout -b vendor-paketler && git add vendor && git commit -qm vendor && git push -f origin vendor-paketler
