@@ -1,4 +1,4 @@
-name: DWG canli deneme
+name: Yapay zeka kesif deneme
 on:
   push:
     branches: [magaza-durum]
@@ -9,9 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          U=https://hizirusta-dwg.guclu-limited.workers.dev
-          for f in example_2018 example_2000; do curl -sfL -o /tmp/$f.dwg https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/$f.dwg; done
-          for n in 1 2 3 4 5 6; do for f in example_2018 example_2000; do
-            S=$(date +%s%N); K=$(curl -s -X POST -H 'X-HU: 1' --data-binary @/tmp/$f.dwg $U/cevir -o /tmp/c.json -w "%{http_code}")
-            echo "::notice::$n $f: $K $(( ($(date +%s%N) - S) / 1000000 )) ms motor=$(python3 -c "import json;d=json.load(open('/tmp/c.json'));print(d.get('motor'), d.get('hata',''), d.get('kutu',''))")"
-          done; sleep 20; done
+          sleep 150
+          U=https://santiyex-api.guclu-limited.workers.dev
+          cat > /tmp/g.json <<'J'
+          {"baslik":"01_Priz-1","baglam":"NYM 3x2,5 | sıva altı","satirlar":[
+           {"no":1,"ad":"OK","katman":"E-POWR-LINES SIGN","miktar":78,"birim":"adet","adaylar":[]},
+           {"no":2,"ad":"socket 3","katman":"SOCKET","miktar":75,"birim":"adet","adaylar":[["35.160.1611","Linye ve sorti hatları kurşunsuz antigron nevinden malzeme ile normal priz sortisi","adet",3725.31],["35.160.1500","Güvenlik hatlı priz sortisi","adet",5916.76],["35.185.1201","PRİZLER: Gömme topraklı priz","adet",622.95],["35.185.1203","PRİZLER: Etanj Priz","adet",665.14]]},
+           {"no":3,"ad":"SPHASE","katman":"E-ANNO-SYMB","miktar":67,"birim":"adet","adaylar":[]},
+           {"no":4,"ad":"ups socket","katman":"E-POWR-UPS","miktar":12,"birim":"adet","adaylar":[["35.160.1500","Güvenlik hatlı priz sortisi","adet",5916.76],["35.185.1201","PRİZLER: Gömme topraklı priz","adet",622.95]]},
+           {"no":5,"ad":"E-POWR-CIRC","katman":"çizgi uzunluğu","miktar":840,"birim":"m","adaylar":[["35.140.2508","NVV (NYM) 3 x 2,5 mm2","m",205.15],["35.140.2514","NVV (NYM) 4 x 2,5 mm2","m",236.76]]}]}
+          J
+          echo "::notice::kesif-yz $(curl -s -X POST -H 'Content-Type: application/json' --data @/tmp/g.json $U/kesif-yz)"
+          echo "::notice::incele $(curl -s -X POST -H 'Content-Type: application/json' -d '{"baslik":"TOKİ","ozet":"Elektrik sembolleri: priz=150; lamba=80\nKablolar: NYM 3X2,5(12)\nPanolar: ADP-1, TP-2\nEksikler: Tek hat şeması görünmüyor"}' $U/incele | head -c 1500)"
