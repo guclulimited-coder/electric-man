@@ -34,3 +34,6 @@ CREATE TABLE IF NOT EXISTS ihale (
 );
 CREATE INDEX IF NOT EXISTS ihale_eklendi ON ihale(eklendi DESC);
 CREATE TABLE IF NOT EXISTS sayac (anahtar TEXT PRIMARY KEY, deger INTEGER NOT NULL, bitis INTEGER NOT NULL);
+
+-- yapay zekâ denetim kaydı: şikâyet edilen her içeriğin son inceleme sonucu
+CREATE TABLE IF NOT EXISTS denetim (tur TEXT NOT NULL, hedef TEXT NOT NULL, sonuc TEXT NOT NULL, zaman INTEGER NOT NULL, PRIMARY KEY(tur, hedef));

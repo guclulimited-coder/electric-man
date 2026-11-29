@@ -11,6 +11,42 @@ const SINIR = {konu: [10, 3600], cevap: [60, 3600], ilan: [5, 86400], basvuru: [
 const H = 'a-zçğıöşüа-яё';
 const KUFUR = new RegExp(`(^|[^${H}])((amk|aq|amq|oç|piç|göt|salak|aptal|mal herif|gerizekalı|kahpe|ibne|yarrak|ficken|scheiße|whore|cunt|bastard|زب|كس)(?=$|[^${H}])|(orospu|siktir|sikerim|sikeyim|sikim|amına|pezevenk|şerefsiz|serefsiz|fuck|shit|bitch|asshole|сука|бляд|хуй|пизд|ебат|arschloch|hurensohn|شرموط))`, 'i');
 const temiz = (...m) => !m.some(x => x && KUFUR.test(String(x).toLocaleLowerCase('tr')));
+// yapay zekâ denetimi (App Store 1.2): şikâyet edilen içerik hemen, gözden kaçan şikâyetler her saat incelenir
+const YZ_MODEL = '@cf/meta/llama-guard-3-8b';
+async function yzUygunsuz(env, yazi){
+  if (!env.AI || !yazi) return null;
+  try {
+    const r = await env.AI.run(YZ_MODEL, {messages: [{role: 'user', content: String(yazi).slice(0, 4000)}]});
+    const c = r && r.response;
+    if (c && typeof c === 'object') return c.safe === false;
+    if (typeof c === 'string') return /^\s*unsafe/i.test(c);
+  } catch(e){}
+  return null;
+}
+async function hedefMetni(env, tur, hedef){
+  if (tur === 'konu'){ const x = await env.DB.prepare('SELECT baslik, metin FROM konu WHERE id = ?').bind(+hedef).first(); return x && x.baslik + '\n' + x.metin; }
+  if (tur === 'cevap'){ const x = await env.DB.prepare('SELECT metin FROM cevap WHERE id = ?').bind(+hedef).first(); return x && x.metin; }
+  if (tur === 'ilan'){ const x = await env.DB.prepare('SELECT baslik, aciklama, ucret FROM ilan WHERE id = ?').bind(+hedef).first(); return x && [x.baslik, x.aciklama, x.ucret].join('\n'); }
+  const x = await env.DB.prepare('SELECT ad, firma, hakkinda FROM kullanici WHERE id = ?').bind(hedef).first(); return x && [x.ad, x.firma, x.hakkinda].join('\n');
+}
+async function yzIncele(env, tur, hedef){
+  const yazi = await hedefMetni(env, tur, hedef);
+  if (!yazi) { await env.DB.prepare('INSERT OR REPLACE INTO denetim VALUES (?, ?, ?, ?)').bind(tur, hedef, 'silinmis', simdi()).run(); return 'silinmis'; }
+  const kotu = !temiz(yazi) || await yzUygunsuz(env, yazi);
+  if (kotu === null) return null; // yapay zekâ cevap vermedi; bir sonraki taramada yeniden denenir
+  const sonuc = kotu ? 'gizlendi' : 'uygun';
+  if (kotu){
+    if (tur === 'kullanici') await env.DB.prepare('UPDATE kullanici SET yasakli = 1 WHERE id = ?').bind(hedef).run();
+    else await env.DB.prepare(`UPDATE ${tur} SET gizli = 1 WHERE id = ?`).bind(+hedef).run();
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO denetim VALUES (?, ?, ?, ?)').bind(tur, hedef, sonuc, simdi()).run();
+  return sonuc;
+}
+async function bekleyenleriIncele(env){
+  const L = (await env.DB.prepare('SELECT s.tur, s.hedef, MAX(s.zaman) AS z FROM sikayet s LEFT JOIN denetim d ON d.tur = s.tur AND d.hedef = s.hedef GROUP BY s.tur, s.hedef HAVING d.zaman IS NULL OR d.zaman < MAX(s.zaman) LIMIT 50').all()).results;
+  let n = 0; for (const r of L) if (await yzIncele(env, r.tur, r.hedef)) n++;
+  return {bekleyen: L.length, incelenen: n};
+}
 const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400'};
 const json = (v, durum = 200) => new Response(JSON.stringify(v), {status: durum, headers: {'Content-Type': 'application/json; charset=utf-8', ...cors}});
 const hata = (mesaj, durum = 400) => json({hata: mesaj}, durum);
@@ -130,7 +166,8 @@ export default {
         await env.DB.prepare('INSERT OR IGNORE INTO sikayet (kid, tur, hedef, neden, zaman) VALUES (?, ?, ?, ?, ?)').bind(k.id, tur, hedef, metin(govde.neden, 300), simdi()).run();
         const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM sikayet WHERE tur = ? AND hedef = ?').bind(tur, hedef).first()).n;
         if (tur !== 'kullanici'){ await env.DB.prepare(`UPDATE ${tur} SET sikayet = ? WHERE id = ?`).bind(n, +hedef).run(); if (n >= GIZLE_SIKAYET) await env.DB.prepare(`UPDATE ${tur} SET gizli = 1 WHERE id = ?`).bind(+hedef).run(); }
-        return json({ok: true});
+        const denetim = await yzIncele(env, tur, hedef);
+        return json({ok: true, denetim});
       }
       if (yol === '/engel'){
         if (!k) return hata('Giriş gerekli', 401);
@@ -208,12 +245,16 @@ export default {
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
       }
+      if (yol === '/denetim/tara' && M === 'POST'){ // bekleyen şikâyetleri elle inceletme (yalnız yönetici)
+        if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
+        return json(await bekleyenleriIncele(env));
+      }
       return hata('Bulunamadı', 404);
     } catch(e){
       return hata('Sunucu hatası: ' + (e && e.message || e), 500);
     }
   },
-  async scheduled(olay, env, ctx){ ctx.waitUntil(ihaleCek(env)); }
+  async scheduled(olay, env, ctx){ ctx.waitUntil(bekleyenleriIncele(env)); if (new Date(olay.scheduledTime).getUTCHours() % 6 === 0) ctx.waitUntil(ihaleCek(env)); }
 };
 
 /* İhale dergisi kaynağı: Basın İlan Kurumu'nun resmî ilan sitesi ilan.gov.tr (herkese açık ilan arama).

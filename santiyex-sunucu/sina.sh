@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 export WRANGLER_SEND_METRICS=false
-sed "s/VERITABANI_KIMLIGI/00000000-0000-0000-0000-000000000000/" wrangler.toml > wrangler.sina.toml
+sed "s/VERITABANI_KIMLIGI/00000000-0000-0000-0000-000000000000/" wrangler.toml | sed "/^\[ai\]/,/^binding/d" > wrangler.sina.toml
 npx wrangler@3 d1 execute santiyex --local --file sema.sql -c wrangler.sina.toml >/dev/null
 echo "YONETICI=deneme" > .dev.vars
 npx wrangler@3 dev -c wrangler.sina.toml --port 8799 --local >dev.log 2>&1 &
@@ -27,6 +27,7 @@ j -X POST -H "Authorization: Bearer $K2" $A/ilan/1/basvuru -d '{"mesaj":"12 yıl
 j -H "Authorization: Bearer $K1" $A/ilan/1/basvuru; j -H "Authorization: Bearer $K2" $A/benim
 echo "== engel ve şikâyet"; j -X POST -H "Authorization: Bearer $K1" $A/engel -d "{\"hedef\":\"$U2\"}"; j -H "Authorization: Bearer $K1" "$A/forum"
 j -X POST -H "Authorization: Bearer $K1" $A/sikayet -d '{"tur":"konu","hedef":"1","neden":"deneme"}'
+echo "== yapay zekâ denetim taraması (yerelde yapay zekâ yok, bekleyen sayılır)"; j -X POST -H "X-Yonetici: deneme" $A/denetim/tara; j -X POST -H "X-Yonetici: yanlis" $A/denetim/tara
 echo "== ihale (ilan.gov.tr)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true

@@ -4,9 +4,12 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [triggers]
-crons = ["17 */6 * * *"]
+crons = ["17 * * * *"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "santiyex"
 database_id = "VERITABANI_KIMLIGI"
+
+[ai]
+binding = "AI"
