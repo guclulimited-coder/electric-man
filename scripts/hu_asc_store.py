@@ -101,23 +101,33 @@ def upload_asset(create_type, rel_name, rel_type, rel_id, path):
 
 # ---------------------------------------------------------------- texts (Türkçe tek dil; yalnız Türkiye)
 MD = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hizirusta-app', 'magaza', 'metinler.md'), encoding='utf-8').read()
-DESC = MD.split('**Tam açıklama:**', 1)[1].split('## App Store', 1)[0].strip().replace('Google Play hesabınızdan', 'Apple hesabınızın ayarlarından')
+MD11 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hizirusta-app', 'magaza', 'v1.1', 'metinler.md'), encoding='utf-8').read()
+DESC = MD11.split('**Açıklama:**', 1)[1].split('**Yenilikler', 1)[0].strip()
+DESC = DESC.split('Türkçe, İngilizce, Arapça')[0].strip() + '\n\nTürkçe, İngilizce, Arapça, Rusça, Almanca. İlk 3 gün bütün özellikler ücretsiz; sonrasında hesaplar, proje görüntüleme ve puantaj reklamlı olarak ücretsiz kalır.'
 DESC += ('\n\nUsta Paketi (otomatik yenilenen abonelik): haftalık 99,99 TL, aylık 249,99 TL veya yıllık 2.499,99 TL. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir; '
          'ücret Apple hesabınızdan alınır. Aboneliği Apple hesabınızın ayarlarından yönetebilir ve iptal edebilirsiniz.\n'
          'Kullanım Koşulları: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\n'
          'Gizlilik: ' + SITE + '/gizlilik.html')
 import re as _re
 DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
-T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Tüm şantiye cebinde',
-         keywords='şantiye,inşaat,elektrik,elektrikçi,teklif,puantaj,metraj,keşif,dwg,kablo,sigorta,tarayıcı,pdf',
-         promo='Tüm şantiye cebinde: hesaplar, logolu teklif, puantaj, DWG proje ve belge tarama. Hesaplar ücretsiz, ilk 3 gün bütün özellikler açık.',
+T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='İnşaatın dijital işletim sistemi',
+         keywords='keşif,metraj,hakediş,dwg,pdf,birim fiyat,puantaj,teklif,şantiye,ihale,kablo,elektrik,inşaat',
+         promo='Proje, keşif, hesap, teklif, hakediş, şantiye takibi, dosya çevirme, usta forumu ve ihale dergisi tek uygulamada. İlk 3 gün bütün özellikler açık.',
          description=DESC)
-REVIEW_NOTES = ('No account or sign-in. Calculators are free (with ads). Quotes (Teklif) and timesheet (Puantaj) are in the auto-renewable '
-                'subscription "Usta Paketi" (usta_paketi_aylik, monthly). First use of these tabs offers a 3-day in-app trial without payment; '
-                'after it, the Teklif tab shows the subscribe button with price, auto-renew terms, Terms of Use (Apple standard EULA), '
-                'Privacy Policy and Restore Purchases (also under Firmam > Paketim). Projects tab opens DWG/DXF drawings; DWG files are '
-                'converted to drawing data by our server (the file is not stored). The metal/current finder uses the magnetometer and is '
-                'clearly labelled as not a safety tool. Document scanning works offline with the camera. Ads: Google AdMob with UMP consent and ATT.')
+REVIEW_NOTES = (
+ 'No sign-in is required. The app opens on the Home screen and starts a 3-day in-app trial automatically (no payment).\n'
+ 'IN-APP PURCHASES: auto-renewable subscription "Usta Paketi" (usta_paketi_haftalik weekly, usta_paketi_aylik monthly, usta_paketi_yillik yearly). '
+ 'Because App Review installs use a sandbox receipt, all features are already unlocked for review; the purchase screen is ALWAYS reachable: '
+ '(1) Home screen, top card "Paketi gör" (See the pack), or (2) bottom tab "Firmam" (My company) > "Paketim" (My pack) section. '
+ 'It shows the three plans with price and period, auto-renew terms, Terms of Use (Apple standard EULA), Privacy Policy and "Satın alımları geri yükle" (Restore Purchases).\n'
+ 'Free with ads: calculators, opening/measuring drawings, timesheet, file viewing and printing. Paid: quotes, takeoff, site management, finance tools, file conversion, asking in the forum, applying to jobs, tender journal.\n'
+ 'USER-GENERATED CONTENT (Home > Usta forumu / İş ilanları): users accept community rules (zero tolerance for objectionable content) before posting; '
+ 'every post and reply has a "⋯" menu with Report and Block; profanity is filtered on the server; content reported by 3 users is hidden automatically and reports are reviewed within 24 hours; '
+ 'users delete their own content and their community account in Home > Profilim > "Topluluk hesabımı sil".\n'
+ 'Location (Puantaj > Konumla giriş-çıkış) is used only when tapped and stays on the device. Camera/photos: document scanning and site photos, processed on the device. '
+ 'DWG files are converted to drawing data by our server (not stored). Tender journal data comes from the official notice site ilan.gov.tr. '
+ 'Ads: Google AdMob with UMP consent; App Tracking Transparency is asked at launch. The metal/current finder is labelled as not a safety tool.\n'
+ 'Languages: Turkish, English, Arabic, Russian, German (Firmam > Dil). iPhone only; runs in compatibility mode on iPad.')
 
 # ---------------------------------------------------------------- steps
 apps = api('GET', f'/v1/apps?filter[bundleId]={BUNDLE}')['data']
@@ -201,6 +211,18 @@ Privacy: ''' + GIZ),
 Пакет Мастер (автопродлеваемая подписка): неделя, месяц или год. Оплата списывается с Apple ID; подписка продлевается автоматически, если не отменить её минимум за 24 часа до конца периода. Управление и отмена — в настройках Apple ID.
 Условия использования: ''' + EULA + '''
 Конфиденциальность: ''' + GIZ)}
+
+YABANCI['de-DE'] = dict(name='SantiyeX: Baustellen-Assistent', subtitle='Baustelle in der Tasche', keywords='baustelle,aufmaß,mengenermittlung,dwg,pdf,abrechnung,zeiterfassung,angebot,elektriker,ausschreibung',
+    promo='Pläne, Mengen, Berechnungen, Angebote, Abrechnung, Baustellenverwaltung, Datei-Werkzeuge und Handwerkerforum in einer App. Die ersten 3 Tage alles frei.',
+    description='SantiyeX ist die App für Elektriker, Installateure, Ingenieure, Bauleiter, Subunternehmer, Bauunternehmer und Büroteams.\n\nZEICHNUNGEN UND MENGEN\n- DWG-, DXF- und PDF-Pläne auf dem Handy öffnen; Länge, Fläche und Trassen messen, Notizen und Fotos anheften\n- RAR- und ZIP-Projektarchive öffnen und aus allen Plänen ungefähre Mengen und Kosten ermitteln\n- Revisionsvergleich\n\nDATEI-WERKZEUGE\n- PDF zu Word, Excel und Bild; Word, Excel und Bilder zu PDF\n- PDF zusammenfügen, teilen, verkleinern, unterschreiben, drehen, Seitenzahlen, Wasserzeichen\n- Text und Tabellen aus Fotos, jede Datei drucken\n\nBERECHNUNGEN\nKabelquerschnitt, Spannungsfall, Trafo, Generator, USV, Photovoltaik, Beleuchtung, Motor; Beton, Bewehrung, Schalung, Mauerwerk, Putz, Farbe, Fliesen, Trockenbau, Aushub; Rohrdurchmesser, Heizung, Klima.\n\nBAUSTELLE\nFortschritt nach Block und Geschoss, Bautagesbericht mit Fotos, Mängelliste, Materialanforderung und Lager, Sicherheits- und Messprotokolle, Zeiterfassung mit Standort.\n\nFINANZEN\nAngebote, Abschlagsrechnungen, Lohnrechner, Kontokorrent, Schecks, Gewinn und Verlust, Vertragsvorlagen.\n\nGEMEINSCHAFT\nHandwerkerforum, Jobs, Ausschreibungsjournal (Türkei).\n\nDie ersten 3 Tage sind alle Funktionen kostenlos; danach bleiben Berechnungen, Planansicht und Zeiterfassung mit Werbung kostenlos.' + '''
+
+Profi-Paket (automatisch verlängertes Abo): wöchentlich, monatlich oder jährlich. Die Zahlung erfolgt über deine Apple-ID; das Abo verlängert sich automatisch, wenn es nicht mindestens 24 Stunden vor Ablauf gekündigt wird. Verwaltung und Kündigung in den Apple-ID-Einstellungen.
+Nutzungsbedingungen: ''' + EULA + '''
+Datenschutz: ''' + GIZ)
+_YENI_EN = '''
+
+NEW: file centre (PDF to Word/Excel, merge, sign, OCR, print), measuring on PDF drawings, site management (progress by block and floor, daily reports with photos, snag list, material requests and stock, inspection records), finance (progress payments, VAT withholding, payroll, accounts, cheques), location-based timesheet, trade forum, jobs and a tender journal. German language added.'''
+YABANCI['en-US']['description'] = YABANCI['en-US']['description'].replace('\n\nLanguages:', _YENI_EN + '\n\nLanguages:').replace('Languages: English, Türkçe, العربية, Русский.', 'Languages: English, Türkçe, العربية, Русский, Deutsch.')
 for _k, _v in YABANCI.items(): L[_k] = _v
 if PRIMARY != 'tr':
     L['tr'] = T
@@ -216,7 +238,7 @@ def age():
             'horrorOrFearThemes': 'NONE', 'matureOrSuggestiveThemes': 'NONE', 'medicalOrTreatmentInformation': 'NONE',
             'profanityOrCrudeHumor': 'NONE', 'sexualContentGraphicAndNudity': 'NONE', 'sexualContentOrNudity': 'NONE',
             'violenceCartoonOrFantasy': 'NONE', 'violenceRealistic': 'NONE', 'violenceRealisticProlongedGraphicOrSadistic': 'NONE',
-            'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'messagingAndChat': False, 'userGeneratedContent': False,
+            'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'messagingAndChat': False, 'userGeneratedContent': True,
             'advertising': True, 'socialMedia': False, 'sharedLocation': False, 'datingAndRelationships': False, 'healthOrWellnessTopics': False, 'parentalControls': False, 'ageAssurance': False}
     attrs = {k: v for k, v in want.items() if k in d['attributes']}
     api('PATCH', f"/v1/ageRatingDeclarations/{d['id']}", {'data': {'type': 'ageRatingDeclarations', 'id': d['id'], 'attributes': attrs}})
@@ -242,7 +264,7 @@ for loc, t in L.items():
 
 def screenshots(loc, lid):
     folder = SHOTS
-    files = [os.path.join(folder, f'{n}.png') for n in range(1, 8) if os.path.exists(os.path.join(folder, f'{n}.png'))]
+    files = [os.path.join(folder, f'{n}.png') for n in range(1, 10) if os.path.exists(os.path.join(folder, f'{n}.png'))]
     if not files:
         return 'no files'
     sets = get_all(f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets')
@@ -332,6 +354,8 @@ build()
 
 # ---------------------------------------------------------------- abonelikler: Usta Paketi (yalnız Türkiye)
 # (ürün, ad, süre, TL, seviye: 1 en üst)
+SUB_NOT = ('Unlocks quotes, takeoff, site management, finance tools, file conversion, forum questions, job applications and the tender journal, and removes ads. '
+           'Purchase screen: Home > "Paketi gör" or Firmam tab > Paketim; shows price, period, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.')
 PAKETLER = [('usta_paketi_yillik', 'Usta Paketi (yıllık)', 'ONE_YEAR', 2499.99, 1),
             ('usta_paketi_aylik', 'Usta Paketi (aylık)', 'ONE_MONTH', 249.99, 2),
             ('usta_paketi_haftalik', 'Usta Paketi (haftalık)', 'ONE_WEEK', 99.99, 3)]
@@ -363,9 +387,11 @@ def paket(pid, ad, sure, tl, seviye):
         if not s:
             s = api('POST', '/v1/subscriptions', {'data': {'type': 'subscriptions', 'attributes': {
                 'name': ad, 'productId': pid, 'subscriptionPeriod': sure, 'familySharable': False, 'groupLevel': seviye,
-                'reviewNote': 'Unlocks Teklif (quotes) and Puantaj (timesheet) and removes ads. Open the Teklif tab or Firmam > Paketim; weekly, monthly and yearly options are shown with price, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.'},
+                'reviewNote': SUB_NOT},
                 'relationships': {'group': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})['data']
         SUB = s['id']
+        try: api('PATCH', f'/v1/subscriptions/{SUB}', {'data': {'type': 'subscriptions', 'id': SUB, 'attributes': {'reviewNote': SUB_NOT}}})
+        except Exception: note(pid + ' review note not updated', 'warning')
         return f"{SUB} state={s['attributes'].get('state')}"
     create()
     if not SUB:

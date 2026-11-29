@@ -19,6 +19,7 @@ echo "== profil"; j -X PUT -H "Authorization: Bearer $K1" $A/ben -d '{"ad":"Öme
 echo "== forum"; j -X POST -H "Authorization: Bearer $K2" $A/forum -d '{"kat":"elektrik","baslik":"Kaçak akım rölesi sürekli atıyor","metin":"Banyo hattında 30 mA röle yağmurda atıyor, ne yapmalı?"}'
 j -X POST -H "Authorization: Bearer $K1" $A/forum/1/cevap -d '{"metin":"Dış cephe buatını kontrol et, nem alıyordur."}'
 j "$A/forum?kat=elektrik"; j $A/forum/1
+echo "== küfür süzgeci (reddedilmeli)"; j -X POST -H "Authorization: Bearer $K2" $A/forum -d '{"kat":"diger","baslik":"Bu iş salak işi","metin":"deneme deneme"}'
 echo "== izinsiz yazma"; j -X POST $A/forum -d '{"baslik":"x","metin":"y"}'
 echo "== ilan"; j -X POST -H "Authorization: Bearer $K1" $A/ilan -d '{"tur":"eleman","baslik":"Elektrik ustası aranıyor","meslek":"Elektrikçi","sehir":"İstanbul","ucret":"Günlük 2.500 ₺","aciklama":"Kandilli şantiyesi için 3 usta","iletisim":"0555 000 00 00"}'
 j "$A/ilan?tur=eleman"; echo "-- başvurmadan iletişim görünmemeli"; j -H "Authorization: Bearer $K2" $A/ilan/1

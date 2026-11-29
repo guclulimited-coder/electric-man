@@ -56,6 +56,27 @@ jobs:
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" build-sim.log | sort -u | head -40 | while read -r l; do echo "::warning::$l"; done
           echo "::notice::$(xcodebuild -version | head -1) · simulator build exit $code"
           exit $code
+      - name: iPad ve iPhone simülatöründe açılış denemesi (Apple iPad'de de dener)
+        if: contains(github.event.head_commit.message, '[hu-ios-upload]') || contains(github.event.head_commit.message, '[hu-ios-check]')
+        run: |
+          set +e
+          APP=$(find build/sim -name 'HizirUsta.app' -type d | head -1); mkdir -p simshots; SONUC=""
+          for TUR in iPad iPhone; do
+            U=$(xcrun simctl list devices available | grep -m1 -E "^ +$TUR " | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+            [ -z "$U" ] && { SONUC="$SONUC $TUR:simülatör-yok"; continue; }
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null 2>&1
+            xcrun simctl install "$U" "$APP" && xcrun simctl launch "$U" com.tusneldax.hizirusta
+            sleep 25
+            xcrun simctl io "$U" screenshot "simshots/$TUR.png" >/dev/null 2>&1
+            CANLI=$(xcrun simctl spawn "$U" launchctl list | grep -c "com.tusneldax.hizirusta")
+            SONUC="$SONUC $TUR:$([ "$CANLI" -gt 0 ] && echo açık || echo KAPANDI)"
+            xcrun simctl shutdown "$U"
+          done
+          echo "::notice::Simülatör açılış denemesi:$SONUC"
+          git config user.email ci@tusneldax.com; git config user.name ci
+          git checkout --orphan hu-simulator >/dev/null 2>&1; git rm -rq --cached . >/dev/null 2>&1
+          git add -f simshots && git commit -qm "simülatör görüntüleri $GITHUB_RUN_NUMBER:$SONUC" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:hu-simulator
+          git checkout -q - 2>/dev/null; true
       - name: Archive with Xcode cloud signing and upload to App Store Connect
         if: (github.event_name == 'workflow_dispatch' && inputs.upload) || contains(github.event.head_commit.message, '[hu-ios-upload]')
         env:

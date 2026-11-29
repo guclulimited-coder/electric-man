@@ -7,6 +7,10 @@ const ILAN_TUR = ['eleman', 'is', 'taseron', 'kiralik'];
 const GIZLE_SIKAYET = 3; // bu kadar farklı kişi şikâyet edince içerik otomatik gizlenir
 const SINIR = {konu: [10, 3600], cevap: [60, 3600], ilan: [5, 86400], basvuru: [30, 86400], hesap: [5, 3600]};
 
+// uygunsuz içerik süzgeci (App Store 1.2): küfür ve hakaret içeren yazılar kabul edilmez
+const H = 'a-zçğıöşüа-яё';
+const KUFUR = new RegExp(`(^|[^${H}])((amk|aq|amq|oç|piç|göt|salak|aptal|mal herif|gerizekalı|kahpe|ibne|yarrak|ficken|scheiße|whore|cunt|bastard|زب|كس)(?=$|[^${H}])|(orospu|siktir|sikerim|sikeyim|sikim|amına|pezevenk|şerefsiz|serefsiz|fuck|shit|bitch|asshole|сука|бляд|хуй|пизд|ебат|arschloch|hurensohn|شرموط))`, 'i');
+const temiz = (...m) => !m.some(x => x && KUFUR.test(String(x).toLocaleLowerCase('tr')));
 const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400'};
 const json = (v, durum = 200) => new Response(JSON.stringify(v), {status: durum, headers: {'Content-Type': 'application/json; charset=utf-8', ...cors}});
 const hata = (mesaj, durum = 400) => json({hata: mesaj}, durum);
@@ -56,6 +60,7 @@ export default {
       if (yol === '/ben'){
         if (!k) return hata('Giriş gerekli', 401);
         if (M === 'PUT'){
+          if (!temiz(govde.ad, govde.hakkinda, govde.firma)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
           await env.DB.prepare('UPDATE kullanici SET ad = ?, meslek = ?, sehir = ?, firma = ?, hakkinda = ?, deneyim = ?, belgeler = ?, tel = ? WHERE id = ?')
             .bind(metin(govde.ad, 60) || k.ad, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.firma, 80), metin(govde.hakkinda, 1500), Math.max(0, Math.min(70, parseInt(govde.deneyim) || 0)), metin(govde.belgeler, 800), metin(govde.tel, 25), k.id).run();
           return json({ok: true});
@@ -88,6 +93,7 @@ export default {
         if (!k) return hata('Giriş gerekli', 401);
         const baslik = metin(govde.baslik, 140), yazi = metin(govde.metin, 5000), kat = KATEGORI.includes(govde.kat) ? govde.kat : 'diger';
         if (baslik.length < 5 || yazi.length < 5) return hata('Başlık ve soru en az 5 harf olmalı');
+        if (!temiz(baslik, yazi)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
         if (!await sinirla(env, 'konu:' + k.id, SINIR.konu)) return hata('Bir saatte en çok 10 soru sorabilirsin', 429);
         const r = await env.DB.prepare('INSERT INTO konu (kid, kat, baslik, metin, foto, zaman, son) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(k.id, kat, baslik, yazi, foto(govde.foto), simdi(), simdi()).run();
         return json({id: r.meta.last_row_id});
@@ -103,6 +109,7 @@ export default {
       if ((m = yol.match(/^\/forum\/(\d+)\/cevap$/)) && M === 'POST'){
         if (!k) return hata('Giriş gerekli', 401);
         const id = +m[1], yazi = metin(govde.metin, 4000); if (yazi.length < 2) return hata('Cevap boş olamaz');
+        if (!temiz(yazi)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
         if (!await env.DB.prepare('SELECT id FROM konu WHERE id = ? AND gizli = 0').bind(id).first()) return hata('Bulunamadı', 404);
         if (!await sinirla(env, 'cevap:' + k.id, SINIR.cevap)) return hata('Çok hızlı yazıyorsun, biraz bekle', 429);
         const r = await env.DB.prepare('INSERT INTO cevap (konu, kid, metin, foto, zaman) VALUES (?, ?, ?, ?, ?)').bind(id, k.id, yazi, foto(govde.foto), simdi()).run();
@@ -151,6 +158,7 @@ export default {
         if (!k) return hata('Giriş gerekli', 401);
         const baslik = metin(govde.baslik, 120), aciklama = metin(govde.aciklama, 4000), tur = ILAN_TUR.includes(govde.tur) ? govde.tur : 'eleman';
         if (baslik.length < 5 || aciklama.length < 10) return hata('Başlık ve açıklamayı doldur');
+        if (!temiz(baslik, aciklama, govde.ucret)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
         if (!await sinirla(env, 'ilan:' + k.id, SINIR.ilan)) return hata('Günde en çok 5 ilan verebilirsin', 429);
         const r = await env.DB.prepare('INSERT INTO ilan (kid, tur, baslik, meslek, sehir, ulke, ucret, aciklama, iletisim, bitis, zaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .bind(k.id, tur, baslik, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.ulke, 2).toUpperCase() || 'TR', metin(govde.ucret, 40), aciklama, metin(govde.iletisim, 120), simdi() + 30 * 864e5, simdi()).run();
@@ -174,6 +182,7 @@ export default {
           return json({liste: (await env.DB.prepare('SELECT b.id, b.mesaj, b.durum, b.zaman, u.id AS uid, u.ad, u.meslek, u.sehir, u.deneyim, u.tel, u.belgeler, u.hakkinda FROM basvuru b JOIN kullanici u ON u.id = b.kid WHERE b.ilan = ? ORDER BY b.zaman DESC').bind(id).all()).results}); }
         if (i.kid === k.id) return hata('Kendi ilanına başvuramazsın');
         if (!await sinirla(env, 'basvuru:' + k.id, SINIR.basvuru)) return hata('Günlük başvuru sınırına ulaştın', 429);
+        if (!temiz(govde.mesaj)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
         await env.DB.prepare('INSERT OR IGNORE INTO basvuru (ilan, kid, mesaj, zaman) VALUES (?, ?, ?, ?)').bind(id, k.id, metin(govde.mesaj, 1500), simdi()).run();
         return json({ok: true});
       }
