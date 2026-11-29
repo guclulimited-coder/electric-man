@@ -125,6 +125,7 @@ import * as R from './radar.mjs';
 import * as PRJ from './proje.mjs';
 import * as DSY from './dosyalar.mjs';
 import * as HS2 from './hesap2.mjs';
+import * as SNT from './santiye.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
 const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
@@ -186,6 +187,7 @@ const h2 = h => `<button class="secim" data-h2="${h.id}"><span class="ik">${h.ik
 function hesapListesi(){
   ekran.innerHTML = `<div class="kart"><h2>Hesaplar</h2><p class="alt-baslik">Elektrik, inşaat ve mekanik hesaplar, yaklaşık maliyet.</p>
   <button class="secim" id="projeAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📐</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Projeler (DWG / DXF)</b><span>Projeyi aç, ölç, not al, PDF olarak paylaş</span></span></button>
+  <button class="secim" id="santiyeAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">🏗</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Şantiyelerim</b><span>İş takibi · günlük rapor · eksikler · malzeme · tutanak</span></span></button>
   <button class="secim" id="dosyaAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📂</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Dosya araçları</b><span>PDF, Word, Excel çevir · birleştir · imzala · yazdır</span></span></button>
   <button class="secim" id="radarAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📡</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Metal ve akım bulucu</b><span>Duvardaki demiri ve akım çeken kabloyu sezer (ölçü aleti değildir)</span></span></button>
   <h3 class="bolum">Elektrik</h3><div class="izgara">${HESAPLAR.map(h => `<button class="secim" data-h="${h.id}"><span class="ik">${h.ik}</span><b>${h.ad}</b><span>${h.acik}</span></button>`).join('')}${HS2.HESAPLAR2.filter(h => h.kat === 'elektrik').map(h2).join('')}</div>
@@ -194,7 +196,7 @@ function hesapListesi(){
   <div class="yanyana"><button class="dugme" data-git="teklif">Teklif hazırla</button><button class="dugme ikincil" data-git="puantaj">Puantaj</button><button class="dugme ikincil" data-git="tarama">Belge tara</button></div></div>`;
   ekran.querySelectorAll('[data-h]').forEach(b => b.onclick = () => hesapAc(b.dataset.h));
   ekran.querySelectorAll('[data-h2]').forEach(b => b.onclick = () => HSA.ac(b.dataset.h2));
-  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani; $('#dosyaAc').onclick = () => DS.ekranAc();
+  $('#projeAc').onclick = projeEkrani; $('#radarAc').onclick = radarEkrani; $('#dosyaAc').onclick = () => DS.ekranAc(); $('#santiyeAc').onclick = () => SN.liste();
   ekran.querySelectorAll('[data-git]').forEach(b => b.onclick = () => git(b.dataset.git));
 }
 
@@ -525,6 +527,7 @@ const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, ger
   teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = (baslik ? baslik + ' projesinden çıkarılan yaklaşık keşif. ' : '') + t.not; git('teklif'); teklifEkrani(t); }});
 const projeEkrani = () => PR.projeler();
 const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + ' hesabından çıkarılan yaklaşık maliyet. ' + t.not; git('teklif'); teklifEkrani(t); }});
+const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => hesapListesi()});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => hesapListesi(), projeAc: f => PR.ac(f)});
 
 /* ---------- Metal ve akım bulucu ---------- */
