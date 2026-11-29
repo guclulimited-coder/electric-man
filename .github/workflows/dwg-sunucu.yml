@@ -82,12 +82,12 @@ jobs:
       - name: Canlı deneme
         run: |
           U=https://hizirusta-dwg.guclu-limited.workers.dev
-          curl -s $U/saglik; echo
+          echo "::notice::sağlık $(curl -s $U/saglik)"; sleep 60; echo "::notice::kutu 1 $(curl -s "$U/saglik?dene=1")"; sleep 90; echo "::notice::kutu 2 $(curl -s "$U/saglik?dene=1")"
           curl -sfL -o /tmp/o.dwg https://raw.githubusercontent.com/LibreDWG/libredwg/master/test/test-data/example_2018.dwg
           for n in 1 2 3 4 5 6 7 8 9 10; do
             S=$(date +%s%N); K=$(curl -s -D /tmp/h -X POST -H 'X-HU: 1' --data-binary @/tmp/o.dwg $U/cevir -o /tmp/c.json -w "%{http_code}")
             MS=$(( ($(date +%s%N) - S) / 1000000 ))
-            echo "::notice::deneme $n: durum $K, ${MS} ms, $(grep -i x-kaynak /tmp/h | tr -d '\r'), motor $(python3 -c "import json;print(json.load(open('/tmp/c.json')).get('motor'))" 2>/dev/null)"
+            echo "::notice::deneme $n: durum $K, ${MS} ms, $(grep -iE "^x-(kaynak|kutu-hata)" /tmp/h | tr -d "\r" | tr "\n" " "), motor $(python3 -c "import json;print(json.load(open('/tmp/c.json')).get('motor'))" 2>/dev/null)"
             grep -q '"motor":"yerli"' /tmp/c.json && break; sleep 30
           done
           H=$(sha256sum /tmp/o.dwg | cut -d' ' -f1); echo "::notice::önbellek sorgusu: $(curl -s -o /dev/null -w '%{http_code}' $U/sonuc/$H)"

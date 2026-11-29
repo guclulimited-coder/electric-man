@@ -51,7 +51,11 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, {headers: CORS});
     if (url.pathname === '/') return new Response('SantiyeX DWG çevirici. Kaynak: https://github.com/LibreDWG/libredwg (GPLv3)', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
-    if (url.pathname === '/saglik') return yanit({ok: true, kutu: !!env.KUTU, onbellek: !!env.ONBELLEK});
+    if (url.pathname === '/saglik'){
+      let kutuDurum = null;
+      if (url.searchParams.has('dene') && env.KUTU){ const t = Date.now(); try { const r = await getContainer(env.KUTU, 'k0').fetch(new Request('http://kutu/')); kutuDurum = {durum: r.status, metin: (await r.text()).slice(0, 120), ms: Date.now() - t}; } catch(e){ kutuDurum = {hata: String(e && e.message || e).slice(0, 300), ms: Date.now() - t}; } }
+      return yanit({ok: true, kutu: !!env.KUTU, onbellek: !!env.ONBELLEK, kutuDurum});
+    }
 
     const m = url.pathname.match(/^\/sonuc\/([0-9a-f]{64})$/);
     if (m && req.method === 'GET'){
@@ -81,6 +85,6 @@ export default {
       catch(e){ return yanit({hata: 'SUNUCU', ileti: String(e && e.message || e).slice(0, 200), kutu: kutuHatasi}, 500); }
     }
     if (sonuc.durum === 200 && env.ONBELLEK) ctx.waitUntil(sikistir(sonuc.metin).then(g => env.ONBELLEK.put('cizim/' + ozet, g, {customMetadata: {boyut: String(veri.length)}})).catch(() => {}));
-    return yanit(sonuc.metin, sonuc.durum, {'X-Kaynak': 'cevrildi'});
+    return yanit(sonuc.metin, sonuc.durum, {'X-Kaynak': 'cevrildi', ...(kutuHatasi ? {'X-Kutu-Hata': kutuHatasi.replace(/[^\x20-\x7e]/g, '?')} : {})});
   }
 };

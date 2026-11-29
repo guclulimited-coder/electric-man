@@ -530,7 +530,7 @@ async function pdfIndir(ad){
 }
 
 /* ---------- Projeler (DWG/DXF görüntüleyici, proje.mjs) ---------- */
-const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri: () => git(aktifSekme), Paket,
+const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, yazdir, geri: () => git(aktifSekme), Paket,
   teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = (baslik ? baslik + ' projesinden çıkarılan yaklaşık keşif. ' : '') + t.not; git('teklif'); teklifEkrani(t); }});
 const projeEkrani = () => PR.projeler();
 const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + ' hesabından çıkarılan yaklaşık maliyet. ' + t.not; git('teklif'); teklifEkrani(t); }});

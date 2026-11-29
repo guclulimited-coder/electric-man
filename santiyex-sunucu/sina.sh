@@ -28,6 +28,7 @@ j -H "Authorization: Bearer $K1" $A/ilan/1/basvuru; j -H "Authorization: Bearer 
 echo "== engel ve şikâyet"; j -X POST -H "Authorization: Bearer $K1" $A/engel -d "{\"hedef\":\"$U2\"}"; j -H "Authorization: Bearer $K1" "$A/forum"
 j -X POST -H "Authorization: Bearer $K1" $A/sikayet -d '{"tur":"konu","hedef":"1","neden":"deneme"}'
 echo "== yapay zekâ denetim taraması (yerelde yapay zekâ yok, bekleyen sayılır)"; j -X POST -H "X-Yonetici: deneme" $A/denetim/tara; j -X POST -H "X-Yonetici: yanlis" $A/denetim/tara
+echo "== klasör incelemesi (yerelde yapay zekâ yok, boş metin)"; j -X POST $A/incele -d "{\"baslik\":\"deneme\",\"ozet\":\"Kablolar: NYM 3x2,5\"}"
 echo "== ihale (ilan.gov.tr)"; j -X POST -H "X-Yonetici: deneme" $A/ihale/yenile; curl -s "$A/ihale" | head -c 800; echo
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true

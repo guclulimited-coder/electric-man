@@ -2,6 +2,7 @@
 // Çizimden: blok (sembol) adetleri, katman başına çizgi uzunluğu (m) ve kapalı alan (m²).
 // Kullanıcı her satırı bir kez 2026 birim fiyat pozuyla eşleştirir; eşleştirme telefonda hatırlanır.
 import * as D from './dxf.mjs';
+import {SUNUCU} from './topluluk.mjs';
 
 const ESLE = 'ec-kesifEsle';
 const esleAl = () => { try { return JSON.parse(localStorage.getItem(ESLE)) || {}; } catch(e){ return {}; } };
@@ -35,7 +36,7 @@ export function metraj(cizimler){
 }
 
 /** Keşif ekranı (perde içinde tam ekran). */
-export function ekran({baslik, cizimler, kacis, toast, teklifeAktar}){
+export function ekran({baslik, cizimler, kacis, toast, teklifeAktar, baglam = ''}){
   const M = metraj(cizimler); let esle = esleAl(), sekme = 'b', ara = '';
   const k = document.createElement('div'); k.className = 'kesif';
   document.body.appendChild(k);
@@ -63,10 +64,10 @@ export function ekran({baslik, cizimler, kacis, toast, teklifeAktar}){
   const hepsi = () => [...M.bloklar, ...M.uzunluklar, ...M.alanlar].filter(r => esle[r.anahtar] && esle[r.anahtar].pozlar.length);
   // otomatik eşleştirme kuralları (sembol/katman adına göre; Türkçe ve İngilizce çizimler)
   const KURAL = [
-    [/ups/i, ['35.160.1500', '35.190.1702']],
+    [/ups/i, ['35.160.1500', '35.185.1201']],
     [/(internet|data|rj ?45|network|cat ?6|cat ?5)/i, ['35.190.1704']],
     [/(tel(efon)?\b|phone|rj ?11)/i, ['35.190.1703']],
-    [/(socket|soket|priz|13a)/i, ['35.160.1500', '35.185.1201']],
+    [/(socket|soket|priz|13a)/i, ['35.160.1611', '35.185.1201']],
     [/(light|lamba|armat|\blum|spot|aydınlat|avize)/i, ['35.160.1101', '35.170.1102']]
   ];
   const KABLO = /(e[-_ ]?powr|circ|cable|kablo|^hat$|linye|nym|nvv)/i;
@@ -78,6 +79,56 @@ export function ekran({baslik, cizimler, kacis, toast, teklifeAktar}){
     for (const r of M.uzunluklar){ if (esle[r.anahtar] || !KABLO.test(r.ad)) continue; const x = bul('35.140.2508'); if (x){ esle[r.anahtar] = {kat: 1.1, pozlar: [{poz: x.poz, ad: x.ad, birim: 'm', fiyat: x.fiyat}]}; n++; } }
     esleKoy(esle); ciz(); toast(n ? n + ' satır otomatik eşleştirildi; kontrol edin' : 'Otomatik eşleşecek satır bulunamadı');
   }
+  // yapay zekâ eşleştirmesi: her satır için birim fiyat listesinden aday pozlar çıkarılır, mühendis gibi seçim sunucudaki yapay zekâya yaptırılır
+  // kategori: [sembol/katman kuralı, mühendisin ilk bakacağı pozlar, ek arama sözcükleri]
+  const KATEGORI = [
+    [/(ups)/i, ['35.160.1500', '35.160.3401', '35.185.1201', '35.185.1202'], []],
+    [/(socket|soket|priz|13a|outlet|recept)/i, ['35.160.1611', '35.160.3503', '35.160.1612', '35.160.1500', '35.185.1201', '35.185.1202', '35.185.1203', '35.185.1811', '35.185.1812'], []],
+    [/(switch|anahtar|komut|vaev|deviat)/i, ['35.185.1101', '35.185.1102', '35.185.1103', '35.185.1104', '35.185.1110', '35.185.1120', '35.185.1121', '35.185.1122'], []],
+    [/(acil|emerg|exit|kacis|yonlendir)/i, [], ['acil aydinlatma', 'yonlendirme']],
+    [/(light|lamba|armat|\blum|spot|downl|aydınlat|avize|aplik|led|fluo|etanj)/i, ['35.160.1101', '35.160.1102', '35.160.1103', '35.160.1104', '35.160.1105'], ['armatur', 'downlight', 'etanj armatur', 'aplik']],
+    [/(data|rj ?45|network|cat ?6|cat ?5|bilgisayar)/i, [], ['data', 'rj45', 'cat6']],
+    [/(tel(efon)?\b|phone|rj ?11)/i, [], ['telefon priz', 'telefon']],
+    [/(\btv\b|anten|uydu|sat\b)/i, [], ['tv priz', 'anten']],
+    [/(smoke|duman|heat|isi dedek|fire|yangın|yangin|dedekt|siren|flasör)/i, [], ['dedektor', 'yangin ihbar butonu', 'siren']],
+    [/(cctv|kamera|camera)/i, [], ['kamera']],
+    [/(panel|pano|\bdb\b|tablo)/i, [], ['pano', 'tablo']],
+    [/(buat|\bjb\b|junction)/i, ['35.185.1250', '35.185.1251', '35.185.1252'], []],
+    [/(cable|kablo|circ|powr|linye|nym|nyy|nhxmh|hat\b)/i, ['35.140.2502', '35.140.2507', '35.140.2508', '35.140.2509', '35.140.2513', '35.140.2514', '35.140.2532'], ['nhxmh kablo', 'nyy kablo']]
+  ];
+  async function adaylar(bf, r){
+    const metin = r.ad + ' ' + (r.alt || ''), kat = KATEGORI.filter(([rx]) => rx.test(metin)); if (!kat.length) return [];
+    const v = await bf.hepsi(), gor = new Map();
+    const ekle = x => { if (x && !gor.has(x.poz)) gor.set(x.poz, {poz: x.poz, ad: x.ad.replace(/\s+/g, ' ').slice(0, 90), birim: bf.birimCevir(x.birim), fiyat: x.fiyat}); };
+    for (const [, sabit] of kat) for (const z of sabit) ekle(v.find(x => x.poz === z));
+    const olcu = metin.match(/(\d{2,3})\s*[xX×]\s*(\d{2,3})/); if (olcu && /(light|lamba|armat|lum|led)/i.test(metin)) (await bf.ara(olcu[1] + 'x' + olcu[2] + ' armatur', 40)).filter(x => x.poz.startsWith('35.170')).slice(0, 4).forEach(ekle);
+    for (const [, , sorgular] of kat) for (const q of sorgular){ const l = (await bf.ara(q, 80)).filter(x => x.poz.startsWith('35.')); l.slice(0, 5).forEach(ekle); }
+    return [...gor.values()].slice(0, 14);
+  }
+  let yzNot = {};
+  async function yzEsle(){
+    const dg = k.querySelector('#kYz'); if (dg){ dg.disabled = true; dg.textContent = '🤖 Düşünüyor…'; }
+    try {
+      const bf = await import('./bf.mjs');
+      const sat = [...M.bloklar.filter(elekMi).slice(0, 40), ...M.uzunluklar.filter(r => /(kablo|cable|circ|powr|linye|nym|nyy|hat)/i.test(r.ad)).slice(0, 10)];
+      const gonder = [];
+      for (const r of sat) gonder.push({anahtar: r.anahtar, ad: r.ad, katman: r.alt, miktar: r.miktar, birim: r.birim, adaylar: await adaylar(bf, r)});
+      const parcalar = []; for (let i = 0; i < gonder.length; i += 15) parcalar.push(gonder.slice(i, i + 15));
+      const sonuc = (await Promise.all(parcalar.map(async p => {
+        const r = await fetch(SUNUCU + '/kesif-yz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({baslik, baglam, satirlar: p.map((x, i) => ({no: i + 1, ad: x.ad, katman: x.katman, miktar: x.miktar, birim: x.birim, adaylar: x.adaylar.map(a => [a.poz, a.ad, a.birim, a.fiyat])}))})});
+        const j = await r.json(); return (j.satirlar || []).map(s2 => ({...s2, x: p[s2.no - 1]})).filter(s2 => s2.x);
+      }))).flat();
+      let n = 0, dis = 0;
+      for (const s2 of sonuc){
+        const x = s2.x; yzNot[x.anahtar] = s2.gerekce || '';
+        if (s2.malzemeDegil){ delete esle[x.anahtar]; yzNot[x.anahtar] = '🚫 Malzeme değil: ' + (s2.gerekce || 'çizim işareti'); dis++; continue; }
+        const pozlar = (s2.pozlar || []).map(z => { const a = x.adaylar.find(a2 => a2.poz === z.poz); return a && {poz: a.poz, ad: a.ad, birim: a.birim, fiyat: a.fiyat}; }).filter(Boolean);
+        if (pozlar.length){ esle[x.anahtar] = {kat: s2.carpan > 0 && s2.carpan < 5 ? s2.carpan : 1, pozlar, yz: 1}; n++; }
+      }
+      esleKoy(esle); ciz();
+      toast(n || dis ? `Yapay zekâ ${n} satırı eşleştirdi${dis ? `, ${dis} satırı malzeme değil diye ayırdı` : ''}; kontrol edin` : 'Yapay zekâ eşleşme bulamadı');
+    } catch(e){ toast('Yapay zekâ eşleştirmesi için internet gerekiyor'); ciz(); }
+  }
   function ciz(){
     const s = satirlar().filter(r => !ara || r.ad.toLocaleLowerCase('tr').includes(ara)).slice(0, 200);
     const tumSay = (sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar).length, elekSay = (sekme === 'b' ? M.bloklar : sekme === 'u' ? M.uzunluklar : M.alanlar).filter(elekMi).length;
@@ -87,15 +138,15 @@ export function ekran({baslik, cizimler, kacis, toast, teklifeAktar}){
       <div class="not" style="margin:4px 0 0">${cizimler.length} çizim. Elektrik sembolleri ve kablo katmanları üstte. Sonuç yaklaşıktır, çizim kalitesine bağlıdır.</div>
       ${sayimYok ? '<div class="not" style="color:#c25e00">Bu çizimde sembol sayımı yok: DWG sunucusu güncellenince proje yeniden hazırlanır ve semboller sayılır.</div>' : ''}
       <div class="sek"><button data-s="b" class="${sekme === 'b' ? 'on' : ''}">Semboller (${M.bloklar.length})</button><button data-s="u" class="${sekme === 'u' ? 'on' : ''}">Uzunluk (${M.uzunluklar.length})</button><button data-s="a" class="${sekme === 'a' ? 'on' : ''}">Alan (${M.alanlar.length})</button></div>
-      <div style="display:flex;gap:8px"><input class="kAra" style="flex:1" placeholder="${sekme === 'b' ? 'Sembol adı ara (priz, armatür…)' : 'Katman adı ara (kablo, duvar…)'}" value="${kacis(ara)}"><button class="dugme ikincil" id="kOto" style="white-space:nowrap">⚡ Otomatik eşleştir</button></div>
+      <div style="display:flex;gap:8px"><input class="kAra" style="flex:1" placeholder="${sekme === 'b' ? 'Sembol adı ara (priz, armatür…)' : 'Katman adı ara (kablo, duvar…)'}" value="${kacis(ara)}"><button class="dugme ikincil" id="kOto" style="white-space:nowrap">⚡ Hızlı</button><button class="dugme" id="kYz" style="white-space:nowrap">🤖 Mühendis gibi eşleştir</button></div>
       <div class="liste">${s.map((r, i) => { const e = esle[r.anahtar]; return `<div class="sat" data-i="${i}"><div class="a"><b>${kacis(r.ad)}</b><span>${r.miktar.toLocaleString('tr-TR')} ${r.birim}</span></div>
-        <div class="alt">${kacis(r.alt)}</div>
+        <div class="alt">${kacis(r.alt)}</div>${yzNot[r.anahtar] ? `<div class="alt" style="color:#7a4b00">🤖 ${kacis(yzNot[r.anahtar])}</div>` : ''}
         ${e ? e.pozlar.map((z, j) => `<div class="poz">${kacis(z.poz)} ${kacis(z.ad.slice(0, 80))} · ${para(z.fiyat)} ₺/${kacis(z.birim)} <button data-xz="${i}:${j}" style="border:0;background:none;color:#c0392b;font-weight:700">✕</button></div>`).join('') + `<div class="poz"><b>${para(tutar(r))} ₺</b>${(e.kat || 1) !== 1 ? ` (×${e.kat})` : ''}</div>` : ''}
         <div class="dg"><button data-p="${i}">+ Poz ${e ? 'ekle' : 'seç'}</button>${e ? `<label style="display:flex;align-items:center;gap:4px;margin:0;font-size:12px">Çarpan<input data-c="${i}" type="number" inputmode="decimal" step="0.01" min="0.01" value="${e.kat || 1}" style="width:70px;padding:6px"></label><button data-x="${i}">Kaldır</button>` : ''}</div></div>`; }).join('') || '<div class="not">Bu bölümde satır yok.</div>'}
         ${tumSay > elekSay ? `<button class="dugme ikincil tam" id="kDiger" style="margin:4px 0 10px">${digerAcik ? 'Diğer katmanları gizle' : `Diğer ${tumSay - elekSay} satırı göster (mimari, mobilya…)`}</button>` : ''}</div>
       <div class="alt-cubuk"><div class="t">Yaklaşık maliyet (KDV hariç)<b>${para(top)} ₺</b>${kalem} kalem</div><button class="dugme" id="kAktar" ${kalem ? '' : 'disabled'}>Teklife aktar</button></div>`;
     k.querySelector('.kapat').onclick = () => k.remove();
-    k.querySelector('#kOto').onclick = otomatik;
+    k.querySelector('#kOto').onclick = otomatik; k.querySelector('#kYz').onclick = yzEsle;
     const dg = k.querySelector('#kDiger'); if (dg) dg.onclick = () => { digerAcik = !digerAcik; ciz(); };
     k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sekme = b.dataset.s; ara = ''; ciz(); });
     const a = k.querySelector('.kAra'); a.oninput = e => { ara = e.target.value.toLocaleLowerCase('tr'); clearTimeout(a._z); a._z = setTimeout(() => { ciz(); const y = k.querySelector('.kAra'); y.focus(); y.setSelectionRange(y.value.length, y.value.length); }, 300); };

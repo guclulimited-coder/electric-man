@@ -5,6 +5,11 @@ import * as T from './tarama.mjs';
 import * as A from './arsiv.mjs';
 
 export const DWG_SUNUCU = 'https://hizirusta-dwg.guclu-limited.workers.dev/cevir';
+const DWG_KOK = DWG_SUNUCU.replace(/\/cevir$/, '');
+const SUNUCU_SURUM = 2; // sunucu güçlendikçe artar: eski sürümde açılamayan çizimler yeniden denenir
+const AYNI_ANDA = 6;    // arka planda aynı anda çevrilen çizim sayısı
+// dosyanın özeti: sunucu aynı dosyayı daha önce çevirdiyse sonuç yüklemeden gelir
+async function dosyaOzeti(f){ try { if (!crypto.subtle) return null; const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch(e){ return null; } }
 
 /* ---------- depo (IndexedDB) ---------- */
 const VT = {
@@ -36,49 +41,123 @@ const BOYUT = n => n > 1048576 ? (n / 1048576).toFixed(2).replace('.', ',') + ' 
 const TARIH = t => new Date(t).toLocaleString('tr-TR', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
 
 export function kur(o){
-  const {ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri, Paket, teklifeAktar} = o;
+  const {ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, geri, Paket, teklifeAktar, yazdir} = o;
   const $ = s => document.querySelector(s);
-  let sekme = 'son', arama = '';
+  let sekme = 'son', arama = '', acikKlasor = null, secim = null; // secim: Set(proje kimliği) ya da null
 
-  /* ---------- proje listesi ---------- */
+  /* ---------- proje listesi: arşivden gelenler tek klasör olarak görünür ---------- */
+  const kutuStil = 'width:96px;height:68px;border-radius:8px;display:grid;place-items:center;font-weight:800;flex:none;text-align:center';
+  function onizleme(p){
+    if (p.tur === 'pdf') return `<div style="${kutuStil};background:#fde8e6;color:#c0392b">PDF</div>`;
+    if (p.tur === 'ham') return `<div style="${kutuStil};background:#eef5ff;color:#1673e6;font-size:12px;font-weight:700">${p.hata ? 'Açılamadı<br><small>dokun, tekrar dene</small>' : 'Hazırlanıyor…'}</div>`;
+    return `<img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">`;
+  }
+  const isaret = on => `<span style="width:24px;height:24px;border-radius:7px;border:2px solid ${on ? '#ff9f1c' : '#c9ccd3'};background:${on ? '#ff9f1c' : '#fff'};color:#fff;display:grid;place-items:center;font-weight:900;flex:none">${on ? '✓' : ''}</span>`;
   async function projeler(){
     let liste = [];
     try { liste = await VT.liste(); } catch(e){}
     liste.sort((a, b) => (b.acilis || b.tarih) - (a.acilis || a.tarih));
-    if (liste.some(p => p.tur === 'ham' && !p.hata)) setTimeout(arkaPlan, 0);
-    const goster = liste.filter(p => (sekme === 'son' || p.fav) && (!arama || (p.ad + ' ' + (p.klasor || '')).toLocaleLowerCase('tr').includes(arama)));
-    ekran.innerHTML = `<button class="geri">‹ Hesaplar</button>
-    <div class="kart" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1;margin:0">Projeler</h2><button class="dugme" id="pAc" style="padding:9px 14px">+ Proje aç</button></div>
-      <div class="secenekler" style="grid-template-columns:1fr 1fr;margin-top:12px"><button data-sekme="son" class="${sekme === 'son' ? 'on' : ''}">Son açılanlar</button><button data-sekme="fav" class="${sekme === 'fav' ? 'on' : ''}">★ Favoriler</button></div>
-      <input id="pAra" placeholder="Projelerde ara" value="${kacis(arama)}" style="margin-top:10px">
+    if (liste.some(p => p.tur === 'ham' && (!p.hata || p.hataSurum !== SUNUCU_SURUM))) setTimeout(arkaPlan, 0);
+    const uyar = p => !arama || (p.ad + ' ' + (p.klasor || '')).toLocaleLowerCase('tr').includes(arama);
+    // satırlar: klasör içindeysek o klasörün dosyaları; değilsek klasörler tek satır + tek dosyalar
+    let satir = [];
+    if (acikKlasor){
+      satir = liste.filter(p => p.klasor === acikKlasor && (sekme === 'son' || p.fav) && uyar(p)).map(p => ({p}));
+    } else {
+      const klasorler = new Map();
+      for (const p of liste){
+        if (p.klasor){ let k = klasorler.get(p.klasor); if (!k){ k = {klasor: p.klasor, ogeler: []}; klasorler.set(p.klasor, k); satir.push(k); } k.ogeler.push(p); }
+        else satir.push({p});
+      }
+      satir = satir.filter(x => x.p ? (sekme === 'son' || x.p.fav) && uyar(x.p) : (sekme === 'son' || x.ogeler.some(p => p.fav)) && x.ogeler.some(uyar));
+    }
+    const kimlikler = x => x.p ? [x.p.id] : x.ogeler.map(p => p.id);
+    const seciliMi = x => secim && kimlikler(x).every(id => secim.has(id));
+    const klasorSatiri = (x, i) => {
+      const cizim = x.ogeler.filter(p => p.tur !== 'pdf'), hazir = cizim.filter(p => p.tur !== 'ham').length, pdf = x.ogeler.length - cizim.length;
+      const boyut = x.ogeler.reduce((t, p) => t + (p.boyut || 0), 0), son = Math.max(...x.ogeler.map(p => p.acilis || p.tarih));
+      const resim = (x.ogeler.find(p => p.resim) || {}).resim;
+      return `<div class="kart pr" data-i="${i}" style="display:flex;gap:12px;padding:10px;align-items:center;cursor:pointer;margin-bottom:8px">
+        ${secim ? isaret(seciliMi(x)) : ''}
+        <div style="position:relative;flex:none">${resim ? `<img src="${resim}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;opacity:.85">` : `<div style="${kutuStil};background:#fff3df;font-size:30px">📁</div>`}<span style="position:absolute;left:4px;bottom:4px;background:#fff;border-radius:6px;padding:0 5px;font-size:13px">📁</span></div>
+        <div style="flex:1;min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px">${x.ogeler.some(p => p.fav) ? '★ ' : ''}${kacis(x.klasor)}</b>
+        <span class="not" style="margin:2px 0 0;display:block">${cizim.length} çizim${pdf ? ', ' + pdf + ' PDF' : ''}${hazir < cizim.length ? ` · ${hazir}/${cizim.length} hazır` : ''} · ${TARIH(son)} · ${BOYUT(boyut)}</span></div>
+        ${secim ? '' : `<button class="pMenu" data-i="${i}" aria-label="Menü" style="border:0;background:none;color:var(--soluk);font-size:22px;padding:6px 8px">⋮</button>`}</div>`;
+    };
+    const dosyaSatiri = (x, i) => { const p = x.p; return `<div class="kart pr" data-i="${i}" style="display:flex;gap:12px;padding:10px;align-items:center;cursor:pointer;margin-bottom:8px">
+        ${secim ? isaret(seciliMi(x)) : ''}${onizleme(p)}
+        <div style="flex:1;min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px">${p.fav ? '★ ' : ''}${kacis(p.ad)}</b>
+        <span class="not" style="margin:2px 0 0;display:block">${p.tur === 'pdf' ? 'PDF · ' : ''}${p.klasor && !acikKlasor ? '📁 ' + kacis(p.klasor) + ' · ' : ''}${TARIH(p.acilis || p.tarih)} · ${BOYUT(p.boyut || 0)}</span></div>
+        ${secim ? '' : `<button class="pMenu" data-i="${i}" aria-label="Menü" style="border:0;background:none;color:var(--soluk);font-size:22px;padding:6px 8px">⋮</button>`}</div>`; };
+    const klasorOgeleri = acikKlasor ? liste.filter(p => p.klasor === acikKlasor) : [];
+    ekran.innerHTML = `<button class="geri">‹ ${acikKlasor ? 'Projeler' : 'Hesaplar'}</button>
+    <div class="kart" style="padding:12px 14px">${acikKlasor ? `<h2 style="margin:0;word-break:break-word">📁 ${kacis(acikKlasor)}</h2>
+        <p class="alt-baslik" style="margin:4px 0 0">${klasorOgeleri.filter(p => p.tur !== 'pdf').length} çizim, ${klasorOgeleri.filter(p => p.tur === 'pdf').length} PDF</p>
+        <div class="secenekler" style="grid-template-columns:1fr 1fr;margin-top:10px"><button id="kIncele" style="background:#fff3df;border-color:#ff9f1c;font-weight:700">🔍 Klasörün tamamını incele</button><button id="kKesif">📋 Keşif ve maliyet</button></div>`
+      : `<div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1;margin:0">Projeler</h2><button class="dugme" id="pAc" style="padding:9px 14px">+ Proje aç</button></div>`}
+      <div class="secenekler" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><button data-sekme="son" class="${sekme === 'son' ? 'on' : ''}">Son açılanlar</button><button data-sekme="fav" class="${sekme === 'fav' ? 'on' : ''}">★ Favoriler</button><button id="pSec" class="${secim ? 'on' : ''}">${secim ? 'Seçimi bitir' : '☑ Seç'}</button></div>
+      <input id="pAra" placeholder="${acikKlasor ? 'Klasörde ara' : 'Projelerde ara'}" value="${kacis(arama)}" style="margin-top:10px">
       <input type="file" id="pDosya" accept=".dwg,.dxf,.pdf,.rar,.zip,application/acad,image/vnd.dwg,application/dxf,image/vnd.dxf,application/pdf,application/zip,application/x-rar-compressed,application/vnd.rar,application/octet-stream" hidden></div>
-    <div id="pListe">${goster.length ? goster.map(p => `<div class="kart pr" data-id="${p.id}" style="display:flex;gap:12px;padding:10px;align-items:center;cursor:pointer;margin-bottom:8px">
-        ${p.tur === 'pdf' ? '<div style="width:96px;height:68px;border-radius:8px;background:#fde8e6;color:#c0392b;display:grid;place-items:center;font-weight:800;flex:none">PDF</div>' : p.tur === 'ham' ? `<div style="width:96px;height:68px;border-radius:8px;background:#eef5ff;color:#1673e6;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;text-align:center">${p.hata ? 'Açılamadı' : 'Hazırlanıyor…'}</div>` : `<img src="${p.resim || ''}" alt="" style="width:96px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none">`}
-        <div style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px">${p.fav ? '★ ' : ''}${kacis(p.ad)}</b>
-        <span class="not" style="margin:2px 0 0;display:block">${p.tur === 'pdf' ? 'PDF · ' : ''}${p.klasor ? '📁 ' + kacis(p.klasor) + ' · ' : ''}${TARIH(p.acilis || p.tarih)} · ${BOYUT(p.boyut || 0)}</span></div>
-        <button class="pMenu" data-id="${p.id}" aria-label="Menü" style="border:0;background:none;color:var(--soluk);font-size:22px;padding:6px 8px">⋮</button></div>`).join('')
-      : `<div class="kart bos">${sekme === 'fav' ? 'Favori proje yok.' : 'Henüz proje yok. "+ Proje aç" ile telefondaki DWG, DXF, PDF ya da RAR/ZIP proje arşivini seç.'}</div>`}</div>`;
-    ekran.querySelector('.geri').onclick = geri;
-    $('#pAc').onclick = () => $('#pDosya').click();
+    ${secim ? `<div class="kart" style="padding:10px 12px;display:flex;align-items:center;gap:8px;position:sticky;top:6px;z-index:5;border-color:#ff9f1c"><b style="flex:1">${secim.size} seçildi</b><button class="dugme ikincil" id="sTum" style="padding:8px 10px">Tümü</button><button class="dugme ikincil" id="sKesif" style="padding:8px 10px" ${secim.size ? '' : 'disabled'}>📋 Keşif</button><button class="dugme" id="sSil" style="padding:8px 10px;background:var(--kotu);color:#fff" ${secim.size ? '' : 'disabled'}>🗑 Sil</button></div>` : ''}
+    <div id="pListe">${satir.length ? satir.map((x, i) => x.p ? dosyaSatiri(x, i) : klasorSatiri(x, i)).join('')
+      : `<div class="kart bos">${sekme === 'fav' ? 'Favori proje yok.' : arama ? 'Aramaya uyan proje yok.' : 'Henüz proje yok. "+ Proje aç" ile telefondaki DWG, DXF, PDF ya da RAR/ZIP proje arşivini seç.'}</div>`}</div>`;
+    ekran.querySelector('.geri').onclick = () => { if (acikKlasor){ acikKlasor = null; arama = ''; secim = null; projeler(); } else geri(); };
+    const pa = $('#pAc'); if (pa) pa.onclick = () => $('#pDosya').click();
     $('#pDosya').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) girdi(f); };
     $('#pAra').oninput = e => { arama = e.target.value.toLocaleLowerCase('tr'); clearTimeout(projeler._z); projeler._z = setTimeout(() => { projeler().then(() => { const a = $('#pAra'); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }); }, 250); };
     ekran.querySelectorAll('[data-sekme]').forEach(b => b.onclick = () => { sekme = b.dataset.sekme; projeler(); });
-    ekran.querySelectorAll('.pr').forEach(k => k.onclick = e => { if (e.target.closest('.pMenu')) return; ac(k.dataset.id); });
-    ekran.querySelectorAll('.pMenu').forEach(b => b.onclick = () => menu(liste.find(p => p.id === b.dataset.id)));
-    scrollTo(0, 0);
+    $('#pSec').onclick = () => { secim = secim ? null : new Set(); projeler(); };
+    if (acikKlasor){ $('#kIncele').onclick = () => inceleAc(acikKlasor); $('#kKesif').onclick = () => kesifAc(klasorOgeleri.map(p => p.id), acikKlasor); }
+    if (secim){
+      $('#sTum').onclick = () => { const hepsi = satir.flatMap(kimlikler); const tumu = hepsi.every(id => secim.has(id)); hepsi.forEach(id => tumu ? secim.delete(id) : secim.add(id)); projeler(); };
+      $('#sKesif').onclick = () => { const ids = [...secim]; kesifAc(ids, ids.length === 1 ? (liste.find(p => p.id === ids[0]) || {}).ad : ids.length + ' seçili proje'); };
+      $('#sSil').onclick = () => topluSil([...secim], liste);
+    }
+    ekran.querySelectorAll('.pr').forEach(k => k.onclick = e => {
+      if (e.target.closest('.pMenu')) return;
+      const x = satir[+k.dataset.i];
+      if (secim){ const ids = kimlikler(x), hepsi = ids.every(id => secim.has(id)); ids.forEach(id => hepsi ? secim.delete(id) : secim.add(id)); const y = scrollY; return projeler().then(() => scrollTo(0, y)); }
+      if (x.p) return ac(x.p.id);
+      acikKlasor = x.klasor; arama = ''; projeler();
+    });
+    ekran.querySelectorAll('.pMenu').forEach(b => b.onclick = () => { const x = satir[+b.dataset.i]; x.p ? menu(x.p) : klasorMenu(x.klasor, x.ogeler); });
+    if (!secim) scrollTo(0, 0);
+  }
+  function topluSil(ids, liste){
+    const adlar = ids.map(id => (liste.find(p => p.id === id) || {}).ad).filter(Boolean);
+    perde(`<h2>${ids.length} proje silinsin mi?</h2><p class="alt-baslik">${kacis(adlar.slice(0, 5).join(', '))}${adlar.length > 5 ? ` ve ${adlar.length - 5} proje daha` : ''} ve üzerlerindeki notlar bu telefondan kalıcı olarak silinir. Telefondaki asıl dosyalara dokunulmaz.</p><div class="yanyana"><button class="dugme" id="sE" style="background:var(--kotu);color:#fff">Sil</button><button class="dugme ikincil" id="sH">Vazgeç</button></div>`, (q, k2) => {
+      q.querySelector('#sE').onclick = async () => { k2(); for (const id of ids) await VT.sil(id).catch(() => {}); secim = null;
+        if (acikKlasor && !(await VT.liste()).some(p => p.klasor === acikKlasor)) acikKlasor = null;
+        projeler(); toast(ids.length + ' proje silindi'); };
+      q.querySelector('#sH').onclick = k2; });
+  }
+  function klasorMenu(klasor, ogeler){
+    const fav = ogeler.some(p => p.fav);
+    perde(`<h2 style="word-break:break-word">📁 ${kacis(klasor)}</h2><p class="alt-baslik">${ogeler.length} dosya</p><div class="secenekler" style="grid-template-columns:1fr">
+      <button data-m="ac">Aç</button><button data-m="incele">🔍 Klasörün tamamını incele</button><button data-m="kesif">📋 Keşif ve maliyet</button><button data-m="fav">${fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="ad">Yeniden adlandır</button><button data-m="sil" style="color:var(--kotu)">Klasörü sil</button></div>`, (pp, kapat) => {
+      pp.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
+        const m = b.dataset.m; kapat();
+        if (m === 'ac'){ acikKlasor = klasor; arama = ''; return projeler(); }
+        if (m === 'incele') return inceleAc(klasor);
+        if (m === 'kesif') return kesifAc(ogeler.map(p => p.id), klasor);
+        if (m === 'fav'){ for (const p of ogeler){ p.fav = !fav; await VT.ozet(p); } return projeler(); }
+        if (m === 'ad') return perde(`<h2>Klasörü yeniden adlandır</h2><input id="yAd" value="${kacis(klasor)}"><div class="yanyana"><button class="dugme tam" id="yK">Kaydet</button></div>`, (q, k2) => {
+          q.querySelector('#yK').onclick = async () => { const v = q.querySelector('#yAd').value.trim(); if (v){ for (const p of ogeler){ p.klasor = v; await VT.ozet(p); } } k2(); projeler(); }; });
+        if (m === 'sil') return topluSil(ogeler.map(p => p.id), ogeler);
+      });
+    });
   }
   function menu(p){
     perde(`<h2 style="word-break:break-word">${kacis(p.ad)}</h2><div class="secenekler" style="grid-template-columns:1fr">
-      <button data-m="ac">Aç</button>${p.tur === 'pdf' ? '' : '<button data-m="kesif">📋 Keşif ve maliyet</button>'}${p.klasor ? `<button data-m="kklasor">📁 Klasörün tamamından keşif</button>` : ''}<button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="ad">Yeniden adlandır</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (pp, kapat) => {
+      <button data-m="ac">Aç</button>${p.tur === 'pdf' ? '' : '<button data-m="kesif">📋 Keşif ve maliyet</button>'}<button data-m="fav">${p.fav ? '☆ Favorilerden çıkar' : '★ Favorilere ekle'}</button><button data-m="ad">Yeniden adlandır</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (pp, kapat) => {
       pp.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
         const m = b.dataset.m; kapat();
         if (m === 'ac') return ac(p.id);
-        if (m === 'kesif' || m === 'kklasor') return kesifAc(m === 'kklasor' ? p.klasor : null, p);
+        if (m === 'kesif') return kesifAc([p.id], p.ad);
         if (m === 'fav'){ p.fav = !p.fav; await VT.ozet(p); return projeler(); }
         if (m === 'ad') return perde(`<h2>Yeniden adlandır</h2><input id="yAd" value="${kacis(p.ad)}"><div class="yanyana"><button class="dugme tam" id="yK">Kaydet</button></div>`, (q, k2) => {
           q.querySelector('#yK').onclick = async () => { const v = q.querySelector('#yAd').value.trim(); if (v){ p.ad = v; await VT.ozet(p); } k2(); projeler(); }; });
-        if (m === 'sil') return perde(`<h2>Proje silinsin mi?</h2><p class="alt-baslik">"${kacis(p.ad)}" ve üzerindeki notlar bu telefondan kalıcı olarak silinir. Telefondaki asıl dosyaya dokunulmaz.</p><div class="yanyana"><button class="dugme" id="sE" style="background:var(--kotu);color:#fff">Sil</button><button class="dugme ikincil" id="sH">Vazgeç</button></div>`, (q, k2) => {
-          q.querySelector('#sE').onclick = async () => { await VT.sil(p.id); k2(); projeler(); toast('Silindi'); }; q.querySelector('#sH').onclick = k2; });
+        if (m === 'sil') return topluSil([p.id], [p]);
       });
     });
   }
@@ -92,10 +171,16 @@ export function kur(o){
       if (!navigator.onLine) throw new Error('INTERNET');
       durum('DWG çiziliyor (sunucuda çevriliyor)…');
       let r;
+      const oz = await dosyaOzeti(f);
+      if (oz){ try { const o = await fetch(DWG_KOK + '/sonuc/' + oz); if (o.ok){ const j = await o.json(); if (!j.hata){ d = j; } } } catch(e){} }
+      if (!d){
+      if (f.size > 2e6) durum(`DWG gönderiliyor (${BOYUT(f.size)})…`);
       try { r = await fetch(DWG_SUNUCU, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-HU': '1'}, body: f}); } catch(e){ throw new Error('SUNUCU_YOK'); }
+      durum('DWG çiziliyor (sunucuda çevriliyor)…');
       const j = await r.json().catch(() => ({hata: 'SUNUCU'}));
       if (!r.ok || j.hata) throw new Error(j.hata === 'DWG_DEGIL' ? 'BICIM' : j.hata === 'BOYUT' ? 'BOYUT' : j.hata === 'CEVRILEMEDI' ? 'BOZUK' : 'SUNUCU');
       d = j;
+      }
     } else {
       durum('DXF okunuyor…');
       d = D.dxfOku(await f.text());
@@ -130,12 +215,14 @@ export function kur(o){
   async function arkaPlan(){
     if (arkaCalisiyor) return; arkaCalisiyor = true;
     try {
-      const sira = (await VT.liste()).filter(p => p.tur === 'ham' && !p.hata);
+      // önce açık klasörün çizimleri, küçük dosyalar önce (liste çabuk dolar)
+      const sira = (await VT.liste()).filter(p => p.tur === 'ham' && (!p.hata || p.hataSurum !== SUNUCU_SURUM))
+        .sort((a, b) => (b.klasor === acikKlasor) - (a.klasor === acikKlasor) || (a.boyut || 0) - (b.boyut || 0));
       let i = 0;
       const isci = async () => { while (i < sira.length){ const p = sira[i++];
-        try { await hamCevir(p); } catch(e){ p.hata = 1; await VT.ozet(p).catch(() => {}); }
+        try { await hamCevir(p); } catch(e){ p.hata = 1; p.hataSurum = SUNUCU_SURUM; await VT.ozet(p).catch(() => {}); }
         if (ekran.querySelector('#pListe') && !document.getElementById('cizici') && !document.querySelector('.kesif')) projeler().catch(() => {}); } };
-      await Promise.all([isci(), isci(), isci(), isci()]);
+      await Promise.all(Array.from({length: AYNI_ANDA}, isci));
     } finally { arkaCalisiyor = false; }
   }
   async function pdfKaydet(ad, veri, ek = {}){
@@ -188,7 +275,7 @@ export function kur(o){
       const sonuc = await A.ac(f, async ({ad, veri, sira, toplam}) => { await isle(ad, veri); ilerle(sira, toplam); }, durum);
 
       bekle.remove();
-      arama = klasor.toLocaleLowerCase('tr'); sekme = 'son'; await projeler();
+      acikKlasor = klasor; arama = ''; secim = null; sekme = 'son'; await projeler();
       toast(`${cizim} çizim, ${pdf} PDF eklendi${hata ? `, ${hata} dosya açılamadı` : ''}${sonuc.atlanan ? ` (${sonuc.atlanan} başka dosya atlandı)` : ''}. Çizimler arka planda hazırlanıyor.`);
       arkaPlan();
     } catch(e){
@@ -196,40 +283,53 @@ export function kur(o){
       toast(/password/i.test(e && e.message || '') ? 'Arşiv şifreli; şifresiz arşiv gerekiyor.' : /memory/i.test(e && e.message || '') ? 'Arşiv telefon belleği için çok büyük.' : 'Arşiv açılamadı.');
     }
   }
-  async function kesifAc(klasor, p){
-    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet Usta Paketi\'nde');
-    let liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && (klasor ? q.klasor === klasor : q.id === p.id));
-    const hamlar = liste.filter(q => q.tur === 'ham' && !q.hata);
+  /** Çizimleri hazırlar (çevrilmemişleri çevirir); hazır olanlarla devam etmeye izin verir. Dönüş: [{ad, d}] */
+  async function cizimleriHazirla(ids, baslik){
+    const tum = (await VT.liste()).filter(q => ids.includes(q.id) && q.tur !== 'pdf');
+    const hamlar = tum.filter(q => q.tur === 'ham').sort((a, b) => (a.boyut || 0) - (b.boyut || 0));
     if (hamlar.length){
-      const bekle = perde(`<h2>Çizimler hazırlanıyor…</h2><p class="alt-baslik" id="kDurum">0/${hamlar.length}</p>`, () => {}); bekle.onclick = null;
-      let n = 0, i = 0; const isci = async () => { while (i < hamlar.length){ const q = hamlar[i++]; try { await hamCevir(q); } catch(e){} n++; const x = bekle.querySelector('#kDurum'); if (x) x.textContent = n + '/' + hamlar.length; } };
-      await Promise.all([isci(), isci(), isci(), isci()]); bekle.remove();
-      liste = (await VT.liste()).filter(q => q.tur !== 'pdf' && q.tur !== 'ham' && (klasor ? q.klasor === klasor : q.id === p.id));
+      let devam = false, n = 0, hata = 0;
+      const bekle = perde(`<h2>Çizimler hazırlanıyor…</h2><p class="alt-baslik">${kacis(baslik)}</p>
+        <div style="height:10px;border-radius:99px;background:#f0e4d2;overflow:hidden;margin:10px 0 6px"><div id="kCubuk" style="height:100%;width:2%;background:#ff9f1c;transition:width .3s"></div></div>
+        <p id="kDurum" style="font-weight:700">0/${hamlar.length}</p><p class="not">Bir kez hazırlanan çizim telefonda kalır; bir daha beklemezsin.</p>
+        <button class="dugme ikincil tam" id="kDevam" disabled>Hazır olanlarla devam et</button>`, () => {}); bekle.onclick = null;
+      const goster = () => { const x = bekle.querySelector('#kDurum'), c = bekle.querySelector('#kCubuk'), dv = bekle.querySelector('#kDevam');
+        if (x) x.textContent = `${n}/${hamlar.length} hazır${hata ? `, ${hata} açılamadı` : ''}`; if (c) c.style.width = Math.max(2, n / hamlar.length * 100) + '%';
+        if (dv) dv.disabled = tum.length - hamlar.length + n - hata < 1; };
+      let i = 0; let bitir; const erken = new Promise(ok => bitir = ok);
+      bekle.querySelector('#kDevam').onclick = () => { devam = true; bitir(); };
+      const isci = async () => { while (i < hamlar.length && !devam){ const q = hamlar[i++]; try { await hamCevir(q); } catch(e){ hata++; q.hata = 1; q.hataSurum = SUNUCU_SURUM; await VT.ozet(q).catch(() => {}); } n++; goster(); } };
+      goster();
+      await Promise.race([Promise.all(Array.from({length: AYNI_ANDA}, isci)), erken]); bekle.remove();
+      if (devam) arkaPlan(); // kalanlar arka planda hazırlanmaya devam eder
     }
+    const hazir = (await VT.liste()).filter(q => ids.includes(q.id) && q.tur !== 'pdf' && q.tur !== 'ham');
     const cizimler = [];
-    for (const q of liste){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({ad: q.ad, d: v.d}); }
-    if (!cizimler.length) return toast('Çizim bulunamadı');
-    // sembol sayımı olmayan çizimler asıl dosyadan yeniden hazırlanır (sunucu güncellendiyse sayım gelir)
-    const eksik = liste.filter((q, i) => !cizimler[i] || !cizimler[i].d.sayim);
-    if (eksik.length){
-      const bekle = perde(`<h2>Semboller sayılıyor…</h2><p class="alt-baslik" id="sDurum">0/${eksik.length}</p>`, () => {}); bekle.onclick = null;
-      let n = 0;
-      for (const q of eksik){
-        const v = await VT.dosya(q.id).catch(() => null); n++;
-        const x = bekle.querySelector('#sDurum'); if (x) x.textContent = n + '/' + eksik.length;
-        if (!v || !v.blob) continue;
-        try {
-          const ek = {...q}; delete ek.resim;
-          await donustur(new File([v.blob], q.dosyaAdi || q.ad + (/^AC10/.test(await v.blob.slice(0, 4).text()) ? '.dwg' : '.dxf')), () => {}, ek);
-          const yeni = await VT.veri(q.id); const i = cizimler.findIndex(c => c.ad === q.ad);
-          if (yeni && i >= 0) cizimler[i] = {ad: q.ad, d: yeni.d};
-          if (!yeni || !yeni.d.sayim) break; // sunucu henüz sayım vermiyor: diğerlerini boşuna gönderme
-        } catch(e){ break; }
-      }
-      bekle.remove();
-    }
+    for (const q of hazir){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({id: q.id, ad: q.ad, d: v.d}); }
+    return {cizimler, eksik: tum.length - cizimler.length};
+  }
+  async function kesifAc(ids, baslik){
+    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet Usta Paketi\'nde');
+    const {cizimler, eksik} = await cizimleriHazirla(ids, baslik);
+    if (!cizimler.length) return toast('Hazır çizim yok');
+    if (eksik) toast(`${eksik} çizim henüz hazır değil; keşif ${cizimler.length} çizimden çıkarıldı`);
     const K = await import('./kesif.mjs');
-    K.ekran({baslik: klasor || p.ad, cizimler, kacis, toast, teklifeAktar});
+    // yapay zekâ için bağlam: çizimlerdeki kablo cinsi, halojensiz şartı gibi notlar
+    const notlar = new Set(); for (const c of cizimler) for (const y of c.d.yazilar || []){ const t = String(y.t || ''); if (t.length < 120 && /(NYM|NYY|NHXMH|N2XH|halojen|güvenlik hatt|UPS|etanj|sıva üstü|sıva altı|kablo tava|mm²|mm2)/i.test(t)) notlar.add(t.trim()); if (notlar.size > 25) break; }
+    K.ekran({baslik, cizimler, kacis, toast, teklifeAktar, baglam: [...notlar].join(' | ').slice(0, 600)});
+  }
+  async function inceleAc(klasor){
+    if (Paket && !Paket.aktif) return toast('Klasör incelemesi Usta Paketi\'nde');
+    const ogeler = (await VT.liste()).filter(q => q.klasor === klasor);
+    const {cizimler, eksik} = await cizimleriHazirla(ogeler.map(q => q.id), klasor);
+    const pdfler = [];
+    for (const q of ogeler.filter(q => q.tur === 'pdf')){ const v = await VT.dosya(q.id).catch(() => null); if (v && v.blob) pdfler.push({ad: q.ad, blob: v.blob}); }
+    const I = await import('./inceleme.mjs');
+    I.ekran({baslik: klasor, cizimler, pdfler, eksik, kacis, toast, perde, yazdir, Paket,
+      kesifAc: () => kesifAc(ogeler.map(q => q.id), klasor), pdfMetni: async blob => {
+        const pj = await PDFJS(), pdf = await pj.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise, parca = [];
+        for (let i = 1; i <= Math.min(pdf.numPages, 40); i++){ const t = await (await pdf.getPage(i)).getTextContent(); parca.push(t.items.map(x => x.str).join(' ')); }
+        return parca.join('\n'); }});
   }
   async function pdfAc(p){
     const v = await VT.dosya(p.id); if (!v) return toast('Dosya bulunamadı');

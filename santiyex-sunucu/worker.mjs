@@ -245,6 +245,48 @@ export default {
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
       }
+      if (yol === '/kesif-yz' && M === 'POST'){ // keşif satırlarını birim fiyat pozlarıyla mühendis gibi eşleştirir
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'kesifyz:' + ip, [60, 3600])) return hata('Çok sık istek; biraz sonra tekrar deneyin', 429);
+        if (!env.AI) return json({satirlar: []});
+        const satirlar = (Array.isArray(govde.satirlar) ? govde.satirlar : []).slice(0, 20).map(x => ({no: +x.no, ad: metin(x.ad, 80), katman: metin(x.katman, 80), miktar: +x.miktar || 0, birim: metin(x.birim, 10),
+          adaylar: (Array.isArray(x.adaylar) ? x.adaylar : []).slice(0, 12).map(a => [metin(a[0], 20), metin(a[1], 100), metin(a[2], 10), +a[3] || 0])}));
+        if (!satirlar.length) return json({satirlar: []});
+        const kural = `Sen Türkiye'de çalışan deneyimli bir elektrik keşif mühendisisin. Bir elektrik projesi çiziminden sayılan semboller (blok adı, katman adı, adet) ve ölçülen hat uzunlukları veriliyor. Her satır için Çevre ve Şehircilik Bakanlığı 2026 birim fiyat listesinden verilen ADAY pozlar arasından doğru olanları seç.
+Kurallar:
+- Yalnız o satırın aday listesindeki poz numaralarını kullan; uydurma.
+- Sorti pozları (35.160) boru, iletken, buat ve kasayı kapsar; prizin ve anahtarın kendisi (35.185) ayrıca eklenir, armatür (35.170) ayrıca eklenir.
+- Normal priz sembolü: normal priz sortisi + gömme topraklı priz. "Güvenlik hatlı priz sortisi" yalnız UPS/kesintisiz hat prizleri için. Etanj/ıslak hacim: etanj priz.
+- Aydınlatma sembolü: aydınlatma sortisi + uygun armatür. Anahtar sembolü: yalnız anahtarın kendisi (sorti lambada sayılır).
+- Kablo/hat katmanı uzunluğu: besleme/linye hattıysa uygun kablo pozu, çarpan 1.10-1.15 (fire, dikey çıkış). Sorti hatlarıysa sorti fiyatına dahildir: malzemeDegil=true.
+- Ok, yazı, açıklama, faz işareti (SPHASE gibi), ölçü, pafta, mobilya, mimari katmanlar malzeme değildir: malzemeDegil=true.
+- Emin değilsen pozlar boş bırak ve gerekçede ne gerektiğini yaz.
+- gerekce: en fazla 15 kelime, Türkçe.
+Bağlam: ${metin(govde.baglam, 600) || 'yok'}`;
+        const istek = satirlar.map(x => `${x.no}) ${x.ad} | katman: ${x.katman} | ${x.miktar} ${x.birim}\n` + (x.adaylar.length ? x.adaylar.map(a => `   - ${a[0]} ${a[1]} (${a[2]}, ${a[3]} TL)`).join('\n') : '   (aday yok)')).join('\n');
+        const sema = {type: 'object', properties: {satirlar: {type: 'array', items: {type: 'object', properties: {no: {type: 'integer'}, malzemeDegil: {type: 'boolean'}, pozlar: {type: 'array', items: {type: 'object', properties: {poz: {type: 'string'}}, required: ['poz']}}, carpan: {type: 'number'}, gerekce: {type: 'string'}}, required: ['no', 'malzemeDegil', 'pozlar', 'gerekce']}}}, required: ['satirlar']};
+        try {
+          const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 2500, temperature: 0.1, response_format: {type: 'json_schema', json_schema: sema},
+            messages: [{role: 'system', content: kural}, {role: 'user', content: 'Proje: ' + metin(govde.baslik, 120) + '\n' + istek}]});
+          let c = r && r.response; if (typeof c === 'string'){ const m = c.match(/\{[\s\S]*\}/); c = m ? JSON.parse(m[0]) : {}; }
+          const gecerli = (c && Array.isArray(c.satirlar) ? c.satirlar : []).map(x => { const s2 = satirlar.find(y => y.no === +x.no); if (!s2) return null;
+            const pozlar = (Array.isArray(x.pozlar) ? x.pozlar : []).map(z => String(z && z.poz || z)).filter(z => s2.adaylar.some(a => a[0] === z)).map(poz => ({poz}));
+            return {no: s2.no, malzemeDegil: !!x.malzemeDegil, pozlar, carpan: Math.min(3, Math.max(0.1, +x.carpan || 1)), gerekce: metin(x.gerekce, 160)}; }).filter(Boolean);
+          return json({satirlar: gecerli});
+        } catch(e){ return json({satirlar: [], hata: String(e && e.message || e).slice(0, 120)}); }
+      }
+      if (yol === '/incele' && M === 'POST'){ // proje klasörü incelemesi: uygulamanın çıkardığı özetten öneri yazar
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'incele:' + ip, [30, 3600])) return hata('Çok sık istek; biraz sonra tekrar deneyin', 429);
+        const ozetMetin = metin(govde.ozet, 7000), baslik = metin(govde.baslik, 200);
+        if (!ozetMetin || !env.AI) return json({metin: ''});
+        try {
+          const r = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 900, temperature: 0.3, messages: [
+            {role: 'system', content: 'Sen Türkiye\'de çalışan deneyimli bir elektrik proje ve keşif mühendisisin. Sana bir elektrik projesi klasöründen otomatik çıkarılmış özet veriliyor. Yalnız Türkçe yaz, İngilizce kelime kullanma. Kısa ve maddeli yaz: 1) Projenin kısa tanımı (1-2 cümle), 2) Şartname ve teknik öne çıkanlar, 3) Teklif öncesi sorulması gereken eksik bilgiler, 4) Maliyet riskleri ve tasarruf önerileri, 5) İş sırası önerisi. Özette olmayan sayı uydurma; emin olmadığın yerde "kontrol edilmeli" de. En fazla 250 kelime.'},
+            {role: 'user', content: 'Proje: ' + baslik + '\n' + ozetMetin}]});
+          return json({metin: String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim()});
+        } catch(e){ return json({metin: ''}); }
+      }
       if (yol === '/denetim/tara' && M === 'POST'){ // bekleyen şikâyetleri elle inceletme (yalnız yönetici)
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await bekleyenleriIncele(env));
