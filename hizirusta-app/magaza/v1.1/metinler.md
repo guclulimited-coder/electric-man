@@ -33,7 +33,7 @@ Teklif, hakediş, KDV ve tevkifat, 2026 maaş hesabı, cari hesap, çek-senet, k
 TOPLULUK
 Şantiye forumu, iş ilanları, ihale dergisi.
 
-Türkçe, İngilizce, Arapça, Rusça, Almanca. İlk 3 gün bütün özellikler ücretsiz; sonrasında hesaplar, proje görüntüleme ve puantaj reklamlı olarak ücretsiz kalır. Usta Paketi: haftalık 99,99 ₺, aylık 249,99 ₺, yıllık 2.499,99 ₺.
+Türkçe, İngilizce, Arapça, Rusça, Almanca. İlk 3 gün bütün özellikler ücretsiz; sonrasında hesaplar, proje görüntüleme ve puantaj reklamlı olarak ücretsiz kalır. VIP Paket: haftalık 99,99 ₺, aylık 249,99 ₺, yıllık 2.499,99 ₺.
 
 **Yenilikler (1.1):**
 Yeni ana sayfa. Dosya merkezi: PDF, Word, Excel çevirme, birleştirme, imzalama, yazdırma. PDF projelerde ölçüm. Şantiye yönetimi, hakediş ve finans araçları. 19 yeni hesap. Konumla puantaj. Şantiye forumu, iş ilanları ve ihale dergisi (kazanan, bütün teklifler, sınır değer). RAR proje klasörünü tek seferde inceleme ve yapay zekâ ile keşif. Büyük DWG projeler. Almanca dil desteği.

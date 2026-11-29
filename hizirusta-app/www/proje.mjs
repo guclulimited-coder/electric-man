@@ -309,7 +309,7 @@ export function kur(o){
     return {cizimler, eksik: tum.length - cizimler.length};
   }
   async function kesifAc(ids, baslik){
-    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet Usta Paketi\'nde');
+    if (Paket && !Paket.aktif) return toast('Keşif ve maliyet VIP Paket\'te');
     const {cizimler, eksik} = await cizimleriHazirla(ids, baslik);
     if (!cizimler.length) return toast('Hazır çizim yok');
     if (eksik) toast(`${eksik} çizim henüz hazır değil; keşif ${cizimler.length} çizimden çıkarıldı`);
@@ -319,7 +319,7 @@ export function kur(o){
     K.ekran({baslik, cizimler, kacis, toast, teklifeAktar, baglam: [...notlar].join(' | ').slice(0, 600)});
   }
   async function inceleAc(klasor){
-    if (Paket && !Paket.aktif) return toast('Klasör incelemesi Usta Paketi\'nde');
+    if (Paket && !Paket.aktif) return toast('Klasör incelemesi VIP Paket\'te');
     const ogeler = (await VT.liste()).filter(q => q.klasor === klasor);
     const {cizimler, eksik} = await cizimleriHazirla(ogeler.map(q => q.id), klasor);
     const pdfler = [];

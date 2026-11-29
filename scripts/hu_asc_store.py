@@ -104,7 +104,7 @@ MD = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hiziru
 MD11 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hizirusta-app', 'magaza', 'v1.1', 'metinler.md'), encoding='utf-8').read()
 DESC = MD11.split('**Açıklama:**', 1)[1].split('**Yenilikler', 1)[0].strip()
 DESC = DESC.split('Türkçe, İngilizce, Arapça')[0].strip() + '\n\nTürkçe, İngilizce, Arapça, Rusça, Almanca. İlk 3 gün bütün özellikler ücretsiz; sonrasında hesaplar, proje görüntüleme ve puantaj reklamlı olarak ücretsiz kalır.'
-DESC += ('\n\nUsta Paketi (otomatik yenilenen abonelik): haftalık 99,99 TL, aylık 249,99 TL veya yıllık 2.499,99 TL. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir; '
+DESC += ('\n\nVIP Paket (otomatik yenilenen abonelik): haftalık 99,99 TL, aylık 249,99 TL veya yıllık 2.499,99 TL. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse otomatik yenilenir; '
          'ücret Apple hesabınızdan alınır. Aboneliği Apple hesabınızın ayarlarından yönetebilir ve iptal edebilirsiniz.\n'
          'Kullanım Koşulları: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\n'
          'Gizlilik: ' + SITE + '/gizlilik.html')
@@ -116,7 +116,7 @@ T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Şantiyenin dijital asis
          description=DESC)
 REVIEW_NOTES = (
  'No sign-in is required. The app opens on the Home screen and starts a 3-day in-app trial automatically (no payment).\n'
- 'IN-APP PURCHASES: auto-renewable subscription "Usta Paketi" (usta_paketi_haftalik weekly, usta_paketi_aylik monthly, usta_paketi_yillik yearly). '
+ 'IN-APP PURCHASES: auto-renewable subscription "VIP Paket" (usta_paketi_haftalik weekly, usta_paketi_aylik monthly, usta_paketi_yillik yearly). '
  'Because App Review installs use a sandbox receipt, all features are already unlocked for review; the purchase screen is ALWAYS reachable: '
  '(1) Home screen, top card "Paketi gör" (See the pack), or (2) bottom tab "Firmam" (My company) > "Paketim" (My pack) section. '
  'It shows the three plans with price and period, auto-renew terms, Terms of Use (Apple standard EULA), Privacy Policy and "Satın alımları geri yükle" (Restore Purchases).\n'
@@ -356,9 +356,9 @@ build()
 # (ürün, ad, süre, TL, seviye: 1 en üst)
 SUB_NOT = ('Unlocks quotes, takeoff, site management, finance tools, file conversion, forum questions, job applications and the tender journal, and removes ads. '
            'Purchase screen: Home > "Paketi gör" or Firmam tab > Paketim; shows price, period, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.')
-PAKETLER = [('usta_paketi_yillik', 'Usta Paketi (yıllık)', 'ONE_YEAR', 2499.99, 1),
-            ('usta_paketi_aylik', 'Usta Paketi (aylık)', 'ONE_MONTH', 249.99, 2),
-            ('usta_paketi_haftalik', 'Usta Paketi (haftalık)', 'ONE_WEEK', 99.99, 3)]
+PAKETLER = [('usta_paketi_yillik', 'VIP Paket (yıllık)', 'ONE_YEAR', 2499.99, 1),
+            ('usta_paketi_aylik', 'VIP Paket (aylık)', 'ONE_MONTH', 249.99, 2),
+            ('usta_paketi_haftalik', 'VIP Paket (haftalık)', 'ONE_WEEK', 99.99, 3)]
 GID = None
 @step('subscription group')
 def sub_group():
@@ -369,8 +369,12 @@ def sub_group():
         g = api('POST', '/v1/subscriptionGroups', {'data': {'type': 'subscriptionGroups', 'attributes': {'referenceName': 'Usta Paketi'},
             'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
     GID = g['id']
-    if not get_all(f'/v1/subscriptionGroups/{GID}/subscriptionGroupLocalizations'):
-        api('POST', '/v1/subscriptionGroupLocalizations', {'data': {'type': 'subscriptionGroupLocalizations', 'attributes': {'name': 'Usta Paketi', 'locale': 'tr'},
+    gl = get_all(f'/v1/subscriptionGroups/{GID}/subscriptionGroupLocalizations')
+    for x in gl:  # görünen ad: VIP Paket (29 Kasım 2026)
+        try: api('PATCH', f"/v1/subscriptionGroupLocalizations/{x['id']}", {'data': {'type': 'subscriptionGroupLocalizations', 'id': x['id'], 'attributes': {'name': 'VIP Paket'}}})
+        except Exception: note('group name not updated', 'warning')
+    if not gl:
+        api('POST', '/v1/subscriptionGroupLocalizations', {'data': {'type': 'subscriptionGroupLocalizations', 'attributes': {'name': 'VIP Paket', 'locale': 'tr'},
             'relationships': {'subscriptionGroup': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})
     return GID
 sub_group()
@@ -400,8 +404,8 @@ def paket(pid, ad, sure, tl, seviye):
     def text():
         have = get_all(f'/v1/subscriptions/{SUB}/subscriptionLocalizations')
         sure_ad = {'ONE_WEEK': ('haftalık', 'weekly', 'أسبوعي', 'неделя'), 'ONE_MONTH': ('aylık', 'monthly', 'شهري', 'месяц'), 'ONE_YEAR': ('yıllık', 'yearly', 'سنوي', 'год')}[sure]
-        metin = {'tr': (ad, 'Logolu teklif, puantaj ve reklamsız kullanım'), 'en-US': (f'Master Pack ({sure_ad[1]})', 'Quotes, timesheet, takeoff, no ads'),
-                 'ar-SA': (f'الباقة الاحترافية ({sure_ad[2]})', 'عروض أسعار، كشف دوام، حصر، بدون إعلانات'), 'ru': (f'Пакет Мастер ({sure_ad[3]})', 'Сметы, табель, без рекламы')}
+        metin = {'tr': (ad, 'Logolu teklif, puantaj ve reklamsız kullanım'), 'en-US': (f'VIP Pack ({sure_ad[1]})', 'Quotes, timesheet, takeoff, no ads'),
+                 'ar-SA': (f'باقة VIP ({sure_ad[2]})', 'عروض أسعار، كشف دوام، حصر، بدون إعلانات'), 'ru': (f'Пакет VIP ({sure_ad[3]})', 'Сметы, табель, без рекламы')}
         var = {x['attributes']['locale']: x for x in have}
         for lc, (nm, ds) in metin.items():
             attrs = {'name': nm[:30], 'description': ds[:55]}

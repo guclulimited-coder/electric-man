@@ -141,7 +141,7 @@ const depo = {
 };
 function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._z); t._z = setTimeout(() => t.classList.remove('on'), 2200); }
 
-/* Usta Paketi: teklif ve iş kaydı ücretli; ilk kullanımda 3 gün ücretsiz deneme (reklamlı).
+/* VIP Paket: teklif ve iş kaydı ücretli; ilk kullanımda 3 gün ücretsiz deneme (reklamlı).
    Telefon uygulamasında abonelik mağaza üzerinden alınır (window.EMNative, 2. aşama). */
 const Paket = {
   DENEME_GUN: 3,
@@ -175,7 +175,7 @@ window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.re
   const g = ekran.querySelector('.geri'); if (g){ g.click(); return true; } if (aktifSekme !== 'ana'){ git('ana'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
-function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? 'Usta Paketi' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) > 0 ? `Usta Paketi: ${Math.ceil(Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) / 864e5)} gün` : od > 0 ? `Usta Paketi: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
+function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? '⭐ VIP' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) > 0 ? `⭐ VIP: ${Math.ceil(Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) / 864e5)} gün` : od > 0 ? `⭐ VIP: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
 
 /* ---------- Hesaplar ---------- */
 const HESAPLAR = [
@@ -200,7 +200,7 @@ function hesapListesi(){
   <button class="secim" id="radarAc" style="width:100%;margin-bottom:10px;flex-direction:row;align-items:center"><span class="ik">📡</span><span style="display:flex;flex-direction:column"><b style="color:var(--yazi);font-size:15px">Metal ve akım bulucu</b><span>Duvardaki demiri ve akım çeken kabloyu sezer (ölçü aleti değildir)</span></span></button>
   <h3 class="bolum">Elektrik</h3><div class="izgara">${HESAPLAR.map(h => `<button class="secim" data-h="${h.id}"><span class="ik">${h.ik}</span><b>${h.ad}</b><span>${h.acik}</span></button>`).join('')}${HS2.HESAPLAR2.filter(h => h.kat === 'elektrik').map(h2).join('')}</div>
   ${['insaat', 'mekanik', 'maliyet'].map(k => `<h3 class="bolum">${HS2.KATEGORI[k]}</h3><div class="izgara">${HS2.HESAPLAR2.filter(h => h.kat === k).map(h2).join('')}</div>`).join('')}</div>
-  <div class="kart"><h2>Usta Paketi</h2><p class="alt-baslik">Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
+  <div class="kart"><h2>VIP Paket</h2><p class="alt-baslik">Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
   <div class="yanyana"><button class="dugme" data-git="teklif">Teklif hazırla</button><button class="dugme ikincil" data-git="puantaj">Puantaj</button><button class="dugme ikincil" data-git="tarama">Belge tara</button></div></div>`;
   ekran.querySelectorAll('[data-h]').forEach(b => b.onclick = () => hesapAc(b.dataset.h));
   ekran.querySelectorAll('[data-h2]').forEach(b => b.onclick = () => HSA.ac(b.dataset.h2));
@@ -272,7 +272,7 @@ function paketBagla(sonra){
   document.querySelectorAll('[data-paket]').forEach(b => b.onclick = async () => { if (await Paket.satinAl(b.dataset.paket) && sonra) sonra(); });
 }
 function aboneBilgi(){
-  return `<div class="not" style="text-align:center;margin-top:10px">Usta Paketi: haftalık 99,99 ₺, aylık 249,99 ₺ veya yıllık 2.499,99 ₺. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
+  return `<div class="not" style="text-align:center;margin-top:10px">VIP Paket: haftalık 99,99 ₺, aylık 249,99 ₺ veya yıllık 2.499,99 ₺. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
   ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a> · <a href="#" id="kodVar">Kodum var</a></div>
   <div id="kodKutu" style="display:none;margin-top:8px;gap:6px"><input id="kodGir" placeholder="Kod" autocomplete="off" style="flex:1"><button class="dugme" id="kodTamam">Uygula</button></div>`;
 }
@@ -281,17 +281,17 @@ function aboneBagla(){
   const kv = $('#kodVar'); if (kv) kv.onclick = e => { e.preventDefault(); $('#kodKutu').style.display = 'flex'; $('#kodGir').focus(); };
   const kt = $('#kodTamam'); if (kt) kt.onclick = async () => {
     const v = ($('#kodGir').value || '').trim().toUpperCase(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('');
-    if (h === KOD_OZET && Date.now() < KOD_SON){ depo.koy('kodBitis', Date.now() + 30 * 864e5); rozet(); toast('Kod uygulandı: Usta Paketi 30 gün açık'); git(aktifSekme); } else toast('Kod geçersiz'); };
+    if (h === KOD_OZET && Date.now() < KOD_SON){ depo.koy('kodBitis', Date.now() + 30 * 864e5); rozet(); toast('Kod uygulandı: VIP Paket 30 gün açık'); git(aktifSekme); } else toast('Kod geçersiz'); };
   const g = $('#geriYukle'); if (!g) return;
   g.onclick = async e => { e.preventDefault();
     if (!(window.EMNative && window.EMNative.call)){ toast('Telefon uygulamasında çalışır'); return; }
     try { const r = await window.EMNative.call({action: 'subRestore', id: 'usta_paketi_aylik'}).catch(() => window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}));
-      if (r && r.active){ depo.koy('abone', true); rozet(); toast('Usta Paketi geri yüklendi'); git(aktifSekme); } else toast('Etkin abonelik bulunamadı');
+      if (r && r.active){ depo.koy('abone', true); rozet(); toast('VIP Paket geri yüklendi'); git(aktifSekme); } else toast('Etkin abonelik bulunamadı');
     } catch(e){ toast('Geri yükleme tamamlanmadı'); } };
 }
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
-  ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>Usta Paketi</h2><p class="alt-baslik">${neIcin} Usta Paketi'nde.<br>Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
+  ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>VIP Paket</h2><p class="alt-baslik">${neIcin} VIP Paket'te.<br>Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
   ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
   aboneBagla();
   const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
@@ -604,7 +604,7 @@ function ayarEkrani(){
     <label>Adres</label><input id="adres" value="${kacis(f.adres || '')}"><div class="satir"><div><label>Vergi dairesi</label><input id="vd" value="${kacis(f.vd ?? (f.vergi || '').split(/[-–\/]/)[0].trim())}"></div><div><label>Vergi numarası</label><input id="vno" inputmode="numeric" value="${kacis(f.vno ?? ((f.vergi || '').match(/\d{6,}/) || [''])[0])}"></div></div>
     <label>Logo</label><input id="logo" type="file" accept="image/*">${f.logo ? `<img src="${f.logo}" alt="" style="max-height:60px;margin-top:8px">` : ''}
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
-    <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'Usta Paketi aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
+    <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'VIP Paket aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
     <div class="kart"><h2>Dil · Language · اللغة · Язык · Sprache</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="not" style="text-align:center">SantiyeX · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili mühendis ve ustanındır.</div>`;

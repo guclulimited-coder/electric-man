@@ -1,5 +1,5 @@
 // SantiyeX — yapay zekâ asistanı (29 Kasım 2026): şantiye, elektrik, tesisat, keşif, hakediş ve mevzuat soruları.
-// Sohbet telefonda saklanır; yalnız son mesajlar cevap için sunucuya gönderilir. Ücretsiz kullanıcıya günde 3 soru, Usta Paketi'nde sınırsız.
+// Sohbet telefonda saklanır; yalnız son mesajlar cevap için sunucuya gönderilir. Ücretsiz kullanıcıya günde 3 soru, VIP Paket'te sınırsız.
 import {SUNUCU} from './topluluk.mjs';
 
 const ORNEK = ['3x2,5 NYM kabloyla 40 metrede 16 A için gerilim düşümü nedir?', 'Topraklama direnci kaç ohm olmalı?', '100 m² daire için kaç priz ve aydınlatma sortisi gerekir?', 'Hakedişte %20 KDV ve 2/10 tevkifat nasıl hesaplanır?', 'Sınır değerin altında kalırsam aşırı düşük teklif açıklamasında ne vermeliyim?'];
@@ -21,7 +21,7 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri}){
         : `<div class="kart"><p class="not" style="margin:0 0 8px">Örnek sorular:</p>${ORNEK.map((o, i) => `<button class="secim" data-o="${i}" style="width:100%;margin-bottom:6px;padding:10px 12px"><span style="font-size:14px;color:var(--yazi)">${kacis(o)}</span></button>`).join('')}</div>`}
         ${bekliyor ? '<div class="kart"><p class="not" style="margin:0">Düşünüyor…</p></div>' : ''}</div>
       <div class="kart" style="position:sticky;bottom:8px;padding:10px;border-color:#ff9f1c"><textarea id="aS" rows="2" style="width:100%" placeholder="Sorunu yaz…"></textarea>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="not" style="flex:1;margin:0">${Paket.aktif ? 'Usta Paketi: sınırsız soru' : `Bugün ${kalanHak()} ücretsiz soru hakkın kaldı`}</span><button class="dugme" id="aG" ${bekliyor ? 'disabled' : ''}>Gönder</button></div></div>`;
+        <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="not" style="flex:1;margin:0">${Paket.aktif ? 'VIP Paket: sınırsız soru' : `Bugün ${kalanHak()} ücretsiz soru hakkın kaldı`}</span><button class="dugme" id="aG" ${bekliyor ? 'disabled' : ''}>Gönder</button></div></div>`;
     ekran.querySelector('.geri').onclick = geri;
     const t = ekran.querySelector('#aT'); if (t) t.onclick = () => { depo.koy('asistanGecmis', []); ac(); };
     ekran.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { ekran.querySelector('#aS').value = ORNEK[+b.dataset.o]; gonder(); });

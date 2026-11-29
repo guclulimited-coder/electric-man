@@ -52,6 +52,29 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     });
   }
 
+  /* Listede kart: dokun → aç, sola kaydır → Sil (kendi içeriğin) ya da Şikâyet, basılı tut veya ⋮ → seçenekler */
+  function kartBagla(kutu, tur, ac, yenile){
+    kutu.querySelectorAll('[data-id]').forEach(d => {
+      const id = +d.dataset.id, kid = d.dataset.kid, ben = kid === benimId();
+      d.style.position = 'relative'; d.style.overflow = 'hidden'; d.style.touchAction = 'pan-y';
+      const ic = document.createElement('div'); while (d.firstChild) ic.appendChild(d.firstChild); d.appendChild(ic);
+      ic.style.transition = 'transform .2s'; ic.style.background = 'var(--kart)'; ic.style.position = 'relative'; ic.style.zIndex = 1; ic.style.paddingRight = '28px';
+      const m = document.createElement('button'); m.textContent = '⋮'; m.setAttribute('aria-label', 'Seçenekler'); m.style.cssText = 'position:absolute;top:6px;right:4px;z-index:2;border:0;background:none;font-size:20px;padding:4px 8px;color:var(--soluk,#888)'; d.appendChild(m);
+      const arka = document.createElement('button'); arka.textContent = ben ? 'Sil' : 'Şikâyet'; arka.style.cssText = `position:absolute;top:0;right:0;bottom:0;width:90px;border:0;color:#fff;font-weight:700;background:${ben ? 'var(--kotu,#d33)' : '#888'}`; d.appendChild(arka);
+      const menu = () => islemMenu(tur, id, kid, yenile);
+      m.onclick = e => { e.stopPropagation(); menu(); };
+      arka.onclick = async e => { e.stopPropagation(); if (!ben) return menu();
+        perde(`<h2>Silinsin mi?</h2><p class="alt-baslik">Bu ${tur === 'konu' ? 'soru' : 'ilan'} kalıcı olarak silinir.</p><div class="yanyana"><button class="dugme" id="eS" style="background:var(--kotu)">Sil</button><button class="dugme ikincil" id="eV">Vazgeç</button></div>`, (p, kapat) => {
+          p.querySelector('#eV').onclick = () => { kapat(); ic.style.transform = ''; };
+          p.querySelector('#eS').onclick = async () => { kapat(); try { await api((tur === 'konu' ? '/forum/' : '/ilan/') + id, {yontem: 'DELETE'}); d.remove(); toast('Silindi'); } catch(er){ toast(er.message); } }; }); };
+      let x0 = null, dx = 0, acik = false, uzun;
+      d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; dx = 0; uzun = setTimeout(() => { x0 = null; menu(); }, 600); }, {passive: true});
+      d.addEventListener('touchmove', e => { if (x0 === null) return; dx = e.touches[0].clientX - x0; if (Math.abs(dx) > 8) clearTimeout(uzun); ic.style.transition = 'none'; ic.style.transform = `translateX(${Math.min(0, Math.max(-110, dx + (acik ? -90 : 0)))}px)`; }, {passive: true});
+      d.addEventListener('touchend', () => { clearTimeout(uzun); if (x0 === null) return; ic.style.transition = 'transform .2s'; acik = dx + (acik ? -90 : 0) < -45; ic.style.transform = acik ? 'translateX(-90px)' : ''; x0 = null; });
+      ic.onclick = () => { if (acik){ acik = false; ic.style.transform = ''; return; } if (Math.abs(dx) < 8) ac(id); };
+    });
+  }
+
   /* ---------- Forum ---------- */
   let fKat = '', fAra = '';
   async function forum(){
@@ -66,9 +89,9 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     const kutu = $('#fL'); kutu.addEventListener('tekrar', () => yukle());
     const yukle = async () => { kutu.innerHTML = yukleniyor();
       try { const v = await api(`/forum?kat=${fKat}&ara=${encodeURIComponent(fAra)}`);
-        kutu.innerHTML = v.liste.map(k => `<div class="kart" data-id="${k.id}" style="cursor:pointer;padding:12px"><b>${kacis(k.baslik)}</b>${k.fotolu ? ' 📷' : ''}<div class="not" style="margin:4px 0">${kacis(k.ozet)}</div>
+        kutu.innerHTML = v.liste.map(k => `<div class="kart" data-id="${k.id}" data-kid="${kacis(k.kid || '')}" style="cursor:pointer;padding:12px"><b>${kacis(k.baslik)}</b>${k.fotolu ? ' 📷' : ''}<div class="not" style="margin:4px 0">${kacis(k.ozet)}</div>
           <div class="not" style="margin:0">${kacis(k.ad)}${k.meslek ? ' · ' + kacis(k.meslek) : ''} · ${zaman(k.zaman)} · 💬 ${k.cevap}</div></div>`).join('') || '<div class="kart"><p class="not">Henüz soru yok. İlk soruyu sen sor.</p></div>';
-        kutu.querySelectorAll('[data-id]').forEach(d => d.onclick = () => konu(+d.dataset.id));
+        kartBagla(kutu, 'konu', konu, yukle);
       } catch(e){ hataGoster(kutu, e); } };
     yukle();
   }
@@ -78,8 +101,9 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
       <label>Başlık</label><input id="sB" maxlength="140" placeholder="Örn. Kaçak akım rölesi yağmurda atıyor"><label>Sorun</label><textarea id="sM" rows="5" style="width:100%" placeholder="Ne oldu, neyi denedin, hangi malzeme?"></textarea>
       <div id="sF"></div><div class="yanyana"><button class="dugme ikincil" id="sFo">📷 Fotoğraf ekle</button><button class="dugme" id="sG">Gönder</button></div><p class="not">Kişisel bilgi, telefon ve hakaret yazma. Kurallara uymayan içerik kaldırılır.</p>`, (p, kapat) => {
       p.querySelector('#sFo').onclick = async () => { foto = await fotoSec(); p.querySelector('#sF').innerHTML = foto ? `<img src="${foto}" style="max-width:100%;max-height:160px;border-radius:8px;margin-top:8px">` : ''; };
-      p.querySelector('#sG').onclick = async () => { const b = p.querySelector('#sB').value.trim(), m = p.querySelector('#sM').value.trim(); if (b.length < 5 || m.length < 5) return toast('Başlık ve soruyu yaz');
-        try { const v = await api('/forum', {yontem: 'POST', govde: {kat: p.querySelector('#sK').value, baslik: b, metin: m, foto}}); kapat(); toast('Sorun yayınlandı'); Reklam.islem(); konu(v.id); } catch(e){ toast(e.message); } };
+      p.querySelector('#sG').onclick = async e => { const dg = e.currentTarget; if (dg.disabled) return; const b = p.querySelector('#sB').value.trim(), m = p.querySelector('#sM').value.trim(); if (b.length < 5 || m.length < 5) return toast('Başlık ve soruyu yaz');
+        dg.disabled = true; dg.textContent = 'Gönderiliyor…';
+        try { const v = await api('/forum', {yontem: 'POST', govde: {kat: p.querySelector('#sK').value, baslik: b, metin: m, foto}}); kapat(); toast('Sorun yayınlandı ✓'); Reklam.islem(); konu(v.id); } catch(e){ dg.disabled = false; dg.textContent = 'Gönder'; toast(e.message); } };
     });
   }
   async function konu(id){
@@ -120,9 +144,9 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     const kutu = $('#iL'); kutu.addEventListener('tekrar', () => yukle());
     const yukle = async () => { kutu.innerHTML = yukleniyor();
       try { const v = await api(`/ilan?tur=${iTur}&sehir=${encodeURIComponent(iSehir)}&ara=${encodeURIComponent(iAra)}`);
-        kutu.innerHTML = v.liste.map(i => `<div class="kart" data-id="${i.id}" style="cursor:pointer;padding:12px"><b>${kacis(i.baslik)}</b><div class="not" style="margin:4px 0">${[i.meslek, i.sehir, i.ucret].filter(Boolean).map(kacis).join(' · ')}</div>
+        kutu.innerHTML = v.liste.map(i => `<div class="kart" data-id="${i.id}" data-kid="${kacis(i.kid || '')}" style="cursor:pointer;padding:12px"><b>${kacis(i.baslik)}</b><div class="not" style="margin:4px 0">${[i.meslek, i.sehir, i.ucret].filter(Boolean).map(kacis).join(' · ')}</div>
           <div class="not" style="margin:0">${kacis(i.ozet)}</div><div class="not" style="margin:4px 0 0">${kacis(i.ad)} · ${zaman(i.zaman)} · ${i.basvuru} başvuru</div></div>`).join('') || '<div class="kart"><p class="not">Bu bölümde ilan yok.</p></div>';
-        kutu.querySelectorAll('[data-id]').forEach(d => d.onclick = () => ilan(+d.dataset.id));
+        kartBagla(kutu, 'ilan', ilan, yukle);
       } catch(e){ hataGoster(kutu, e); } };
     yukle();
   }
@@ -133,9 +157,10 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
       <label>Açıklama</label><textarea id="lA" rows="5" style="width:100%" placeholder="İş, süre, konaklama, yemek, aranan belgeler…"></textarea>
       <label>İletişim (yalnız başvuranlar görür)</label><input id="lI" placeholder="Telefon veya e-posta">
       <div class="yanyana"><button class="dugme" id="lG">Yayınla</button></div><p class="not">İlan 30 gün yayında kalır. Sahte ilan ve ücret isteyen ilanlar kaldırılır.</p>`, (p, kapat) => {
-      p.querySelector('#lG').onclick = async () => { const g = {tur: p.querySelector('#lT').value, baslik: p.querySelector('#lB').value.trim(), meslek: p.querySelector('#lM').value.trim(), sehir: p.querySelector('#lS').value.trim(), ucret: p.querySelector('#lU').value.trim(), ulke: p.querySelector('#lUl').value, aciklama: p.querySelector('#lA').value.trim(), iletisim: p.querySelector('#lI').value.trim()};
+      p.querySelector('#lG').onclick = async e => { const dg = e.currentTarget; if (dg.disabled) return; const g = {tur: p.querySelector('#lT').value, baslik: p.querySelector('#lB').value.trim(), meslek: p.querySelector('#lM').value.trim(), sehir: p.querySelector('#lS').value.trim(), ucret: p.querySelector('#lU').value.trim(), ulke: p.querySelector('#lUl').value, aciklama: p.querySelector('#lA').value.trim(), iletisim: p.querySelector('#lI').value.trim()};
         if (g.baslik.length < 5 || g.aciklama.length < 10) return toast('Başlık ve açıklamayı doldur');
-        try { const v = await api('/ilan', {yontem: 'POST', govde: g}); kapat(); toast('İlan yayınlandı'); Reklam.islem(); ilan(v.id); } catch(e){ toast(e.message); } };
+        dg.disabled = true; dg.textContent = 'Yayınlanıyor…';
+        try { const v = await api('/ilan', {yontem: 'POST', govde: g}); kapat(); toast('İlan yayınlandı ✓'); Reklam.islem(); ilan(v.id); } catch(e){ dg.disabled = false; dg.textContent = 'Yayınla'; toast(e.message); } };
     });
   }
   async function ilan(id){
@@ -172,7 +197,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
-  /* ---------- İhale dergisi (29 Kasım 2026): ilanlar herkese açık; sonuç, teklif tablosu ve firma analizi Usta Paketi'nde.
+  /* ---------- İhale dergisi (29 Kasım 2026): ilanlar herkese açık; sonuç, teklif tablosu ve firma analizi VIP Paket'te.
      Sonuçları ve teklif listelerini ihaleye katılan kullanıcılar tutanaktan girer; sınır değer Kamu İhale Genel Tebliği 45.1.1'e göre hesaplanır. */
   const tl = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' TL';
   const yuzde = n => '%' + Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -230,7 +255,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
         bagla(); return; }
       kutu.innerHTML = yukleniyor();
       try { const v = await api(`/ihale?il=${encodeURIComponent(hIl)}&ara=${encodeURIComponent(hAra)}${hSek === 'sonuc' ? '&sonuclu=1' : ''}`, {giris: false});
-        kutu.innerHTML = v.liste.map(kartHtml).join('') || `<div class="kart"><p class="not">${hSek === 'sonuc' ? 'Henüz sonuç girilmemiş. İhaleye katıldıysan tutanaktaki teklifleri gir, 7 gün Usta Paketi kazan.' : 'Kayıt bulunamadı.'}</p></div>`;
+        kutu.innerHTML = v.liste.map(kartHtml).join('') || `<div class="kart"><p class="not">${hSek === 'sonuc' ? 'Henüz sonuç girilmemiş. İhaleye katıldıysan tutanaktaki teklifleri gir, 7 gün VIP Paket kazan.' : 'Kayıt bulunamadı.'}</p></div>`;
         kutu.insertAdjacentHTML('beforeend', `<p class="not" style="text-align:center">İlanlar: ilan.gov.tr (Basın İlan Kurumu). Sonuçlar: kullanıcıların ihale tutanağından girdiği bilgiler. Başvurudan önce ilanın aslını okuyun.</p>`);
         bagla(); Reklam.islem();
       } catch(e){ hataGoster(kutu, e); } };
@@ -249,7 +274,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     if (S){
       const T = S.teklifler, enDusuk = T.length ? T[0].teklif : null, sd = S.sd;
       const kazanan = S.kazanan || (sd ? (T.find(t => t.teklif >= sd) || {}).firma : enDusuk != null ? T[0].firma : '');
-      if (!Paket.aktif) sonucHtml = `<div class="kart"><h2>İhale sonucu</h2><p>${T.length} firma teklif verdi.</p><p class="not">Kazanan, bütün teklifler, tenzilat oranları ve sınır değer Usta Paketi'nde.</p><button class="dugme" id="dK">Teklif tablosunu aç</button></div>`;
+      if (!Paket.aktif) sonucHtml = `<div class="kart"><h2>İhale sonucu</h2><p>${T.length} firma teklif verdi.</p><p class="not">Kazanan, bütün teklifler, tenzilat oranları ve sınır değer VIP Paket'te.</p><button class="dugme" id="dK">Teklif tablosunu aç</button></div>`;
       else sonucHtml = `<div class="kart"><h2>İhale sonucu ve teklifler</h2><table style="width:100%;font-size:14px">${satir('Yaklaşık maliyet', S.ym ? tl(S.ym) : '')}${satir('En düşük teklif', tl(enDusuk))}${satir('Sınır değer', sd ? tl(sd) : '')}${satir('Katılan firma', String(T.length))}${satir('Kazanan / en avantajlı', kacis(kazanan || ''))}${satir('Sözleşme bedeli', S.bedel ? tl(S.bedel) : '')}${S.n && S.n !== 1 ? satir('N katsayısı', String(S.n).replace('.', ',')) : ''}</table>
         ${S.aciklama ? `<p class="not" translate="no">${kacis(S.aciklama)}</p>` : ''}
         <div class="satir" style="margin-top:8px"><div><input id="dT" inputmode="decimal" placeholder="Kendi teklifimi dene (TL)"></div><div id="dS" class="not" style="align-self:center"></div></div>
@@ -257,7 +282,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
         ${T.map(t => { const alt = sd && t.teklif < sd, kaz = kazanan && t.firma === kazanan; return `<tr style="border-top:1px solid var(--cizgi);${kaz ? 'background:#e9f7ef;font-weight:700' : alt ? 'color:#a0522d' : ''}"><td style="padding:6px 4px">${t.sira}</td><td style="padding:6px 4px"><a href="#" data-f="${kacis(t.firma)}" translate="no" style="color:inherit">${kacis(t.firma)}</a>${kaz ? ' 🏆' : ''}</td><td style="padding:6px 4px;text-align:right;white-space:nowrap">${tl(t.teklif).replace(' TL', '')}</td><td style="padding:6px 4px;text-align:right">${S.ym ? yuzde((1 - t.teklif / S.ym) * 100) : ''}</td></tr>`; }).join('')}</table></div>
         <p class="not">${sd ? 'Kahverengi: sınır değerin altında (aşırı düşük teklif açıklaması istenir). ' : ''}Firma adına dokun: girdiği bütün ihaleler.</p>
         <div style="display:flex;align-items:center;gap:6px" class="not"><span style="flex:1">Ekleyen: ${kacis(S.ekleyen || 'Kullanıcı')} · ${zaman(S.zaman)}</span><button class="dugme ikincil" id="dM" style="padding:4px 10px">⋯</button></div></div>`;
-    } else sonucHtml = `<div class="kart"><h2>Sonuç henüz girilmedi</h2><p class="not">Bu ihaleye katıldıysan tutanaktaki teklifleri gir; herkes görsün, sen de 7 gün Usta Paketi kazan.</p></div>`;
+    } else sonucHtml = `<div class="kart"><h2>Sonuç henüz girilmedi</h2><p class="not">Bu ihaleye katıldıysan tutanaktaki teklifleri gir; herkes görsün, sen de 7 gün VIP Paket kazan.</p></div>`;
     kutu.innerHTML = `<div class="kart"><h2 translate="no" style="line-height:1.3">${kacis(x.ad)}</h2><table style="width:100%;font-size:14px">${satir('İhale tarihi', kacis(x.tarih || ''))}${satir('İhale kayıt no', kacis(x.ikn || ''))}${satir('İdare', kacis(x.idare || ''))}${satir('İl', kacis(x.il || ''))}${satir('Tür', kacis([x.tur, x.usul].filter(Boolean).join(' · ')))}${satir('Kaynak', kacis(x.kaynak || ''))}</table>
       <div class="yanyana" style="flex-wrap:wrap">${x.url ? `<a class="dugme ikincil" href="${kacis(x.url)}" target="_blank" rel="noopener" style="text-decoration:none">İlanı aç</a>` : ''}<button class="dugme ikincil" id="dA">${takipte ? '★ Ajandada' : '⭐ Ajandaya ekle'}</button><button class="dugme ikincil" id="dY">🖨 Yazdır</button></div>
       <div class="yanyana"><button class="dugme tam" id="dG">+ Sonuç ve teklifleri gir</button></div></div>${sonucHtml}`;
@@ -318,7 +343,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
       } catch(e){ bekle.remove(); toast('Yazı tanıma için internet gerekiyor'); } }; i.click(); };
     $('#sG').onclick = async () => { const T = satirlar.filter(s => s.firma && s.teklif > 0); if (!T.length) return toast('En az bir teklif gir');
       try { const r = await api('/ihale/' + encodeURIComponent(x.id) + '/sonuc', {yontem: 'POST', govde: {ym: sayiOku($('#sY').value), n: +$('#sN').value, teklifler: T, kazanan: $('#sK').value, bedel: sayiOku($('#sB').value), aciklama: $('#sA').value}});
-        const son = depo.al('odulSon', 0) || 0; if (Date.now() - son > 7 * 864e5){ depo.koy('odulSon', Date.now()); depo.koy('odulBitis', Date.now() + 7 * 864e5); toast('Teşekkürler! 7 gün Usta Paketi açıldı'); } else toast('Teşekkürler, sonuç paylaşıldı');
+        const son = depo.al('odulSon', 0) || 0; if (Date.now() - son > 7 * 864e5){ depo.koy('odulSon', Date.now()); depo.koy('odulBitis', Date.now() + 7 * 864e5); toast('Teşekkürler! 7 gün VIP Paket açıldı'); } else toast('Teşekkürler, sonuç paylaşıldı');
         ihaleDetay(x.id); } catch(e){ toast(e.message); } };
     satirlar.push({firma: '', teklif: 0}); ciz();
   }

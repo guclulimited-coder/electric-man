@@ -142,6 +142,8 @@ export default {
         const baslik = metin(govde.baslik, 140), yazi = metin(govde.metin, 5000), kat = KATEGORI.includes(govde.kat) ? govde.kat : 'diger';
         if (baslik.length < 5 || yazi.length < 5) return hata('Başlık ve soru en az 5 harf olmalı');
         if (!temiz(baslik, yazi)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
+        const ayni = await env.DB.prepare('SELECT id FROM konu WHERE kid = ? AND baslik = ? AND zaman > ?').bind(k.id, baslik, simdi() - 600000).first();
+        if (ayni) return json({id: ayni.id, ayni: true});
         if (!await sinirla(env, 'konu:' + k.id, SINIR.konu)) return hata('Bir saatte en çok 10 soru sorabilirsin', 429);
         const r = await env.DB.prepare('INSERT INTO konu (kid, kat, baslik, metin, foto, zaman, son) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(k.id, kat, baslik, yazi, foto(govde.foto), simdi(), simdi()).run();
         return json({id: r.meta.last_row_id});
@@ -208,6 +210,8 @@ export default {
         const baslik = metin(govde.baslik, 120), aciklama = metin(govde.aciklama, 4000), tur = ILAN_TUR.includes(govde.tur) ? govde.tur : 'eleman';
         if (baslik.length < 5 || aciklama.length < 10) return hata('Başlık ve açıklamayı doldur');
         if (!temiz(baslik, aciklama, govde.ucret)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
+        const ayni = await env.DB.prepare('SELECT id FROM ilan WHERE kid = ? AND baslik = ? AND zaman > ?').bind(k.id, baslik, simdi() - 600000).first();
+        if (ayni) return json({id: ayni.id, ayni: true}); // aynı ilan iki kez gönderilmesin
         if (!await sinirla(env, 'ilan:' + k.id, SINIR.ilan)) return hata('Günde en çok 5 ilan verebilirsin', 429);
         const r = await env.DB.prepare('INSERT INTO ilan (kid, tur, baslik, meslek, sehir, ulke, ucret, aciklama, iletisim, bitis, zaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .bind(k.id, tur, baslik, metin(govde.meslek, 40), metin(govde.sehir, 40), metin(govde.ulke, 2).toUpperCase() || 'TR', metin(govde.ucret, 40), aciklama, metin(govde.iletisim, 120), simdi() + 30 * 864e5, simdi()).run();
