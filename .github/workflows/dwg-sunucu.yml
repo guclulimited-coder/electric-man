@@ -75,7 +75,7 @@ jobs:
           }
           { ortak; printf '[[containers]]\nclass_name = "DwgKutu"\nimage = "./kutu/Dockerfile"\nmax_instances = 4\ninstance_type = "standard-1"\n'; } | sed 's/^ *//' > wrangler.toml
           docker version --format '{{.Server.Version}}' || echo "docker yok"
-          if $W deploy > yayin.log 2>&1; then grep -iE "contain|image|docker|push|registry|warn|error|✘|▲" yayin.log | head -40; echo "::notice::Yayınlandı: kutu + $( [ "$R2" -gt 0 ] && echo önbellek || echo 'önbellek yok')"
+          if $W deploy > yayin.log 2>&1; then sed -e "s/^/LOG: /" yayin.log | head -80; cat wrangler.toml; npx wrangler --version; echo "::notice::Yayınlandı: kutu + $( [ "$R2" -gt 0 ] && echo önbellek || echo 'önbellek yok')"
           else
             tail -25 yayin.log; echo "::warning::Kutu ile yayın olmadı; kutusuz (yalnız WebAssembly) yayınlanıyor"
             ortak | sed 's/^ *//' > wrangler.toml; $W deploy 2>&1 | tail -8
