@@ -122,7 +122,7 @@ REVIEW_NOTES = (
  'It shows the three plans with price and period, auto-renew terms, Terms of Use (Apple standard EULA), Privacy Policy and "Satın alımları geri yükle" (Restore Purchases).\n'
  'Free with ads: calculators, opening/measuring drawings, timesheet, file viewing and printing. Paid: quotes, takeoff, site management, finance tools, file conversion, asking in the forum, applying to jobs, tender journal.\n'
  'USER-GENERATED CONTENT (Home > Usta forumu / İş ilanları): users accept community rules (zero tolerance for objectionable content) before posting; '
- 'every post and reply has a "⋯" menu with Report and Block; profanity is filtered on the server; content reported by 3 users is hidden automatically and reports are reviewed within 24 hours; '
+ 'every post and reply has a "⋯" menu with Report and Block; profanity is filtered on the server; every report is reviewed immediately by an automated AI moderator (Llama Guard) that hides objectionable content and bans abusive accounts, unreviewed reports are re-checked every hour (well within 24 hours), and content reported by 3 users is hidden automatically; '
  'users delete their own content and their community account in Home > Profilim > "Topluluk hesabımı sil".\n'
  'Location (Puantaj > Konumla giriş-çıkış) is used only when tapped and stays on the device. Camera/photos: document scanning and site photos, processed on the device. '
  'DWG files are converted to drawing data by our server (not stored). Tender journal data comes from the official notice site ilan.gov.tr. '
