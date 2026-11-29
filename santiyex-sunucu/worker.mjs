@@ -298,6 +298,12 @@ export default {
         const liste = (await env.DB.prepare(`SELECT t.sira, t.teklif, s.ym, s.sd, s.kazanan, s.sayi, s.zaman, i.id AS ihale, i.ad, i.il, i.idare FROM ihale_teklif t JOIN ihale_sonuc s ON s.id = t.sonuc AND s.gizli = 0 JOIN ihale i ON i.id = s.ihale WHERE t.firma = ? ORDER BY s.zaman DESC LIMIT 100`).bind(ad).all()).results;
         return json({ad, liste});
       }
+      if (yol === '/ekap/dene' && M === 'POST'){ // EKAP erişim denemesi (yalnız yönetici)
+        if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
+        const b = await req.json().catch(() => ({}));
+        const r = await fetch(EKAP + (b.yol || '/b_ihalearama/api/Ihale/GetListByParameters'), {method: 'POST', headers: EKAP_BASLIK, body: JSON.stringify(b.govde || {})});
+        return new Response(JSON.stringify({durum: r.status, metin: (await r.text()).slice(0, b.uzun ? 12000 : 3000)}), {headers: {'Content-Type': 'application/json; charset=utf-8'}});
+      }
       if (yol === '/ihale/yenile' && M === 'POST'){ // elle tetikleme (yalnız yönetici anahtarıyla)
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
@@ -377,6 +383,8 @@ Bağlam: ${metin(govde.baglam, 600) || 'yok'}`;
    Yapım, inşaat, elektrik, tesisat ve bakım-onarım ihaleleri günde birkaç kez çekilir. */
 const ANAHTAR = /elektri|tesisat|aydınlat|trafo|enerji|yapım|yapı|inşaat|onarım|bakım|mekanik|asansör|yangın|kamera|zayıf akım|güneş|altyapı|bina|kurulum|montaj|doğalgaz|ısıtma|klima|havalandırma|kanalizasyon|içme suyu|asfalt|beton/i;
 const IGT = 'https://www.ilan.gov.tr';
+const EKAP = 'https://ekapv2.kik.gov.tr';
+const EKAP_BASLIK = {'Accept': 'application/json', 'Accept-Language': 'null', 'Content-Type': 'application/json', 'Origin': EKAP, 'Referer': EKAP + '/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'};
 async function ihaleCek(env){
   let eklenen = 0, okunan = 0, hataMesaji = null;
   const basliklar = {'accept': 'text/plain', 'content-type': 'application/json-patch+json', 'x-request-origin': 'IGT-UI', 'x-requested-with': 'XMLHttpRequest', 'origin': IGT, 'referer': IGT + '/ilan/tum-ilanlar', 'accept-language': 'tr-TR,tr;q=0.9', 'user-agent': 'Mozilla/5.0 (SantiyeX ihale dergisi)'};

@@ -41,4 +41,6 @@ jobs:
           curl -s "$URL/saglik"; echo
           curl -s -X POST -H "X-Yonetici: $Y" "$URL/ihale/yenile"; echo
           curl -s "$URL/ihale" | head -c 600; echo
+          T1=$(date -u -d '-2 day' +%d.%m.%Y); T2=$(date -u +%d.%m.%Y)
+          echo "EKAP liste:"; curl -s -m 60 -X POST -H "X-Yonetici: $Y" -H 'Content-Type: application/json' "$URL/ekap/dene" -d "{\"govde\":{\"searchText\":\"\",\"searchType\":\"GirdigimGibi\",\"ilanTarihSaatBaslangic\":\"$T1\",\"ilanTarihSaatBitis\":\"$T2\",\"ihaleIlanTuruIdList\":[4],\"orderBy\":\"ihaleTarihi\",\"siralamaTipi\":\"desc\",\"paginationSkip\":0,\"paginationTake\":3}}"; echo
           echo "Asistan denemesi:"; curl -s -m 90 -X POST -H 'Content-Type: application/json' "$URL/asistan" -d '{"mesajlar":[{"rol":"kullanici","metin":"Topraklama direnci kac ohm olmali? Kisa cevap."}],"dil":"tr"}' | head -c 500; echo
