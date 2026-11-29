@@ -32,6 +32,10 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
   const hataGoster = (kutu, e) => { kutu.innerHTML = `<div class="kart"><p class="not">${kacis(e.message)}</p><button class="dugme ikincil" id="tekrar">Tekrar dene</button></div>`; kutu.querySelector('#tekrar').onclick = () => kutu.dispatchEvent(new Event('tekrar')); };
   const fotoSec = () => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => { const f = i.files[0]; if (!f) return ok(null); const u = URL.createObjectURL(f), m = new Image(); m.onload = () => { const k = Math.min(1, 1100 / Math.max(m.naturalWidth, m.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(m.naturalWidth * k); c.height = Math.round(m.naturalHeight * k); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .7)); }; m.onerror = () => ok(null); m.src = u; }; i.click(); });
 
+  // topluluk kuralları: ilk paylaşımdan önce bir kez kabul edilir (mağaza kuralı)
+  const kural = sonra => { if (depo.al('sxKurallar', false)) return sonra();
+    perde(`<h2>Topluluk kuralları</h2><ul style="padding-left:18px;line-height:1.5"><li>Hakaret, küfür, nefret söylemi, taciz ve uygunsuz içeriğe hiç tolerans yoktur.</li><li>Sahte ilan, dolandırıcılık ve ücret isteyen ilan yasaktır.</li><li>Başkalarının kişisel bilgisini paylaşma.</li><li>Kurallara uymayan içerik kaldırılır, hesap kapatılabilir. Şikâyetler 24 saat içinde incelenir.</li></ul><div class="yanyana"><button class="dugme" id="kK">Kabul ediyorum</button><button class="dugme ikincil" id="kV">Vazgeç</button></div>`, (p, kapat) => {
+      p.querySelector('#kV').onclick = kapat; p.querySelector('#kK').onclick = () => { depo.koy('sxKurallar', true); kapat(); sonra(); }; }); };
   // içerik için şikâyet ve engelleme menüsü (mağaza kuralı: kullanıcı içeriğinde zorunlu)
   function islemMenu(tur, hedef, kid, sonra){
     const ben = kid === benimId();
@@ -58,7 +62,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     $('.geri').onclick = geri;
     ekran.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { fKat = b.dataset.k; forum(); });
     let z; $('#fAra').oninput = e => { clearTimeout(z); z = setTimeout(() => { fAra = e.target.value.trim(); yukle(); }, 400); };
-    $('#fSor').onclick = () => Paket.aktif ? soruForm() : kilit('Soru sorma');
+    $('#fSor').onclick = () => Paket.aktif ? kural(soruForm) : kilit('Soru sorma');
     const kutu = $('#fL'); kutu.addEventListener('tekrar', () => yukle());
     const yukle = async () => { kutu.innerHTML = yukleniyor();
       try { const v = await api(`/forum?kat=${fKat}&ara=${encodeURIComponent(fAra)}`);
@@ -96,8 +100,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
       kutu.querySelectorAll('[data-mc]').forEach(b => b.onclick = () => islemMenu('cevap', +b.dataset.mc, b.dataset.kid, () => konu(id)));
       kutu.querySelectorAll('[data-p]').forEach(a => a.onclick = e => { e.preventDefault(); profilGor(a.dataset.p); });
       kutu.querySelector('#cFo').onclick = async () => { foto = await fotoSec(); kutu.querySelector('#cF').innerHTML = foto ? `<img src="${foto}" style="max-height:120px;border-radius:8px;margin-top:6px">` : ''; };
-      kutu.querySelector('#cG').onclick = async () => { const m = kutu.querySelector('#cM').value.trim(); if (m.length < 2) return toast('Cevabını yaz');
-        try { await api(`/forum/${id}/cevap`, {yontem: 'POST', govde: {metin: m, foto}}); toast('Cevabın eklendi'); Reklam.islem(); konu(id); } catch(e){ toast(e.message); } };
+      kutu.querySelector('#cG').onclick = () => kural(async () => { const m = kutu.querySelector('#cM').value.trim(); if (m.length < 2) return toast('Cevabını yaz');
+        try { await api(`/forum/${id}/cevap`, {yontem: 'POST', govde: {metin: m, foto}}); toast('Cevabın eklendi'); Reklam.islem(); konu(id); } catch(e){ toast(e.message); } });
     } catch(e){ hataGoster(kutu, e); }
   }
 
@@ -112,7 +116,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     ekran.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { iTur = b.dataset.t; ilanlar(); });
     let z; const ara = () => { clearTimeout(z); z = setTimeout(() => { iSehir = $('#iS').value.trim(); iAra = $('#iA').value.trim(); yukle(); }, 400); };
     $('#iS').oninput = ara; $('#iA').oninput = ara;
-    $('#iV').onclick = ilanForm; $('#iB').onclick = benim;
+    $('#iV').onclick = () => kural(ilanForm); $('#iB').onclick = benim;
     const kutu = $('#iL'); kutu.addEventListener('tekrar', () => yukle());
     const yukle = async () => { kutu.innerHTML = yukleniyor();
       try { const v = await api(`/ilan?tur=${iTur}&sehir=${encodeURIComponent(iSehir)}&ara=${encodeURIComponent(iAra)}`);
