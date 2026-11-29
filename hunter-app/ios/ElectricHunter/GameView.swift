@@ -130,6 +130,7 @@ struct GameView: UIViewRepresentable {
             case "api": api(body, replyHandler)
             case "login": login(lang: body["lang"] as? String ?? "en", method: body["method"] as? String ?? "", replyHandler)
             case "loginCheck": loginCheck(replyHandler)
+            case "adtest": replyHandler(["on": ads.toggleTestPhone()], nil)
             case "ad":
                 guard let root = view?.window?.rootViewController else { replyHandler(nil, "SCREEN_UNAVAILABLE"); return }
                 ads.show(kind: body["kind"] as? String ?? "", from: root, reply: replyHandler)

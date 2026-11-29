@@ -10,7 +10,8 @@ import AppTrackingTransparency
         #if DEBUG || targetEnvironment(simulator)
         return true
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        // 29 Kasım 2026: ekip ve test telefonları gizli dokunuşla (logoya 7 kez) "test telefonu" yapılır; yalnız Google'ın deneme reklamı yüklenir
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" || UserDefaults.standard.bool(forKey: "testPhone")
         #endif
     }
     private func unit(_ key: String, test id: String) -> String {
@@ -42,6 +43,12 @@ import AppTrackingTransparency
         started = true
         preload()
         return true
+    }
+    /// Gizli test telefonu anahtarı (Android'deki gibi).
+    func toggleTestPhone() -> Bool {
+        let on = !UserDefaults.standard.bool(forKey: "testPhone"); UserDefaults.standard.set(on, forKey: "testPhone")
+        interstitial = nil; rewarded = nil; if started { preload() }
+        return on
     }
     private func preload() {
         if interstitial == nil, !interstitialUnit.isEmpty { Task { interstitial = try? await InterstitialAd.load(with: interstitialUnit, request: Request()) } }
