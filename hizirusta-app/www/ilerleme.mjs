@@ -84,7 +84,9 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
     ic.querySelector('#iAy').onclick = () => ayarlar(s, kaydetS, () => yenile());
     const dz = ic.querySelector('#iDuz'); if (dz) dz.onclick = e => { e.preventDefault(); kalemler(s, kaydetS, () => yenile()); };
     if (gorunum === 'tablo'){
-      ic.querySelectorAll('[data-c]').forEach(td => td.onclick = () => hucre(s, td.dataset.c, td.dataset.b, kaydetS, () => yenile()));
+      let sustur = 0; // sürükleyip doldurduktan hemen sonra gelen dokunma hücreyi açmasın
+      ic.querySelectorAll('[data-c]').forEach(td => td.onclick = () => { if (Date.now() < sustur) return; hucre(s, td.dataset.c, td.dataset.b, kaydetS, () => yenile()); });
+      doldurmaBagla(ic.querySelector('table.ilr-tablo'), s, kaydetS, () => yenile(), () => { sustur = Date.now() + 500; });
       ic.querySelectorAll('[data-km]').forEach(th => th.onclick = () => kalemDuzenle(s, th.dataset.km, kaydetS, () => yenile()));
       ic.querySelector('#iEk').onclick = () => kalemDuzenle(s, null, kaydetS, () => yenile());
     }
@@ -104,8 +106,8 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
   }
   function tabloHtml(s, B, G){
     const I = hazirla(s);
-    return `<div class="kart"><p class="not" style="margin:0 0 8px">Hücreye dokun: yüzde ya da yapılan daire sayısını gir. Kalem başlığına dokun: adını ve payını değiştir.</p>
-      <div style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt" style="border-collapse:separate;border-spacing:3px;font-size:12px">
+    return `<div class="kart"><p class="not" style="margin:0 0 8px">Hücreye dokun: yüzde ya da yapılan daire sayısını gir. Hücreye basılı tutup sürükle: aynı değer sürüklediğin bütün hücrelere dolar. Kalem başlığına dokun: adını ve payını değiştir.</p>
+      <div style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt ilr-tablo" style="border-collapse:separate;border-spacing:3px;font-size:12px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">
       <thead>${G.some(g => g.ad) ? `<tr><th style="position:sticky;left:0;background:var(--kart)"></th>${G.map(g => `<th colspan="${g.L.length}" style="background:#e8f0fe;border-radius:6px;padding:4px;font-size:11px">${kacis(g.ad || '—')} <span class="not">${yz(g.L.reduce((t, k) => t + (+k.pay || 0), 0))}</span></th>`).join('')}<th></th></tr>` : ''}
       <tr><th style="position:sticky;left:0;background:var(--kart);text-align:left">${I.mod === 'blok' ? 'Blok' : 'Kat'}</th>${G.flatMap(g => g.L).map(k => `<th data-km="${k.id}" style="min-width:70px;font-weight:600;vertical-align:bottom;cursor:pointer">${kacis(k.ad)}<div class="not" style="margin:2px 0 0;font-weight:400">pay ${yz(+k.pay || 0)}<br><b>${yz(kalemA(s, k, B))}</b></div></th>`).join('')}<th><button class="dugme ikincil" id="iEk" style="padding:6px 10px">+</button></th></tr></thead>
       <tbody>${B.map(b => `<tr><th style="position:sticky;left:0;background:var(--kart);text-align:left;white-space:nowrap">${kacis(b.ad)}${I.mod === 'blok' && b.daire ? `<div class="not" style="margin:0;font-weight:400">${b.daire} daire</div>` : ''}</th>${G.flatMap(g => g.L).map(k => hucreGor(I, k, b)).join('')}<td></td></tr>`).join('')}</tbody></table></div>
@@ -131,6 +133,58 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
         <td style="text-align:right">${p(r.A)}</td><td style="text-align:right">${p(r.bolum)}</td>${r.ilk ? `<td rowspan="${r.n}" style="text-align:right;background:#fff6c8">${p(r.gp)}</td>` : ''}<td style="text-align:right">${yuv(r.kat, 6).toLocaleString('tr-TR')}</td>${bedel ? `<td style="text-align:right">${tl(r.fiyat)}</td><td style="text-align:right">${tl(r.tutar)}</td>` : ''}${r.ilk ? `<td rowspan="${r.n}" style="text-align:right;font-weight:600">${p(r.gA)}</td>` : ''}</tr>`).join('')}
       <tr style="background:#e8f0fe;font-weight:700"><td colspan="${2 + B.length}">Toplam</td><td style="text-align:right">${p(genel(s) / 100)}</td><td></td><td></td><td style="text-align:right">${yuv(R.reduce((t, r) => t + r.kat, 0), 4).toLocaleString('tr-TR')}</td>${bedel ? `<td style="text-align:right">${tl(bedel)}</td><td style="text-align:right">${tl(top)}</td>` : ''}<td></td></tr></tbody></table></div>
       ${altDugmeler}</div>`;
+  }
+
+  /* ---------- basılı tut + sürükle: Excel'deki gibi doldurma ---------- */
+  function doldurmaBagla(tablo, s, kaydetS, sonra, tiklamaSustur){
+    if (!tablo) return;
+    const I = hazirla(s), hucreler = [...tablo.querySelectorAll('td[data-c]')];
+    const yer = td => ({r: td.parentElement.rowIndex, k: [...td.parentElement.querySelectorAll('td[data-c]')].indexOf(td)});
+    let bas = null, son = null, zaman = null, aktif = false, x0 = 0, y0 = 0, secili = [];
+    const isaretle = () => {
+      secili.forEach(td => { td.style.outline = ''; td.style.boxShadow = ''; });
+      if (!bas || !son) return;
+      const a = yer(bas), b = yer(son), r1 = Math.min(a.r, b.r), r2 = Math.max(a.r, b.r), k1 = Math.min(a.k, b.k), k2 = Math.max(a.k, b.k);
+      secili = hucreler.filter(td => { const p = yer(td); return p.r >= r1 && p.r <= r2 && p.k >= k1 && p.k <= k2; });
+      secili.forEach(td => { td.style.outline = '2px solid var(--ana, #f59e0b)'; td.style.boxShadow = 'inset 0 0 0 999px rgba(245,158,11,.18)'; });
+    };
+    const bitir = async () => {
+      clearTimeout(zaman); zaman = null;
+      if (!aktif){ bas = null; return; }
+      aktif = false; tiklamaSustur();
+      const v = +I.deger[bas.dataset.c + '|' + bas.dataset.b] || 0, eski = {};
+      const L = secili.filter(td => td !== bas);
+      secili.forEach(td => { td.style.outline = ''; td.style.boxShadow = ''; }); secili = []; bas = son = null;
+      if (!L.length) return;
+      for (const td of L){ const h = td.dataset.c + '|' + td.dataset.b; eski[h] = I.deger[h]; if (v) I.deger[h] = v; else delete I.deger[h]; }
+      await kaydetS(); sonra();
+      geriAl(`${L.length} hücre ${v ? (v >= 100 ? '✓ tamamlandı' : '%' + yuv(v, 1) + ' dolduruldu') : 'temizlendi'}`, async () => { for (const [h, x] of Object.entries(eski)){ if (x) I.deger[h] = x; else delete I.deger[h]; } await kaydetS(); sonra(); });
+    };
+    const basla = (td, x, y) => { bas = son = td; x0 = x; y0 = y; clearTimeout(zaman);
+      zaman = setTimeout(() => { aktif = true; try { navigator.vibrate && navigator.vibrate(15); } catch(e){} isaretle(); }, 350); };
+    const tasi = (x, y, e) => {
+      if (!bas) return;
+      if (!aktif){ if (Math.abs(x - x0) > 10 || Math.abs(y - y0) > 10){ clearTimeout(zaman); bas = null; } return; } // basılı tutmadan kaydırırsa normal kaydırma
+      if (e && e.cancelable) e.preventDefault();
+      const el = document.elementFromPoint(x, y), td = el && el.closest && el.closest('td[data-c]');
+      if (td && tablo.contains(td) && td !== son){ son = td; isaretle(); }
+    };
+    tablo.addEventListener('touchstart', e => { const td = e.target.closest('td[data-c]'); if (td && e.touches.length === 1) basla(td, e.touches[0].clientX, e.touches[0].clientY); }, {passive: true});
+    tablo.addEventListener('touchmove', e => { const t = e.touches[0]; tasi(t.clientX, t.clientY, e); }, {passive: false});
+    tablo.addEventListener('touchend', () => bitir()); tablo.addEventListener('touchcancel', () => { aktif = false; bitir(); });
+    tablo.addEventListener('contextmenu', e => e.preventDefault());
+    tablo.addEventListener('mousedown', e => { const td = e.target.closest('td[data-c]'); if (td) basla(td, e.clientX, e.clientY); });
+    if (doldurmaBagla.fare) doldurmaBagla.fare.abort(); // önceki çizimin fare dinleyicileri bırakılır
+    const ac = doldurmaBagla.fare = new AbortController();
+    addEventListener('mousemove', e => tasi(e.clientX, e.clientY, e), {signal: ac.signal}); addEventListener('mouseup', () => bitir(), {signal: ac.signal});
+  }
+  function geriAl(yazi, geri){
+    document.querySelectorAll('.ilr-geri').forEach(x => x.remove());
+    const d = document.createElement('div'); d.className = 'ilr-geri';
+    d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:#1f2937;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw';
+    d.innerHTML = `<span>${kacis(yazi)}</span><button style="background:#f59e0b;color:#111;border:0;border-radius:10px;padding:6px 12px;font-weight:700">Geri al</button>`;
+    d.querySelector('button').onclick = () => { d.remove(); geri(); };
+    document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
   }
 
   /* ---------- hücre girişi ---------- */
