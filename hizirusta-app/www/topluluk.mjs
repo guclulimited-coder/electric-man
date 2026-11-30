@@ -222,6 +222,19 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     for (const t of T.slice(0, 5)){ try { const v = await api(`/ihale?il=${encodeURIComponent(t.il || '')}&ara=${encodeURIComponent(t.ara || '')}`, {giris: false}); for (const x of v.liste) if (x.eklendi > son && !gor.has(x.id)) gor.set(x.id, {...x, takip: t}); } catch(e){} }
     return {sayi: gor.size, liste: [...gor.values()]};
   }
+  // Takip edilen il/kelimelerde yeni ilan ve sonuç çıkınca telefonda bildirim (uygulama açıldığında ve açıkken yarım saatte bir kontrol edilir)
+  async function bildirimKontrol(){
+    const T = takipler(); if (!T.length) return 0;
+    const son = depo.al('ihaleBildirimSon', 0) || Date.now() - 864e5; let n = 0, yeniSon = son;
+    const il = [...new Set(T.map(t => t.il).filter(Boolean))].join(','), ara = [...new Set(T.map(t => t.ara).filter(Boolean))].join(',');
+    let v; try { v = await api(`/ihale/yeni?since=${son}&il=${encodeURIComponent(il)}&ara=${encodeURIComponent(ara)}`, {giris: false}); } catch(e){ return 0; }
+    yeniSon = v.zaman || Date.now();
+    const tl = x => x ? Math.round(x).toLocaleString('tr-TR') + ' ₺' : '';
+    const mesajlar = [...(v.sonuc || []).map(x => ({id: 'ihs-' + x.id, baslik: `İhale sonuçlandı${x.il ? ' · ' + x.il : ''}`, metin: `${x.ad.slice(0, 90)}${x.kazanan ? ' — kazanan: ' + x.kazanan : ''}${x.bedel ? ' (' + tl(x.bedel) + ')' : ''}${x.sayi ? ', ' + x.sayi + ' teklif' : ''}`})),
+      ...(v.ilan || []).map(x => ({id: 'ihi-' + x.id, baslik: `Yeni ihale${x.il ? ' · ' + x.il : ''}`, metin: `${x.ad.slice(0, 100)}${x.tarih ? ' · ihale tarihi ' + x.tarih : ''}`}))].slice(0, 5);
+    for (const m of mesajlar){ if (yerli()) try { await window.EMNative.call({action: 'bildirim', id: m.id, baslik: m.baslik, metin: m.metin, zaman: Date.now() + 3000 + n * 1500}); } catch(e){} n++; }
+    depo.koy('ihaleBildirimSon', yeniSon); return n;
+  }
   // ajandadaki ihale için telefonda yerel hatırlatma: bir gün önce 18:00 ve ihale günü 08:00 (tarih "gg.aa.yyyy")
   const yerli = () => window.EMNative && window.EMNative.call;
   function hatirlat(x){
@@ -393,5 +406,5 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
-  return {forum, ilanlar, ihale, profil, takipYeni, api, hesap, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
+  return {forum, ilanlar, ihale, profil, takipYeni, bildirimKontrol, api, hesap, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
 }

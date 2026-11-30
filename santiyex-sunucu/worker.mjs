@@ -259,6 +259,14 @@ export default {
         s += q.get('sonuclu') === '1' ? ' ORDER BY (SELECT MAX(zaman) FROM ihale_sonuc r WHERE r.ihale = i.id) DESC LIMIT 40 OFFSET ?' : ' ORDER BY eklendi DESC, tarih DESC LIMIT 40 OFFSET ?'; b.push(sayfa * 40);
         return json({liste: (await env.DB.prepare(s).bind(...b).all()).results, guncelleme: (await env.DB.prepare('SELECT MAX(eklendi) AS t FROM ihale').first()).t});
       }
+      if (yol === '/ihale/yeni' && M === 'GET'){ // bildirim için: bir zamandan beri eklenen ilanlar ve sonuçlar (il ve anahtar kelimeye göre)
+        const since = Math.max(simdi() - 14 * 864e5, +q.get('since') || 0), iller = metin(q.get('il'), 200).split(',').map(x => x.trim()).filter(Boolean).slice(0, 10), kel = metin(q.get('ara'), 200).split(',').map(x => x.trim()).filter(Boolean).slice(0, 10);
+        const f = (pre, b) => { let w = ''; if (iller.length){ w += ' AND (' + iller.map(() => pre + 'il LIKE ?').join(' OR ') + ')'; b.push(...iller.map(x => '%' + x + '%')); } if (kel.length){ w += ' AND (' + kel.map(() => '(' + pre + 'ad LIKE ? OR ' + pre + 'idare LIKE ?)').join(' OR ') + ')'; kel.forEach(x => b.push('%' + x + '%', '%' + x + '%')); } return w; };
+        const b1 = [since], b2 = [since];
+        const ilan = (await env.DB.prepare('SELECT id, ad, idare, il, tarih FROM ihale WHERE eklendi > ?' + f('', b1) + ' ORDER BY eklendi DESC LIMIT 20').bind(...b1).all()).results;
+        const sonuc = (await env.DB.prepare('SELECT i.id, i.ad, i.idare, i.il, s.kazanan, s.bedel, s.sayi, s.zaman FROM ihale_sonuc s JOIN ihale i ON i.id = s.ihale WHERE s.zaman > ? AND s.gizli = 0' + f('i.', b2) + ' ORDER BY s.zaman DESC LIMIT 20').bind(...b2).all()).results;
+        return json({ilan, sonuc, zaman: simdi()});
+      }
       if (yol === '/ihale' && M === 'POST'){ // listede olmayan ihaleyi kullanıcı ekler (sonucunu girmek için)
         if (!k) return hata('Giriş gerekli', 401);
         if (!await sinirla(env, 'ihale:' + k.id, [20, 86400])) return hata('Bugün için ihale ekleme sınırına ulaştın');

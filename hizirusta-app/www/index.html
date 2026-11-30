@@ -689,6 +689,8 @@ function tumAraclar(){
   perde(`<h2>Tüm araçlar</h2><div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${KUTULAR.map(([k, ik, ad]) => `<button class="secim" data-ta="${k}" style="align-items:center;text-align:center;padding:10px 4px;gap:6px;color:var(--yazi)"><span style="color:#e8901a">${simge(k) || `<span style="font-size:22px">${ik}</span>`}</span><b style="font-size:11px;line-height:1.2">${ad}</b></button>`).join('')}</div>`, (p, kapat) => {
     p.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { kapat(); kutuAc(b.dataset.ta); }); });
 }
+// takip edilen ihalelerde yeni ilan/sonuç bildirimi
+setTimeout(() => { TP.bildirimKontrol().catch(() => {}); setInterval(() => TP.bildirimKontrol().catch(() => {}), 30 * 60e3); }, 8000);
 async function anaEkran(){
   const kalan = Paket.kalanGun, abone = depo.al('abone', false);
   const kutu = (k, ad, alt) => `<button class="secim" data-k="${k}" style="align-items:flex-start;text-align:left;padding:14px;gap:8px;color:var(--yazi)"><span style="color:#e8901a">${simge(k, 26)}</span><b style="font-size:15px">${ad}</b><span class="not" style="margin:0;font-size:12px">${alt}</span></button>`;
