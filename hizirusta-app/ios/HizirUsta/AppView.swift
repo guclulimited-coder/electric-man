@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 import CoreMotion
 import CoreLocation
@@ -140,6 +141,12 @@ struct AppView: UIViewRepresentable {
             case "konum": KonumAl.shared.al { replyHandler($0, $1) }
             case "bildirim": Hatirlatma.kur(id: body["id"] as? String ?? "", baslik: body["baslik"] as? String ?? "SantiyeX", metin: body["metin"] as? String ?? "", zaman: (body["zaman"] as? Double ?? 0) / 1000, replyHandler)
             case "bildirimSil": UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [body["id"] as? String ?? ""]); replyHandler(["ok": true], nil)
+            case "uygulama":
+                var sistem = utsname(); uname(&sistem)
+                let model = withUnsafePointer(to: &sistem.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
+                replyHandler(["surum": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") + " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")",
+                              "model": model, "sistem": "iOS " + UIDevice.current.systemVersion], nil)
+            case "cokme": replyHandler(["var": false], nil)
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")

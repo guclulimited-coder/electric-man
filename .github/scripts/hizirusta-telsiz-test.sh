@@ -9,7 +9,8 @@ adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 adb shell am start -n $P/.MainActivity
 sleep 25
-dok(){ # ekrandaki yazıyı bulup ortasına dokunur
+dok(){ # ekrandaki yazıyı bulup ortasına dokunur (web görünümü ağacı ilk dökümde boş gelebilir: 6 kez dener)
+  for d in 1 2 3 4 5 6; do
   adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml > $OUT/agac.xml
   B=$(python3 - "$1" <<'P'
 import re,sys
@@ -22,6 +23,7 @@ for m in re.finditer(r'<node [^>]*>', x):
             a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
 )
+  [ -n "$B" ] && break; sleep 3; done
   echo "dokun '$1' -> $B"; [ -n "$B" ] && adb shell input tap $B; sleep 4
 }
 durum(){ adb exec-out screencap -p > $OUT/$1.png; pidof=$(adb shell pidof $P); echo "$1: süreç=${pidof:-YOK}" | tee -a $OUT/durum.txt; }

@@ -49,7 +49,7 @@ final class YerelTelsiz {
             };
             nsd.registerService(bilgi, NsdManager.PROTOCOL_DNS_SD, kayitDinle);
             final ServerSocket ss = sunucu;
-            new Thread(() -> { while (!ss.isClosed()) { try { Socket s = ss.accept(); s.setTcpNoDelay(true); baglantilar.add(s); oku(s, true); } catch (IOException e) { break; } } }).start();
+            new Thread(() -> { while (!ss.isClosed()) { try { Socket s = ss.accept(); s.setTcpNoDelay(true); baglantilar.add(s); oku(s, true); } catch (Exception e) { break; } } }).start();
         } catch (IOException e) { c.ver(false, "Yerel ağ başlatılamadı", null); }
     }
     void ara(Cevap c) {
@@ -71,10 +71,10 @@ final class YerelTelsiz {
         aramaBitir();
         nsd.resolveService(i, new NsdManager.ResolveListener() {
             public void onResolveFailed(NsdServiceInfo s, int e) { c.ver(false, "Ana cihaza ulaşılamadı (" + e + ")", null); }
-            public void onServiceResolved(NsdServiceInfo s) {
+            public void onServiceResolved(NsdServiceInfo s) { // NSD geri çağrısı arka planda gelir
                 new Thread(() -> {
                     try { InetAddress a = s.getHost(); Socket so = new Socket(a, s.getPort()); so.setTcpNoDelay(true); istemci = so; c.ver(true, null, null); oku(so, false); }
-                    catch (IOException e) { c.ver(false, "Bağlanılamadı", null); }
+                    catch (Exception e) { c.ver(false, "Bağlanılamadı", null); }
                 }).start();
             }
         });
@@ -113,7 +113,7 @@ final class YerelTelsiz {
                     if (anaCihaz) yaziIs.execute(() -> { for (Socket b : baglantilar) if (b != s) yaz(b, tip, v); });
                     jsye(tip, v);
                 }
-            } catch (IOException ignored) {}
+            } catch (Exception ignored) {}
             baglantilar.remove(s);
             if (!anaCihaz) web.post(() -> web.evaluateJavascript("window.__yerelKoptu&&window.__yerelKoptu()", null));
         }).start();

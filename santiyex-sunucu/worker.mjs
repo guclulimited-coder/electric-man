@@ -96,6 +96,27 @@ export default {
     try {
       if (yol === '' || yol === '/saglik') return json({ok: true, ad: 'santiyex-api', zaman: simdi()});
 
+      /* ---------- takip: uygulama nabzı, hatalar ve çökmeler ---------- */
+      if (yol === '/izle' && M === 'POST'){
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'izle:' + ip, [600, 3600])) return json({ok: false});
+        const c = /^[\w-]{8,64}$/.test(govde.cihaz || '') ? govde.cihaz : 'ip:' + ip, t = simdi();
+        const P = x => metin(govde[x], 60), adim = [];
+        if (!govde.yalnizHata) adim.push(env.DB.prepare(`INSERT INTO izle_oturum (cihaz, hesap, platform, surum, model, dil, paket, ekran, ilk, son, acilis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+          ON CONFLICT(cihaz) DO UPDATE SET hesap = excluded.hesap, platform = excluded.platform, surum = excluded.surum, model = excluded.model, dil = excluded.dil, paket = excluded.paket, ekran = excluded.ekran, son = excluded.son, acilis = acilis + ?`)
+          .bind(c, metin(govde.hesap, 20), P('platform'), P('surum'), P('model'), metin(govde.dil, 5), P('paket'), P('ekran'), t, t, govde.acilis ? 1 : 0));
+        for (const h of (Array.isArray(govde.hatalar) ? govde.hatalar : []).slice(0, 10))
+          adim.push(env.DB.prepare('INSERT INTO izle_hata (zaman, cihaz, platform, surum, tur, mesaj, yigin, ekran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(+h.zaman && Math.abs(+h.zaman - t) < 30 * 864e5 ? +h.zaman : t, c, P('platform'), P('surum'), metin(h.tur, 12) || 'js', metin(h.mesaj, 400) || '?', metin(h.yigin, 3000), metin(h.ekran || govde.ekran, 60)));
+        if (adim.length) await env.DB.batch(adim);
+        if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM izle_hata WHERE zaman < ?').bind(t - 60 * 864e5).run();
+        return json({ok: true});
+      }
+      if (yol === '/izle/rapor' && M === 'GET'){ // GitHub iş akışından okuma (sistem anahtarıyla); yönetim paneli de aynı veriyi kullanır
+        if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
+        return json(await izleRapor(env, +q.get('saat') || 24));
+      }
+
       /* ---------- hesap ---------- */
       if (yol === '/hesap' && M === 'POST'){
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';
@@ -416,6 +437,7 @@ export default {
       }
       if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": bilgi tabanı + doğrulanmış hesap + hazır şema + ikinci kontrol
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
+        const basla = Date.now(); // toplam süre sınırı: 100 sn'yi aşan istek bağlantıyı koparır, ikinci kontrol 45 sn'den sonra atlanır
         const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
         const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip;
         const kim = k ? 'h:' + k.id : 'c:' + cihaz;
@@ -493,7 +515,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           };
           let c = await cevapAl();
           // 3) İkinci kontrol: elektrik/İSG cevaplarında ve hesaplı cevaplarda kartlar ve hesapla çelişki var mı?
-          if (+A.kontrol && c.metin && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){
+          if (+A.kontrol && c.metin && Date.now() - basla < 45000 && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){
             try {
               const KS = {type: 'object', properties: {uygun: {type: 'boolean'}, sorunlar: {type: 'array', items: {type: 'string'}}}, required: ['uygun']};
               const k2 = topla(await calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
@@ -558,6 +580,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           if (yaz.length) await env.DB.batch(yaz);
           return json({ok: true, degisen: yaz.length});
         }
+        if (yol === '/yonetim/izle' && M === 'GET') return json(await izleRapor(env, +q.get('saat') || 24));
         if (yol === '/yonetim/promosyon' && M === 'GET'){
           const liste = (await env.DB.prepare('SELECT * FROM promosyon ORDER BY zaman DESC LIMIT 100').all()).results;
           const davet = (await env.DB.prepare("SELECT COUNT(*) n FROM arkadas WHERE durum = 'kabul'").first() || {}).n;
@@ -673,6 +696,7 @@ Bağlam: ${metin(govde.baglam, 600) || 'yok'}`;
       }
       return hata('Bulunamadı', 404);
     } catch(e){
+      try { await env.DB.prepare('INSERT INTO izle_hata (zaman, cihaz, platform, surum, tur, mesaj, yigin, ekran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), metin(req.headers.get('X-Cihaz'), 64), 'sunucu', '', 'sunucu', metin(M + ' ' + yol + ': ' + (e && e.message || e), 400), metin(e && e.stack, 3000), '').run(); } catch(_){}
       return hata('Sunucu hatası: ' + (e && e.message || e), 500);
     }
   },
@@ -708,4 +732,21 @@ async function ihaleCek(env){
     await env.DB.prepare('DELETE FROM ihale WHERE eklendi < ? AND id NOT IN (SELECT ihale FROM ihale_sonuc)').bind(simdi() - 90 * 864e5).run();
   } catch(e){ hataMesaji = String(e && e.message || e); }
   return {okunan, eklenen, hata: hataMesaji};
+}
+
+// Takip raporu: açık kullanıcılar, platform ve sürümler, ekranlar, hatalar (benzerleri gruplanır), son çökmeler
+async function izleRapor(env, saat){
+  const t = simdi(), bas = t - Math.min(720, Math.max(1, saat)) * 3600e3;
+  const tek = async (q, ...b) => (await env.DB.prepare(q).bind(...b).first()) || {};
+  const cok = async (q, ...b) => (await env.DB.prepare(q).bind(...b).all()).results || [];
+  return {
+    zaman: t,
+    aktif: {dk5: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 300e3)).n, saat1: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 3600e3)).n,
+      gun1: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 864e5)).n, gun30: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 30 * 864e5)).n, toplam: (await tek('SELECT COUNT(*) n FROM izle_oturum')).n},
+    platform: await cok('SELECT platform, surum, COUNT(*) kisi, SUM(CASE WHEN son > ? THEN 1 ELSE 0 END) simdi FROM izle_oturum WHERE son > ? GROUP BY platform, surum ORDER BY kisi DESC LIMIT 20', t - 300e3, t - 30 * 864e5),
+    ekranlar: await cok('SELECT ekran, COUNT(*) kisi FROM izle_oturum WHERE son > ? GROUP BY ekran ORDER BY kisi DESC LIMIT 15', t - 3600e3),
+    acik: await cok('SELECT substr(cihaz, 1, 10) cihaz, platform, surum, model, paket, ekran, son FROM izle_oturum WHERE son > ? ORDER BY son DESC LIMIT 30', t - 300e3),
+    hata_gruplari: await cok('SELECT tur, platform, mesaj, COUNT(*) adet, COUNT(DISTINCT cihaz) cihaz, MAX(zaman) son, MAX(surum) surum FROM izle_hata WHERE zaman > ? GROUP BY tur, platform, mesaj ORDER BY adet DESC LIMIT 40', bas),
+    cokmeler: await cok("SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, mesaj, yigin, ekran FROM izle_hata WHERE tur = 'cokme' AND zaman > ? ORDER BY zaman DESC LIMIT 15", bas),
+    son_hatalar: await cok('SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, tur, mesaj, substr(yigin, 1, 600) yigin, ekran FROM izle_hata WHERE zaman > ? ORDER BY zaman DESC LIMIT 40', bas)};
 }

@@ -80,6 +80,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        { final Thread.UncaughtExceptionHandler onceki = Thread.getDefaultUncaughtExceptionHandler(); // çökme kaydı: bir sonraki açılışta sunucuya gönderilir
+          Thread.setDefaultUncaughtExceptionHandler((th, ex) -> { cokmeYaz(ex, th.getName()); if (onceki != null) onceki.uncaughtException(th, ex); }); }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         ads = new AdManager(this);
         billing = new BillingManager(this);
@@ -244,7 +246,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             final int rid = id;
             switch (m.optString("action")) {
                 case "ad": ads.show(m.optString("kind"), (err, data) -> reply(proxy, rid, err, data)); return;
-                case "telsizMikrofon": { final boolean ac = m.optBoolean("ac"); main.post(() -> {
+                case "telsizMikrofon": { final boolean ac = m.optBoolean("ac"); gpost(proxy, rid, () -> {
                     if (telsiz == null) telsiz = new TelsizSes(this, web);
                     if (!ac) { telsiz.durdur(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                     Runnable dene = () -> { boolean izin = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -252,14 +254,19 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                         boolean ok = telsiz.baslat(); reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata("Mikrofon açılamadı")); };
                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) dene.run();
                     else { micBekleyen = dene; micLauncher.launch(new String[]{android.Manifest.permission.RECORD_AUDIO}); } }); return; }
-                case "yerelSunucu": { final String ad = m.optString("ad", "SantiyeX"); main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.sunucu(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
-                case "yerelAra": main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.ara((ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("liste", v) : telsizHata(h))); }); return;
-                case "yerelBaglan": { final String ad = m.optString("ad"); main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.baglan(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
+                case "yerelSunucu": { final String ad = m.optString("ad", "SantiyeX"); gpost(proxy, rid, () -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.sunucu(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
+                case "yerelAra": gpost(proxy, rid, () -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.ara((ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("liste", v) : telsizHata(h))); }); return;
+                case "yerelBaglan": { final String ad = m.optString("ad"); gpost(proxy, rid, () -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.baglan(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
                 case "yerelGonder": { if (yerel != null) { byte[] v; try { v = android.util.Base64.decode(m.optString("veri"), android.util.Base64.DEFAULT); } catch (Exception e) { v = new byte[0]; } yerel.gonder(m.optInt("tip"), v); } reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "yerelKapat": { if (yerel != null) yerel.kapat(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
-                case "telsizCal": { final String v = m.optString("veri"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.cal(v); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
-                case "telsizTon": { final String t = m.optString("tur"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.ton(t); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
-                case "telsizHoparlor": { final boolean ac = m.optBoolean("ac", true); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.hoparlorAyarla(ac); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "telsizCal": { final String v = m.optString("veri"); gpost(proxy, rid, () -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.cal(v); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "telsizTon": { final String t = m.optString("tur"); gpost(proxy, rid, () -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.ton(t); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "telsizHoparlor": { final boolean ac = m.optBoolean("ac", true); gpost(proxy, rid, () -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.hoparlorAyarla(ac); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "cokme": { java.io.File f = new java.io.File(getFilesDir(), "son_cokme.json"); String v = null;
+                    try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); f.delete(); } } catch (Exception ignored) {}
+                    reply(proxy, rid, null, v == null ? jsonOf("var", false) : new JSONObject(v).put("var", true)); return; }
+                case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
+                    o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }
                 case "adtest": { boolean on = ads.toggleTestPhone(); reply(proxy, rid, null, new JSONObject().put("on", on)); return; }
                 case "subscribe": billing.subscribe(this, m.optString("id"), (err, data) -> reply(proxy, rid, err, data)); return;
                 case "subStatus": billing.status(m.optString("id"), (err, data) -> reply(proxy, rid, err, data)); return;
@@ -284,6 +291,24 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    // telsiz ve yerel ağ işlemleri: hata uygulamayı çökertmez, sayfaya ve takip kaydına bildirilir
+    void gpost(JavaScriptReplyProxy proxy, int rid, Runnable r) {
+        main.post(() -> { try { r.run(); } catch (Throwable t) {
+            java.io.StringWriter sw = new java.io.StringWriter(); t.printStackTrace(new java.io.PrintWriter(sw));
+            String y = sw.toString(); if (y.length() > 3000) y = y.substring(0, 3000);
+            try { web.evaluateJavascript("window.__yerelHata&&window.__yerelHata(" + JSONObject.quote(String.valueOf(t)) + "," + JSONObject.quote(y) + ")", null); } catch (Throwable ignored) {}
+            reply(proxy, rid, null, telsizHata("İşlem tamamlanamadı: " + t.getClass().getSimpleName()));
+        } });
+    }
+    void cokmeYaz(Throwable ex, String is) {
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter(); ex.printStackTrace(new java.io.PrintWriter(sw));
+            String y = sw.toString(); if (y.length() > 6000) y = y.substring(0, 6000);
+            JSONObject o = new JSONObject().put("zaman", System.currentTimeMillis()).put("mesaj", String.valueOf(ex)).put("yigin", y).put("is", is)
+                .put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), "son_cokme.json"))) { out.write(o.toString().getBytes("UTF-8")); }
+        } catch (Throwable ignored) {}
+    }
     static org.json.JSONObject telsizHata(String h) { try { return new org.json.JSONObject().put("ok", false).put("hata", h); } catch (Exception e) { return new org.json.JSONObject(); } }
     void reply(JavaScriptReplyProxy proxy, int id, String error, Object data) {
         if (id == 0) return;

@@ -13,6 +13,7 @@ export function kur({ekran, toast, kacis, api, geri}){
       <div class="kart"><h2>Yönetim paneli</h2><div class="satir" style="text-align:center">
         <div><b style="font-size:20px">${v.kullanici}</b><div class="not">hesap</div></div><div><b style="font-size:20px">${v.aktif_gun}</b><div class="not">son 24 saat aktif</div></div><div><b style="font-size:20px">${v.aktif_30}</b><div class="not">son 30 gün</div></div></div>
         <p class="not" style="margin:8px 0 0">Mühendisi kullananlar (30 gün): ${(v.paketler || []).map(p => `${kacis(p.paket)} ${p.kisi}`).join(' · ') || '—'} · Şikâyet (30 gün): ${v.sikayet}</p></div>
+      <div class="kart"><h2>Canlı takip</h2><div id="izL"><p class="not">Yükleniyor…</p></div><div class="yanyana"><button class="dugme ikincil" id="izY">Yenile</button></div></div>
       <div class="kart"><h2>Yapay zekâ</h2>
         <p>Bugün: <b>${v.yz_bugun.soru || 0}</b> soru · ${tl(v.yz_bugun.tl)} · hata ${v.yz_bugun.hata || 0}<br>Bu ay: <b>${v.yz_ay.soru || 0}</b> soru · <b>${tl(v.yz_ay.tl)}</b> · ${v.yz_ay.kisi || 0} kişi</p>
         <p class="not">Gelişmiş model anahtarı: ${v.anahtar_var ? '<b style="color:var(--iyi)">var</b>' : '<b style="color:var(--kotu)">yok</b> (VIP de temel modelle cevaplanıyor)'}</p>
@@ -41,6 +42,15 @@ export function kur({ekran, toast, kacis, api, geri}){
     ekran.querySelector('#yKay').onclick = async () => {
       try { await api('/yonetim/ayar', {yontem: 'POST', govde: {ucretsiz_gun: +ekran.querySelector('#yU').value, vip_gelismis_ay: +ekran.querySelector('#yV').value, vip_gun_ust: +ekran.querySelector('#yG').value, kur_usd: +ekran.querySelector('#yK').value,
         temel_model: ekran.querySelector('#yT').value.trim(), gelismis_model: ekran.querySelector('#yM').value.trim(), kontrol: ekran.querySelector('#yC').checked ? 1 : 0}}); toast('Kaydedildi; hemen geçerli'); ac(); } catch(e){ toast(e.message); } };
+    const izCiz = async () => { const L = ekran.querySelector('#izL');
+      try { const r = await api('/yonetim/izle?saat=24'), a = r.aktif || {};
+        L.innerHTML = `<div class="satir" style="text-align:center"><div><b style="font-size:20px">${a.dk5 || 0}</b><div class="not">şu an açık</div></div><div><b style="font-size:20px">${a.saat1 || 0}</b><div class="not">son 1 saat</div></div><div><b style="font-size:20px">${a.gun1 || 0}</b><div class="not">son 24 saat</div></div><div><b style="font-size:20px">${a.gun30 || 0}</b><div class="not">30 gün</div></div></div>
+          <h3 style="margin:12px 0 4px">Platform ve sürüm (30 gün)</h3>${tablo(['Platform', 'Sürüm', 'Kişi', 'Şu an'], (r.platform || []).map(p => [kacis(p.platform || '?'), kacis(p.surum || '—'), p.kisi, p.simdi]))}
+          <h3 style="margin:12px 0 4px">Şu an açık olanlar</h3>${tablo(['Cihaz', 'Platform', 'Ekran', 'Paket', 'Son'], (r.acik || []).map(o => [kacis(o.cihaz), kacis([o.platform, o.surum].filter(Boolean).join(' ')), kacis(o.ekran || '—'), kacis(o.paket || ''), zaman(o.son)]))}
+          <h3 style="margin:12px 0 4px">Çökmeler (24 saat)</h3>${(r.cokmeler || []).map(c => `<details style="border-top:1px solid var(--cizgi);padding:6px 0"><summary style="font-size:13px">${zaman(c.zaman)} · ${kacis(c.platform)} ${kacis(c.surum || '')} · ${kacis(c.ekran || '')} — <b>${kacis(String(c.mesaj).slice(0, 120))}</b></summary><div style="font-size:11px;white-space:pre-wrap" translate="no">${kacis(c.yigin || '')}</div></details>`).join('') || '<p class="not">Çökme yok.</p>'}
+          <h3 style="margin:12px 0 4px">Hatalar (24 saat, benzerleri birleşik)</h3>${tablo(['Tür', 'Platform', 'Hata', 'Adet', 'Cihaz', 'Son'], (r.hata_gruplari || []).map(h => [kacis(h.tur), kacis([h.platform, h.surum].filter(Boolean).join(' ')), `<span translate="no">${kacis(String(h.mesaj).slice(0, 160))}</span>`, h.adet, h.cihaz, zaman(h.son)]))}`;
+      } catch(e){ L.innerHTML = `<p class="not">${kacis(e.message)}</p>`; } };
+    izCiz(); ekran.querySelector('#izY').onclick = izCiz;
     const prCiz = async () => { const L = ekran.querySelector('#prL');
       try { const p = await api('/yonetim/promosyon');
         L.innerHTML = tablo(['Kod', 'Gün', 'Kullanılan', 'Durum', 'Not', ''], p.liste.map(x => [`<b translate="no">${kacis(x.kod)}</b>`, x.gun, `${x.kullanilan} / ${x.sinir}`, x.aktif && !(x.son && x.son < Date.now()) ? (x.kullanilan >= x.sinir ? 'doldu' : '<span style="color:var(--iyi)">açık</span>') : 'kapalı', kacis(x.aciklama || ''),

@@ -73,7 +73,8 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
       if (j.kalan) depo.koy('mhKalan', {...j.kalan, g: gun()});
       if (!r.ok){ if (j.sinir){ depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); bekliyor = false; ac(); return kilit('Günde daha çok Mühendise sor'); } throw new Error(j.hata || 'Mühendis şu an cevap veremiyor'); }
       depo.koy('asistanGecmis', kisalt([...G, {rol: 'asistan', metin: j.metin, soru: soru.slice(0, 600), gelismis: !!j.gelismis}]));
-    } catch(e){ toast(e.name === 'AbortError' ? 'Cevap gecikti; tekrar dene' : e.message || 'İnternet bağlantını kontrol et'); depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); }
+    } catch(e){ try { window.__izleHata && window.__izleHata(e.name === 'AbortError' ? 'zaman' : 'ag', 'Mühendise sor: ' + (e.message || e.name)); } catch(_){}
+      toast(e.name === 'AbortError' ? 'Cevap gecikti; tekrar dene' : e instanceof TypeError ? 'Sunucuya ulaşılamadı; bağlantını kontrol edip tekrar dene' : e.message || 'İnternet bağlantını kontrol et'); depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); }
     bekliyor = false; ac();
   }
   // telefonda yer kaplamasın: son 30 mesaj, fotoğraf yalnız son 4 mesajda

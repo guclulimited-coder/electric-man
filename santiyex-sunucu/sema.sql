@@ -77,3 +77,9 @@ CREATE INDEX IF NOT EXISTS arkadas_mesaj_alici ON arkadas_mesaj(alici, zaman);
 CREATE TABLE IF NOT EXISTS promosyon (kod TEXT PRIMARY KEY, gun INTEGER NOT NULL, sinir INTEGER NOT NULL, kullanilan INTEGER DEFAULT 0, aktif INTEGER DEFAULT 1, aciklama TEXT DEFAULT '', son INTEGER DEFAULT 0, zaman INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS promosyon_kullanim (kod TEXT NOT NULL, kim TEXT NOT NULL, zaman INTEGER NOT NULL, PRIMARY KEY (kod, kim));
 INSERT OR IGNORE INTO promosyon (kod, gun, sinir, aciklama, zaman) VALUES ('TUSNELDA', 30, 50, 'Ömer: arkadaşlar için 1 ay VIP', 1796058000000);
+
+-- Takip: açık uygulamalar (cihaz başına son durum) ve hata/çökme kayıtları
+CREATE TABLE IF NOT EXISTS izle_oturum (cihaz TEXT PRIMARY KEY, hesap TEXT DEFAULT '', platform TEXT DEFAULT '', surum TEXT DEFAULT '', model TEXT DEFAULT '', dil TEXT DEFAULT '', paket TEXT DEFAULT '', ekran TEXT DEFAULT '', ilk INTEGER NOT NULL, son INTEGER NOT NULL, acilis INTEGER DEFAULT 1);
+CREATE INDEX IF NOT EXISTS izle_oturum_son ON izle_oturum(son);
+CREATE TABLE IF NOT EXISTS izle_hata (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, cihaz TEXT DEFAULT '', platform TEXT DEFAULT '', surum TEXT DEFAULT '', tur TEXT NOT NULL, mesaj TEXT NOT NULL, yigin TEXT DEFAULT '', ekran TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS izle_hata_zaman ON izle_hata(zaman);

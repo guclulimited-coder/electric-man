@@ -129,6 +129,7 @@ import * as SNT from './santiye.mjs';
 import * as FIN from './finans.mjs';
 import * as KNM from './konum.mjs';
 import * as TPL from './topluluk.mjs';
+import * as IZL from './izle.mjs';
 import * as ASI from './asistan.mjs';
 import * as TLZ from './telsiz.mjs';
 import {simge} from './simge.mjs';
@@ -559,6 +560,7 @@ const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), te
 const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme), hakedisAktar: x => Paket.aktif ? FN.hakedisAktar(x) : kilitEkrani('Hakediş')});
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
+IZL.baslat({depo, SUNUCU: TPL.SUNUCU, paket: () => depo.al('abone', false) ? 'vip' : (depo.al('kodBitis', 0) || 0) > Date.now() ? 'vip-kod' : Paket.kalanGun > 0 ? 'deneme' : 'ucretsiz'});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), telsizAc: (kod, ad, sifreli) => { aktifSekme = 'ana'; TEL.katil(kod, ad, sifreli); }});
 const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => TP.telsizCagir(k)});
 const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {

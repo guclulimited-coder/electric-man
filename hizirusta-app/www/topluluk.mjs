@@ -14,7 +14,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
   /* ---------- sunucu ---------- */
   const bekle = ms => new Promise(r => setTimeout(r, ms));
   async function getir(url, ayar, deneme = 2){ // ağ hatasında kısa bekleyip bir kez daha dener (şantiyede zayıf çekim)
-    for (let i = 0; ; i++){ try { return await fetch(url, ayar); } catch(e){ if (i + 1 >= deneme) throw Object.assign(new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'), {ag: true}); await bekle(1200); } }
+    for (let i = 0; ; i++){ try { return await fetch(url, ayar); } catch(e){ if (i + 1 >= deneme){ try { window.__izleHata && window.__izleHata('ag', (ayar && ayar.method || 'GET') + ' ' + String(url).replace(SUNUCU, '').split('?')[0] + ': ' + (e && e.message || e)); } catch(_){} throw Object.assign(new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'), {ag: true}); } await bekle(1200); } }
   }
   async function hesap(){
     let a = depo.al('sxHesap', null); if (a) return a;

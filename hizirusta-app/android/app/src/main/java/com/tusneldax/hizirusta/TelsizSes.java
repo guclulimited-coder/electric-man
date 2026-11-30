@@ -27,7 +27,8 @@ final class TelsizSes {
     TelsizSes(Context ctx, WebView web) { this.ctx = ctx; this.web = web; }
 
     private AudioManager am() { return (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE); }
-    private void sesModu() {
+    private void sesModu() { try { sesModu0(); } catch (Exception ignored) {} }
+    private void sesModu0() {
         AudioManager a = am();
         a.setMode(AudioManager.MODE_IN_COMMUNICATION);
         boolean bt = a.isBluetoothScoAvailableOffCall();
@@ -37,12 +38,13 @@ final class TelsizSes {
     private synchronized AudioTrack calici() {
         if (calici != null) return calici;
         int min = AudioTrack.getMinBufferSize(ORAN, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        calici = new AudioTrack.Builder()
+        try { calici = new AudioTrack.Builder()
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(new AudioFormat.Builder().setSampleRate(ORAN).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(Math.max(min, ORAN)).setTransferMode(AudioTrack.MODE_STREAM).build();
-        sesModu();
-        calici.play();
+        } catch (Exception e) { calici = null; return null; }
+        try { sesModu(); } catch (Exception ignored) {}
+        try { calici.play(); } catch (Exception e) { try { calici.release(); } catch (Exception ignored) {} calici = null; }
         return calici;
     }
 
@@ -57,11 +59,12 @@ final class TelsizSes {
             kayit.startRecording();
         } catch (Exception e) { return false; }
         kayitta = true;
+        final AudioRecord k = kayit; // durdur() alanı boşaltsa da bu iş parçası kendi kopyasıyla güvenle biter
         is = new Thread(() -> {
             short[] b = new short[800];
             while (kayitta) {
                 int n = 0;
-                while (n < 800 && kayitta) { int r = kayit.read(b, n, 800 - n); if (r <= 0) break; n += r; }
+                while (n < 800 && kayitta) { int r; try { r = k.read(b, n, 800 - n); } catch (Exception e) { r = -1; } if (r <= 0) break; n += r; }
                 if (n < 800) continue;
                 byte[] u = new byte[800];
                 for (int i = 0; i < 800; i++) u[i] = mulaw(b[i]);
@@ -74,14 +77,15 @@ final class TelsizSes {
     }
     void durdur() {
         kayitta = false;
-        try { if (kayit != null) { kayit.stop(); kayit.release(); } } catch (Exception ignored) {}
-        kayit = null;
+        final AudioRecord k = kayit; final Thread t = is; kayit = null; is = null;
+        if (k == null) return;
+        new Thread(() -> { try { if (t != null) t.join(500); } catch (Exception ignored) {} try { k.stop(); } catch (Exception ignored) {} try { k.release(); } catch (Exception ignored) {} }).start();
     }
     void cal(String b64) {
         byte[] u; try { u = Base64.decode(b64, Base64.DEFAULT); } catch (Exception e) { return; }
         short[] s = new short[u.length];
         for (int i = 0; i < u.length; i++) s[i] = coz(u[i]);
-        AudioTrack t = calici();
+        AudioTrack t = calici(); if (t == null) return;
         t.write(s, 0, s.length, AudioTrack.WRITE_NON_BLOCKING);
     }
     void ton(String tur) {
