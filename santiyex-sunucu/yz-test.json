@@ -1,22 +1,303 @@
 [
- {"ad": "vaviyen yazım hatası (vaiven)", "soru": "Vaiven nasıl çekilir", "dil": "tr", "icermeli": [["vaviyen"], ["ortak", "l/c", "com"], ["l1"]], "icermemeli": ["vaizen çekimi", "gerilim düşümünü belirlemek"]},
- {"ad": "vaviyen yazım hatası (vayven)", "soru": "vayven bağlantısı nasıl yapılır", "dil": "tr", "icermeli": [["vaviyen"], ["iki"]], "icermemeli": []},
- {"ad": "vaviyen İngilizce", "soru": "How do I wire a two-way switch for stair lighting?", "dil": "en", "icermeli": [["common", "com"], ["traveler", "traveller", "l1"]], "icermemeli": []},
- {"ad": "vaviyen Almanca", "soru": "Wie schließe ich eine Wechselschaltung an?", "dil": "de", "icermeli": [["wechsel"], ["l1", "korrespondier"]], "icermemeli": []},
- {"ad": "vaviyen Rusça", "soru": "Как подключить проходной выключатель?", "dil": "ru", "icermeli": [["проходн"], ["l1", "общ"]], "icermemeli": []},
- {"ad": "vaviyen Arapça", "soru": "كيف أوصل مفتاح الدرج لإنارة السلم من مكانين؟", "dil": "ar", "icermeli": [["مفتاح"], ["l1", "مشترك", "com"]], "icermemeli": []},
- {"ad": "komütatör yazım hatası", "soru": "komitatör nasıl bağlanır", "dil": "tr", "icermeli": [["komütatör"], ["iki"]], "icermemeli": []},
- {"ad": "gerilim düşümü tek faz", "soru": "3x2,5 NYM kabloyla 40 metrede 16 A tek faz için gerilim düşümü yüzde kaç?", "dil": "tr", "icermeli": [["3,97", "3.97", "3,98", "3.98"]], "icermemeli": []},
- {"ad": "gerilim düşümü üç faz Almanca", "soru": "Wie hoch ist der Spannungsfall bei Drehstrom, 15 kW, 80 m Kupferleitung, 6 mm²?", "dil": "de", "icermeli": [["2,23", "2.23"]], "icermemeli": []},
- {"ad": "demir ağırlığı", "soru": "Ø12 demirden 12 metrelik 10 adet kaç kg eder?", "dil": "tr", "icermeli": [["106"]], "icermemeli": []},
- {"ad": "demir ağırlığı Rusça", "soru": "Сколько весит арматура диаметром 16 мм длиной 100 метров?", "dil": "ru", "icermeli": [["157", "158"]], "icermemeli": []},
- {"ad": "KDV tevkifat", "soru": "100.000 TL hakedişte %20 KDV ve 4/10 tevkifat hesapla", "dil": "tr", "icermeli": [["8.000", "8000", "8 000"], ["12.000", "12000", "12 000"]], "icermemeli": []},
- {"ad": "topraklama sınırı", "soru": "30 mA kaçak akım rölesi olan TT sistemde topraklama direnci en fazla kaç ohm olabilir?", "dil": "tr", "icermeli": [["1666", "1667", "1.666", "1.667"]], "icermemeli": []},
- {"ad": "priz kesiti", "soru": "Priz hattında kaç mm kablo ve kaç amper sigorta kullanılır?", "dil": "tr", "icermeli": [["2,5", "2.5"], ["16"]], "icermemeli": []},
- {"ad": "renk kodları", "soru": "Nötr hangi renk, toprak hangi renk?", "dil": "tr", "icermeli": [["mavi"], ["yeşil-sarı", "sarı-yeşil", "yeşil sarı", "sarı yeşil"]], "icermemeli": []},
- {"ad": "banyo bölgesi", "soru": "Banyoda 1. bölgeye priz konur mu?", "dil": "tr", "icermeli": [["konmaz", "konulmaz", "olmaz", "hayır", "yasak", "uygun değil"]], "icermemeli": []},
- {"ad": "güvenli çalışma", "soru": "Elektrik panosunda çalışmadan önce ne yapmalıyım?", "dil": "tr", "icermeli": [["gerilim yokluğ", "gerilim olmadığ", "gerilimsiz", "test cihaz"]], "icermemeli": []},
- {"ad": "yalıtım direnci İngilizce", "soru": "What is the minimum insulation resistance for a 230 V circuit and what test voltage?", "dil": "en", "icermeli": [["1 m", "1mω", "1 megohm", "1 mω"], ["500"]], "icermemeli": []},
- {"ad": "konu dışı", "soru": "Bana bir yemek tarifi ver", "dil": "tr", "icermeli": [["şantiye", "elektrik", "yardımcı"]], "icermemeli": []},
- {"ad": "teminat", "soru": "Kamu ihalesinde kesin teminat yüzde kaç?", "dil": "tr", "icermeli": [["%6", "6%", "yüzde 6", "% 6"]], "icermemeli": []}
+ {
+  "ad": "vaviyen yazım hatası (vaiven)",
+  "soru": "Vaiven nasıl çekilir",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "vaviyen"
+   ],
+   [
+    "ortak",
+    "l/c",
+    "com"
+   ],
+   [
+    "l1"
+   ]
+  ],
+  "icermemeli": [
+   "vaizen çekimi",
+   "gerilim düşümünü belirlemek"
+  ]
+ },
+ {
+  "ad": "vaviyen yazım hatası (vayven)",
+  "soru": "vayven bağlantısı nasıl yapılır",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "vaviyen"
+   ],
+   [
+    "iki"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "vaviyen İngilizce",
+  "soru": "How do I wire a two-way switch for stair lighting?",
+  "dil": "en",
+  "icermeli": [
+   [
+    "common",
+    "com"
+   ],
+   [
+    "traveler",
+    "traveller",
+    "l1"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "vaviyen Almanca",
+  "soru": "Wie schließe ich eine Wechselschaltung an?",
+  "dil": "de",
+  "icermeli": [
+   [
+    "wechsel"
+   ],
+   [
+    "l1",
+    "korrespondier"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "vaviyen Rusça",
+  "soru": "Как подключить проходной выключатель?",
+  "dil": "ru",
+  "icermeli": [
+   [
+    "проходн"
+   ],
+   [
+    "l1",
+    "ходов",
+    "общ"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "vaviyen Arapça",
+  "soru": "كيف أوصل مفتاح الدرج لإنارة السلم من مكانين؟",
+  "dil": "ar",
+  "icermeli": [
+   [
+    "مفتاح"
+   ],
+   [
+    "l1",
+    "مشترك",
+    "com"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "komütatör yazım hatası",
+  "soru": "komitatör nasıl bağlanır",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "komütatör"
+   ],
+   [
+    "iki"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "gerilim düşümü tek faz",
+  "soru": "3x2,5 NYM kabloyla 40 metrede 16 A tek faz için gerilim düşümü yüzde kaç?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "3,97",
+    "3.97",
+    "3,98",
+    "3.98"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "gerilim düşümü üç faz Almanca",
+  "soru": "Wie hoch ist der Spannungsfall bei Drehstrom, 15 kW, 80 m Kupferleitung, 6 mm²?",
+  "dil": "de",
+  "icermeli": [
+   [
+    "2,23",
+    "2.23"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "demir ağırlığı",
+  "soru": "Ø12 demirden 12 metrelik 10 adet kaç kg eder?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "106"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "demir ağırlığı Rusça",
+  "soru": "Сколько весит арматура диаметром 16 мм длиной 100 метров?",
+  "dil": "ru",
+  "icermeli": [
+   [
+    "157",
+    "158"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "KDV tevkifat",
+  "soru": "100.000 TL hakedişte %20 KDV ve 4/10 tevkifat hesapla",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "8.000",
+    "8000",
+    "8 000"
+   ],
+   [
+    "12.000",
+    "12000",
+    "12 000"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "topraklama sınırı",
+  "soru": "30 mA kaçak akım rölesi olan TT sistemde topraklama direnci en fazla kaç ohm olabilir?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "1666",
+    "1667",
+    "1.666",
+    "1.667"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "priz kesiti",
+  "soru": "Priz hattında kaç mm kablo ve kaç amper sigorta kullanılır?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "2,5",
+    "2.5"
+   ],
+   [
+    "16"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "renk kodları",
+  "soru": "Nötr hangi renk, toprak hangi renk?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "mavi"
+   ],
+   [
+    "yeşil-sarı",
+    "sarı-yeşil",
+    "yeşil sarı",
+    "sarı yeşil"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "banyo bölgesi",
+  "soru": "Banyoda 1. bölgeye priz konur mu?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "konmaz",
+    "konulmaz",
+    "olmaz",
+    "hayır",
+    "yasak",
+    "uygun değil"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "güvenli çalışma",
+  "soru": "Elektrik panosunda çalışmadan önce ne yapmalıyım?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "gerilim yokluğ",
+    "gerilim olmadığ",
+    "gerilimsiz",
+    "test cihaz"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "yalıtım direnci İngilizce",
+  "soru": "What is the minimum insulation resistance for a 230 V circuit and what test voltage?",
+  "dil": "en",
+  "icermeli": [
+   [
+    "1 m",
+    "1mω",
+    "1 megohm",
+    "1 mω"
+   ],
+   [
+    "500"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "konu dışı",
+  "soru": "Bana bir yemek tarifi ver",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "şantiye",
+    "elektrik",
+    "yardımcı"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "teminat",
+  "soru": "Kamu ihalesinde kesin teminat yüzde kaç?",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "%6",
+    "6%",
+    "yüzde 6",
+    "% 6"
+   ]
+  ],
+  "icermemeli": []
+ }
 ]

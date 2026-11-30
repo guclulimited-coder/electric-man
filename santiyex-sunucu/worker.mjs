@@ -347,7 +347,7 @@ export default {
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
         const soru = gecmis[gecmis.length - 1].content;
         if (!temiz(soru)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
-        if (await yzUygunsuz(env, soru)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
+        if (!terimler(soru).length && await yzUygunsuz(env, soru)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
         const baglam = metin(govde.baglam, 6000), konuSecim = metin(govde.konu, 20);
         const gorsel = typeof govde.gorsel === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(govde.gorsel) && govde.gorsel.length < 2_000_000 ? govde.gorsel : null;
         const kayit = {kim, paket, konu: konuSecim, giris: 0, cikis: 0, maliyet: 0, ms: 0, model: '', kontrol: '', hata: ''};
@@ -365,7 +365,7 @@ export default {
 - arama: sorunun Türkçe, düzgün yazılmış teknik karşılığı (ör. "vaiven nasıl çekilir" → "vaviyen anahtar bağlantısı nasıl yapılır").
 - Bilinen terim eşleşmeleri: ${ter.join(', ') || 'yok'}. "vaiven, vayven, vaizen, vaviyen" = vaviyen anahtar (iki yerden kumanda); "komitatör" = komütatör; "ara vaviyen" = permütatör.
 - anlasildi: soru teknik olarak tek anlama geliyorsa true; terim belirsizse ya da gereken bilgi eksikse false ve netlestirme alanına kullanıcının dilinde tek kısa soru yaz.
-- hesap: sayısal hesap gerekiyorsa uygun tür; girdiler_json: o hesabın girdileri JSON metni olarak. Türler ve girdiler: gerilim_dusumu {faz:1|3, P (W) veya I (A), L (m, tek yön), S (mm²), malzeme:"cu"|"al", cosfi}; kesit_secimi {faz, P veya I, L, sinir (%)}; akim {faz, P (W), cosfi}; guc {faz, I, cosfi}; kompanzasyon {P_kW, cos1, cos2}; topraklama_siniri {Ia_mA}; donati {cap_mm, uzunluk_m, adet}; beton {uzunluk_m, genislik_m, yukseklik_m, adet}; kdv_tevkifat {tutar, kdv, tevkifat_pay, tevkifat_payda}; sinir_deger {yaklasik_maliyet, teklifler:[...], N}. kW verilmişse W'ye çevir.
+- hesap: sayısal hesap gerekiyorsa uygun tür; girdiler_json: o hesabın girdileri JSON metni olarak. Türler ve girdiler: gerilim_dusumu {faz:1|3, P (W) veya I (A), L (m, tek yön), S (mm²), malzeme:"cu"|"al", cosfi}; kesit_secimi {faz, P veya I, L, sinir (%)}; akim {faz, P (W), cosfi}; guc {faz, I, cosfi}; kompanzasyon {P_kW, cos1, cos2}; topraklama_siniri {Ia_mA}; donati {cap_mm, uzunluk_m, adet}; beton {uzunluk_m, genislik_m, yukseklik_m, adet}; kdv_tevkifat {tutar, kdv, tevkifat_pay, tevkifat_payda}; sinir_deger {yaklasik_maliyet, teklifler:[...], N}. kW verilmişse W'ye çevir. Sayıları JSON'da binlik ayırıcı olmadan, ondalığı nokta ile yaz ("100.000 TL" → 100000, "2,5 mm²" → 2.5).
 - sema: bağlantı nasıl yapılır sorusunda uygun şema: adi (adi anahtar), komutator, vaviyen, aravaviyen, priz, kacak (kaçak akım rölesi), yildizucgen.
 - konu: kullanıcı ${konuSecim ? '"' + konuSecim + '" konusunu seçti' : 'konu seçmedi'}.`,
               mesajlar: [{role: 'user', content: gecmis.slice(-3).map(m => (m.role === 'user' ? 'Kullanıcı: ' : 'Asistan: ') + m.content.slice(0, 600)).join('\n')}]}));
@@ -384,8 +384,8 @@ KESİN KURALLAR:
 2) Hesap sonucu verildiyse sayıları aynen kullan, kendin yeniden hesaplama; formülü ve girdileri göster.
 3) Soru belirsizse ya da terim anlaşılmadıysa cevap verme; tek kısa soru sorarak netleştir.
 4) Bağlantı sorularında adım adım bağlantıyı, gereken malzemeyi ve güvenlik uyarısını (enerjiyi kes, gerilim yokluğunu ölç, ehil kişi) yaz.${sema ? ` Cevabın sonuna [[SEMA:${sema}]] etiketini koy; uygulama bağlantı şemasını çizer.` : ''}
-5) Cevabın sonunda "Kaynak:" satırında kullandığın kartların kaynaklarını yaz.
-6) Kullanıcı hangi dilde yazdıysa o dilde cevap ver (uygulama dili: ${metin(govde.dil, 5) || 'tr'}). Yazım hatalarını ve şantiye dilini anla ama cevapta doğru terimi kullan (ör. "vaviyen").
+5) Cevabın sonunda "Kaynak:" satırında kullandığın kartların kaynak adlarını yaz ("Kart 1" gibi iç numaraları yazma).
+6) Kullanıcı hangi dilde yazdıysa o dilde cevap ver (uygulama dili: ${metin(govde.dil, 5) || 'tr'}). Yazım hatalarını ve şantiye dilini anla ama cevapta doğru terimi kullan (ör. "vaviyen"). Türkçe dışındaki cevaplarda o dilin teknik terimini kullan: vaviyen = EN two-way switch, DE Wechselschalter/Wechselschaltung, RU проходной выключатель, AR مفتاح درج (ثنائي الاتجاه); ara vaviyen = EN intermediate switch, DE Kreuzschalter, RU перекрёстный выключатель; komütatör = EN double (two-gang) switch, DE Serienschalter, RU двухклавишный выключатель.
 7) Kısa ve uygulanabilir yaz; gereksiz giriş cümlesi kurma.
 8) Uygulama araçları: [[ARAC:kesif]] projeden keşif, [[ARAC:hazirkesif]] hazır keşiften fiyat, [[ARAC:incele]] klasör incelemesi, [[ARAC:teklif]] teklif, [[ARAC:santiye]] şantiye ve hakediş. Yalnız doğrudan işe yarayacaksa en sona en çok bir tane ekle.
 ${an.anlasildi === false && an.netlestirme ? `\nBU SORU BELİRSİZ: yalnız şu netleştirme sorusunu (kullanıcının dilinde) sor ve kısa bir olası anlam öner: "${String(an.netlestirme).slice(0, 200)}"` : ''}

@@ -5,7 +5,7 @@ import {sinirDeger} from './sinir.mjs';
 const K = {cu: 56, al: 35};
 const STD_KESIT = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240];
 const y = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
-const sayi = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
+const sayi = v => { if (typeof v === 'number') return isFinite(v) ? v : null; let t = String(v ?? '').trim().replace(/\s/g, ''); if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, ''); const n = parseFloat(t.replace(',', '.')); return isFinite(n) ? n : null; };
 
 export const HESAPLAR = {
   // P (W) veya I (A), L (m, tek yön), S (mm²), faz 1/3, malzeme cu/al, cosfi
