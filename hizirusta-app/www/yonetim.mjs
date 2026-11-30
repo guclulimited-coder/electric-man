@@ -22,7 +22,7 @@ export function kur({ekran, toast, kacis, api, geri}){
         <h3 style="margin:12px 0 4px">İkinci kontrol</h3>${tablo(['Sonuç', 'Adet'], (v.kontrol || []).map(k => [kacis(String(k.kontrol).slice(0, 40)), k.n]))}</div>
       <div class="kart"><h2>Sınırlar ve modeller</h2>
         <div class="satir"><div><label>Ücretsiz günlük soru</label><input id="yU" type="number" value="${A.ucretsiz_gun}"></div><div><label>VIP aylık gelişmiş soru</label><input id="yV" type="number" value="${A.vip_gelismis_ay}"></div></div>
-        <div class="satir"><div><label>VIP günlük üst sınır</label><input id="yG" type="number" value="${A.vip_gun_ust}"></div><div><label>Dolar kuru (maliyet)</label><input id="yK" type="number" step="any" value="${A.kur_usd}"></div></div>
+        <div class="satir"><div><label>VIP günlük üst sınır (0 = yok)</label><input id="yG" type="number" value="${A.vip_gun_ust}"></div><div><label>Dolar kuru (maliyet)</label><input id="yK" type="number" step="any" value="${A.kur_usd}"></div></div>
         <label>Temel model (ücretsiz ve VIP aşımı)</label><input id="yT" value="${kacis(A.temel_model)}">
         <label>Gelişmiş model (VIP)</label><input id="yM" value="${kacis(A.gelismis_model)}" list="yML"><datalist id="yML"><option value="claude-haiku-5-5"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"></datalist>
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="yC" style="width:auto" ${+A.kontrol ? 'checked' : ''}> Elektrik ve güvenlik cevaplarında ikinci kontrol</label>

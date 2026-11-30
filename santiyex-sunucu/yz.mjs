@@ -5,7 +5,7 @@
 export const VARSAYILAN = {
   ucretsiz_gun: 5,            // ücretsiz kullanıcıya günlük soru
   vip_gelismis_ay: 500,       // VIP'e aylık gelişmiş model sorusu; sonra temel modelle devam
-  vip_gun_ust: 200,           // VIP günlük üst sınır (kötüye kullanıma karşı)
+  vip_gun_ust: 0,             // VIP günlük üst sınır (0 = yok; VIP yalnız aylık sınırla, isterse 500'ü bir günde kullanır)
   temel_model: '@cf/openai/gpt-oss-120b',
   temel_yedek: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   analiz_model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',

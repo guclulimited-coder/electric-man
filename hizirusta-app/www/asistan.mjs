@@ -1,7 +1,7 @@
 // SantiyeX — "Mühendise sor" (29 Kasım 2026): elektrik ve inşaat mühendisi gibi sohbet eden yapay zekâ.
 // Fotoğraf gönderilebilir (pano, tesisat, tutanak, çizim); proje eklenince çizimden sayılan semboller ve hat uzunlukları mühendise gider.
 // Cevaptaki [[ARAC:…]] etiketleri uygulama araçlarına düğme olur: keşif, hazır keşif, klasör incelemesi, teklif, şantiye, PDF.
-// Sohbet telefonda saklanır; yalnız son mesajlar cevap için sunucuya gönderilir. Ücretsiz kullanıcıya günde 3 soru, VIP Paket'te sınırsız.
+// Sohbet telefonda saklanır; yalnız son mesajlar cevap için sunucuya gönderilir. Ücretsiz kullanıcıya günde 5 soru; VIP Paket'te günlük sınır yok, ayda 500 gelişmiş soru (sonrası temel modelle devam).
 import {SUNUCU} from './topluluk.mjs';
 import {semalariAyikla} from './sema.mjs';
 

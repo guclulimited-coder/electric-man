@@ -349,9 +349,9 @@ export default {
         const gun = new Date().toISOString().slice(0, 10), ay = gun.slice(0, 7);
         const say = async (donem, tur) => ((await env.DB.prepare('SELECT sayi FROM yz_sayac WHERE kim = ? AND donem = ? AND tur = ?').bind(kim, donem, tur).first()) || {}).sayi || 0;
         const gunluk = await say(gun, 'gun'), aylikGel = await say(ay, 'gelismis');
-        if (!await sinirla(env, 'asistanip:' + ip, [400, 86400])) return hata('Bu ağdan bugün çok soru soruldu; yarın tekrar deneyin', 429);
+        if (!await sinirla(env, 'asistanip:' + ip, [paket === 'vip' ? 1500 : 400, 86400])) return hata('Bu ağdan bugün çok soru soruldu; yarın tekrar deneyin', 429);
         if (paket === 'ucretsiz' && gunluk >= +A.ucretsiz_gun) return json({hata: `Bugünkü ${A.ucretsiz_gun} ücretsiz soru hakkın doldu. VIP Paket'te ayda ${A.vip_gelismis_ay} gelişmiş soru ve sınırsıza yakın temel soru var.`, sinir: true, kalan: {gun: 0}}, 429);
-        if (paket === 'vip' && gunluk >= +A.vip_gun_ust) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
+        if (paket === 'vip' && +A.vip_gun_ust > 0 && gunluk >= +A.vip_gun_ust) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
         const gelismis = paket === 'vip' && aylikGel < +A.vip_gelismis_ay && !!env.ANTHROPIC_KEY && String(A.gelismis_model || '').startsWith('claude');
         const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-8).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
         while (gecmis.length && gecmis[0].role !== 'user') gecmis.shift();
