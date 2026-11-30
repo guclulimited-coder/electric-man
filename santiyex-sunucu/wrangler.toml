@@ -13,3 +13,11 @@ database_id = "VERITABANI_KIMLIGI"
 
 [ai]
 binding = "AI"
+
+[[durable_objects.bindings]]
+name = "KANAL"
+class_name = "Kanal"
+
+[[migrations]]
+tag = "telsiz-v1"
+new_sqlite_classes = ["Kanal"]

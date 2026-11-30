@@ -1,4 +1,5 @@
 import {sinirDeger} from './sinir.mjs';
+export {Kanal} from './telsiz.mjs';
 import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
 import {HESAPLAR, hesapla} from './hesap.mjs';
 import {ayarlar, calistir, jsonAyikla} from './yz.mjs';
@@ -88,6 +89,8 @@ const yer = n => Array(n).fill('?').join(',');
 export default {
   async fetch(req, env){
     if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
+    { const t = new URL(req.url).pathname.match(/^\/telsiz\/([A-Za-z0-9-]{6,40})$/); // telsiz kanalı (WebSocket)
+      if (t){ if (!env.KANAL) return new Response('telsiz yok', {status: 503}); return env.KANAL.get(env.KANAL.idFromName(t[1].toUpperCase())).fetch(req); } }
     const url = new URL(req.url), yol = url.pathname.replace(/\/+$/, ''), q = url.searchParams, M = req.method;
     let govde = {}; if (M === 'POST' || M === 'PUT') { try { govde = await req.json(); } catch(e){ govde = {}; } }
     try {

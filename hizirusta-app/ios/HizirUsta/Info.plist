@@ -22,6 +22,7 @@
 	<key>HUAdInterstitial</key><string>$(HU_AD_INTERSTITIAL_IOS)</string>
 	<key>HUAdRewarded</key><string>$(HU_AD_REWARDED_IOS)</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Konumla puantajda işçinin şantiyede olduğunu doğrulamak için kullanılır. Konum yalnızca telefonunda saklanır.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Telsizde (bas-konuş) ekibinle sesli konuşmak için kullanılır. Ses yalnız sen düğmeye basılı tutarken gönderilir.</string>
 	<key>NSCameraUsageDescription</key><string>Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
 	<key>NSUserTrackingUsageDescription</key><string>Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.</string>

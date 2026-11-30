@@ -119,6 +119,10 @@ struct AppView: UIViewRepresentable {
             let root = view?.window?.rootViewController
             switch action {
             case "adtest": replyHandler(["on": ads.toggleTestPhone()], nil)
+            case "telsizMikrofon": TelsizSes.shared.web = view; TelsizSes.shared.mikrofon(ac: body["ac"] as? Bool ?? false, cevap: replyHandler)
+            case "telsizCal": TelsizSes.shared.cal(body["veri"] as? String ?? ""); replyHandler(["ok": true], nil)
+            case "telsizTon": TelsizSes.shared.ton(body["tur"] as? String ?? ""); replyHandler(["ok": true], nil)
+            case "telsizHoparlor": TelsizSes.shared.hoparlorAyarla(body["ac"] as? Bool ?? true); replyHandler(["ok": true], nil)
             case "ad":
                 guard let root = root else { replyHandler(nil, "SCREEN_UNAVAILABLE"); return }
                 ads.show(kind: body["kind"] as? String ?? "", from: root, reply: replyHandler)

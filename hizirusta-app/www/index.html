@@ -130,6 +130,7 @@ import * as FIN from './finans.mjs';
 import * as KNM from './konum.mjs';
 import * as TPL from './topluluk.mjs';
 import * as ASI from './asistan.mjs';
+import * as TLZ from './telsiz.mjs';
 import * as ARA from './araclar.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
@@ -546,6 +547,7 @@ const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () =
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
+const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme)});
 const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {
   kesif: () => { toast('Projenin ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); }, hazirkesif: () => PR.hazirKesif(),
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
@@ -628,7 +630,7 @@ const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
   ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Şantiye forumu'], ['ilan', '👷', 'İş ilanları'],
-  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
+  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['telsiz', '📻', 'Telsiz (bas-konuş)'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
   ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
   if (k === 'projeler') return projeEkrani();
@@ -647,6 +649,7 @@ function kutuAc(k){
   if (k === 'ihale') return TP.ihale();
   if (k === 'profil') return TP.profil();
   if (k === 'asistan') return AST.ac();
+  if (k === 'telsiz') return TEL.ac();
   if (k === 'lazer') return ARC.lazer();
   if (k === 'market') return ARC.market();
 }

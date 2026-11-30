@@ -72,6 +72,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private ValueCallback<Uri[]> fileCb;
     private Uri cameraUri;
     ActivityResultLauncher<String[]> konumLauncher; Runnable konumBekleyen;
+    ActivityResultLauncher<String[]> micLauncher; Runnable micBekleyen; TelsizSes telsiz;
     private ActivityResultLauncher<Intent> pickLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
 
@@ -84,6 +85,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         billing = new BillingManager(this);
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
 
+        micLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = micBekleyen; micBekleyen = null; if (k != null) k.run(); });
         konumLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = konumBekleyen; konumBekleyen = null; if (k != null) k.run(); });
         pickLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
             ValueCallback<Uri[]> cb = fileCb; fileCb = null;
@@ -242,6 +244,17 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             final int rid = id;
             switch (m.optString("action")) {
                 case "ad": ads.show(m.optString("kind"), (err, data) -> reply(proxy, rid, err, data)); return;
+                case "telsizMikrofon": { final boolean ac = m.optBoolean("ac"); main.post(() -> {
+                    if (telsiz == null) telsiz = new TelsizSes(this, web);
+                    if (!ac) { telsiz.durdur(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                    Runnable dene = () -> { boolean izin = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                        if (!izin) { reply(proxy, rid, null, telsizHata("Mikrofon izni verilmedi; Ayarlar > Uygulamalar > SantiyeX > İzinler")); return; }
+                        boolean ok = telsiz.baslat(); reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata("Mikrofon açılamadı")); };
+                    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) dene.run();
+                    else { micBekleyen = dene; micLauncher.launch(new String[]{android.Manifest.permission.RECORD_AUDIO}); } }); return; }
+                case "telsizCal": { final String v = m.optString("veri"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.cal(v); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "telsizTon": { final String t = m.optString("tur"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.ton(t); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "telsizHoparlor": { final boolean ac = m.optBoolean("ac", true); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.hoparlorAyarla(ac); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "adtest": { boolean on = ads.toggleTestPhone(); reply(proxy, rid, null, new JSONObject().put("on", on)); return; }
                 case "subscribe": billing.subscribe(this, m.optString("id"), (err, data) -> reply(proxy, rid, err, data)); return;
                 case "subStatus": billing.status(m.optString("id"), (err, data) -> reply(proxy, rid, err, data)); return;
@@ -266,6 +279,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
+    static org.json.JSONObject telsizHata(String h) { try { return new org.json.JSONObject().put("ok", false).put("hata", h); } catch (Exception e) { return new org.json.JSONObject(); } }
     void reply(JavaScriptReplyProxy proxy, int id, String error, Object data) {
         if (id == 0) return;
         main.post(() -> {
