@@ -1,6 +1,10 @@
 name: HizirUsta emulator test
 on:
   workflow_dispatch:
+    inputs:
+      betik:
+        description: 'Deneme betiği (.github/scripts altında)'
+        default: 'hizirusta-test.sh'
   push:
     branches: [main]
     paths: ['.github/scripts/hizirusta-test.sh']
@@ -40,7 +44,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/hizirusta-test.sh
+          script: bash .github/scripts/${{ github.event.inputs.betik || 'hizirusta-test.sh' }}
       - name: Sonuçları hizirusta-test dalına koy
         if: always()
         run: |
