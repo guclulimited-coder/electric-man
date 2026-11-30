@@ -4,6 +4,7 @@
 // Sohbet telefonda saklanır; yalnız son mesajlar cevap için sunucuya gönderilir. Ücretsiz kullanıcıya günde 5 soru; VIP Paket'te günlük sınır yok, ayda 500 gelişmiş soru (sonrası temel modelle devam).
 import {SUNUCU} from './topluluk.mjs';
 import {semalariAyikla} from './sema.mjs';
+import {mdHtml} from './md.mjs';
 
 const ORNEK = ['3x2,5 NYM kabloyla 40 metrede 16 A için gerilim düşümü nedir?', 'Topraklama direnci kaç ohm olmalı?', '100 m² daire için kaç priz ve aydınlatma sortisi gerekir?', 'Hakedişte %20 KDV ve 2/10 tevkifat nasıl hesaplanır?', 'Sınır değerin altında kalırsam aşırı düşük teklif açıklamasında ne vermeliyim?'];
 const KONU = [['', 'Genel'], ['elektrik', 'Elektrik'], ['insaat', 'İnşaat'], ['mekanik', 'Mekanik'], ['mimari', 'Mimari'], ['isg', 'İSG'], ['hakedis', 'Hakediş'], ['ihale', 'İhale'], ['finans', 'Finans']];
@@ -27,7 +28,7 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
       <p class="alt-baslik" style="margin:6px 0 0">Elektrik ve inşaat sorularını sor, fotoğraf gönder, projeni ekle: mühendis yorumlar, hesaplar, kontrol eder, öneride bulunur. Cevaplar yol göstericidir; can güvenliği gerektiren işlerde ölçüm yap ve ehil kişiye danış.</p>
         <div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px">${KONU.map(([k, a]) => `<button class="dugme ${depo.al('mhKonu', '') === k ? '' : 'ikincil'}" data-konu="${k}" style="padding:6px 10px;font-size:13px;white-space:nowrap">${a}</button>`).join('')}</div></div>
       <div id="aL">${G.length ? G.map((m, i) => m.rol === 'asistan'
-        ? `<div class="kart" style="padding:10px 12px"><div style="font-size:14px;line-height:1.5">${bicim(m.metin)}</div>${semalariAyikla(m.metin).semalar.map(h => `<div style="margin-top:10px" translate="no">${h}</div>`).join('')}${m.gelismis ? '<div class="not" style="margin:6px 0 0;font-size:11px">✦ Gelişmiş mühendis</div>' : ''}
+        ? `<div class="kart" style="padding:10px 12px"><div class="md" style="font-size:14px;line-height:1.55">${mdHtml(m.metin)}</div>${m.gelismis ? '<div class="not" style="margin:6px 0 0;font-size:11px">✦ Gelişmiş mühendis</div>' : ''}
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${aracBul(m.metin).filter(k => k !== 'pdf').map(k => `<button class="dugme ikincil" data-arac="${k}" style="padding:6px 10px;font-size:13px">${ARAC[k]}</button>`).join('')}
             <button class="dugme ikincil" data-pdf="${i}" style="padding:6px 10px;font-size:13px">📄 PDF</button>${m.puan ? `<span class="not" style="align-self:center;margin:0">${m.puan > 0 ? '👍' : '👎'} Teşekkürler</span>` : `<button class="dugme ikincil" data-pu="${i}:1" style="padding:6px 10px">👍</button><button class="dugme ikincil" data-pu="${i}:-1" style="padding:6px 10px">👎</button>`}</div></div>`
         : `<div class="kart" style="padding:10px 12px;background:#fff3df;border-color:#ffd9a0;margin-left:36px">${m.foto ? `<img src="${m.foto}" style="max-width:100%;max-height:180px;border-radius:8px;display:block;margin-bottom:6px">` : ''}${m.proje ? `<div class="not" style="margin:0 0 4px">📐 ${kacis(m.proje)}</div>` : ''}<div style="font-size:14px;line-height:1.5" translate="no">${bicim(m.metin)}</div></div>`).join('')
@@ -91,7 +92,7 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
     const G = gecmis(), m = G[i]; if (!m) return; const s = G[i - 1];
     const f = depo.al('firma', {});
     document.getElementById('belge').innerHTML = `<div class="bas"><div>${f.logo ? `<img src="${f.logo}" alt="">` : ''}<h2 style="margin:6px 0 0">${kacis(f.ad || '')}</h2></div><div style="text-align:right"><h1 style="margin:0;font-size:18pt">Mühendis görüşü</h1><div>${new Date().toLocaleDateString('tr-TR')}</div></div></div>
-      ${s && s.rol !== 'asistan' ? `<h3>Soru</h3><p>${bicim(s.metin)}</p>${s.foto ? `<img src="${s.foto}" style="max-width:60%;max-height:240px">` : ''}` : ''}<h3>Cevap</h3><div style="line-height:1.5">${bicim(m.metin)}</div>${semalariAyikla(m.metin).semalar.join('')}
+      ${s && s.rol !== 'asistan' ? `<h3>Soru</h3><p>${bicim(s.metin)}</p>${s.foto ? `<img src="${s.foto}" style="max-width:60%;max-height:240px">` : ''}` : ''}<h3>Cevap</h3><div style="line-height:1.5">${mdHtml(m.metin)}</div>
       <p style="margin-top:24px;font-size:9pt;color:#666">SantiyeX yapay zekâ mühendisi tarafından hazırlanmıştır; yol göstericidir. Uygulamadan önce ölçüm ve yetkili kişi kontrolü gerekir.</p>`;
     setTimeout(() => yazdir('Mühendis görüşü'), 80);
   }
