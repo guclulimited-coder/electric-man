@@ -26,6 +26,7 @@ jobs:
               r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, method=m, data=None if b is None else json.dumps(b).encode(), headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
               try:
                   with urllib.request.urlopen(r, timeout=60) as x: t = x.read(); return json.loads(t) if t else {}
+              except urllib.error.HTTPError as e: print('::error::', m, p, e.code, e.read().decode()[:500]); raise
           for bid in ['com.tusneldax.hizirusta', 'com.tusneldax.electricman', 'com.tusneldax.electrichunter']:
               d = api('GET', f'/v1/apps?filter[bundleId]={bid}')['data']
               if not d: print('::notice::', bid, 'yok'); continue
