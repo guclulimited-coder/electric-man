@@ -4,7 +4,10 @@ on:
     inputs:
       hesap:
         description: 'Uygulamadaki hesap kimliği (Firmam > Hesap kimliği)'
-        required: true
+        required: false
+      tel_ozet:
+        description: 'Ya da mesleki profildeki telefonun son 10 hanesinin SHA-256 özeti'
+        required: false
 permissions:
   contents: read
 jobs:
@@ -15,7 +18,8 @@ jobs:
         env:
           T: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
           H: ${{ github.event.inputs.hesap }}
+          O: ${{ github.event.inputs.tel_ozet }}
         run: |
           K=$(printf %s "ihale:$T" | sha256sum | cut -c1-48)
-          r=$(curl -s -X POST -H 'Content-Type: application/json' -H "X-Ihale: $K" -d "{\"id\":\"$(echo "$H" | tr -cd 'A-Za-z0-9_-')\"}" https://santiyex-api.guclu-limited.workers.dev/yonetim/yonetici)
+          r=$(curl -s -X POST -H 'Content-Type: application/json' -H "X-Ihale: $K" -d "{\"id\":\"$(echo "$H" | tr -cd 'A-Za-z0-9_-')\",\"tel_ozet\":\"$(echo "$O" | tr -cd 'a-f0-9')\"}" https://santiyex-api.guclu-limited.workers.dev/yonetim/yonetici)
           echo "::notice::$r"

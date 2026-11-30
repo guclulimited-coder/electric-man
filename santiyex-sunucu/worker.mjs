@@ -437,8 +437,13 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
       if (yol.startsWith('/yonetim/')){
         if (yol === '/yonetim/yonetici' && M === 'POST'){ // GitHub iş akışından yönetici ekleme (sistem anahtarıyla)
           if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
-          const A0 = await ayarlar(env), L = Array.isArray(A0.yoneticiler) ? A0.yoneticiler : [], id = metin(govde.id, 40);
-          if (!await env.DB.prepare('SELECT id FROM kullanici WHERE id = ?').bind(id).first()) return hata('Hesap bulunamadı', 404);
+          const A0 = await ayarlar(env), L = Array.isArray(A0.yoneticiler) ? A0.yoneticiler : [];
+          let id = metin(govde.id, 40);
+          if (!id && /^[0-9a-f]{64}$/.test(govde.tel_ozet || '')){ // mesleki profildeki telefonla bul (telefon açık yazılmaz, özeti gelir)
+            const { results } = await env.DB.prepare("SELECT id, tel FROM kullanici WHERE tel != '' ORDER BY son DESC LIMIT 5000").all();
+            for (const r of results){ const t = String(r.tel).replace(/\D/g, '').slice(-10); if (t.length === 10 && [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('') === govde.tel_ozet){ id = r.id; break; } }
+          }
+          if (!id || !await env.DB.prepare('SELECT id FROM kullanici WHERE id = ?').bind(id).first()) return hata('Hesap bulunamadı', 404);
           const yeni = [...new Set([...L, id])];
           await env.DB.prepare('INSERT INTO ayar (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').bind('yoneticiler', JSON.stringify(yeni)).run();
           return json({yoneticiler: yeni.length});
