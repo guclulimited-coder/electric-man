@@ -122,6 +122,11 @@ struct AppView: UIViewRepresentable {
             case "telsizMikrofon": TelsizSes.shared.web = view; TelsizSes.shared.mikrofon(ac: body["ac"] as? Bool ?? false, cevap: replyHandler)
             case "telsizCal": TelsizSes.shared.cal(body["veri"] as? String ?? ""); replyHandler(["ok": true], nil)
             case "telsizTon": TelsizSes.shared.ton(body["tur"] as? String ?? ""); replyHandler(["ok": true], nil)
+            case "yerelSunucu": YerelTelsiz.shared.web = view; TelsizSes.shared.web = view; YerelTelsiz.shared.sunucu(ad: body["ad"] as? String ?? "SantiyeX", cevap: replyHandler)
+            case "yerelAra": YerelTelsiz.shared.web = view; YerelTelsiz.shared.ara(cevap: replyHandler)
+            case "yerelBaglan": YerelTelsiz.shared.web = view; TelsizSes.shared.web = view; YerelTelsiz.shared.baglan(ad: body["ad"] as? String ?? "", cevap: replyHandler)
+            case "yerelGonder": YerelTelsiz.shared.gonder(tip: body["tip"] as? Int ?? 0, veri: Data(base64Encoded: body["veri"] as? String ?? "") ?? Data()); replyHandler(["ok": true], nil)
+            case "yerelKapat": YerelTelsiz.shared.kapat(); replyHandler(["ok": true], nil)
             case "telsizHoparlor": TelsizSes.shared.hoparlorAyarla(body["ac"] as? Bool ?? true); replyHandler(["ok": true], nil)
             case "ad":
                 guard let root = root else { replyHandler(nil, "SCREEN_UNAVAILABLE"); return }

@@ -72,7 +72,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private ValueCallback<Uri[]> fileCb;
     private Uri cameraUri;
     ActivityResultLauncher<String[]> konumLauncher; Runnable konumBekleyen;
-    ActivityResultLauncher<String[]> micLauncher; Runnable micBekleyen; TelsizSes telsiz;
+    ActivityResultLauncher<String[]> micLauncher; Runnable micBekleyen; TelsizSes telsiz; YerelTelsiz yerel;
     private ActivityResultLauncher<Intent> pickLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
 
@@ -252,6 +252,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                         boolean ok = telsiz.baslat(); reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata("Mikrofon açılamadı")); };
                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) dene.run();
                     else { micBekleyen = dene; micLauncher.launch(new String[]{android.Manifest.permission.RECORD_AUDIO}); } }); return; }
+                case "yerelSunucu": { final String ad = m.optString("ad", "SantiyeX"); main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.sunucu(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
+                case "yerelAra": main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.ara((ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("liste", v) : telsizHata(h))); }); return;
+                case "yerelBaglan": { final String ad = m.optString("ad"); main.post(() -> { if (yerel == null) yerel = new YerelTelsiz(this, web); yerel.baglan(ad, (ok, h, v) -> reply(proxy, rid, null, ok ? jsonOf("ok", true) : telsizHata(h))); }); return; }
+                case "yerelGonder": { if (yerel != null) { byte[] v; try { v = android.util.Base64.decode(m.optString("veri"), android.util.Base64.DEFAULT); } catch (Exception e) { v = new byte[0]; } yerel.gonder(m.optInt("tip"), v); } reply(proxy, rid, null, jsonOf("ok", true)); return; }
+                case "yerelKapat": { if (yerel != null) yerel.kapat(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "telsizCal": { final String v = m.optString("veri"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.cal(v); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "telsizTon": { final String t = m.optString("tur"); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.ton(t); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "telsizHoparlor": { final boolean ac = m.optBoolean("ac", true); main.post(() -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.hoparlorAyarla(ac); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
