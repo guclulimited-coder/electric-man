@@ -37,6 +37,7 @@ jobs:
           wrangler deploy 2>&1 | tee yayin.log
           URL=$(grep -o 'https://[a-z0-9.-]*workers.dev' yayin.log | head -1); echo "Adres: $URL"
           Y=$(openssl rand -hex 16); echo "$Y" | wrangler secret put YONETICI >/dev/null
+          printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48 | tr -d "\n" | wrangler secret put IHALE_ANAHTAR >/dev/null  # ihale-aktar iş akışıyla aynı türetme
           sleep 8
           curl -s "$URL/saglik"; echo
           curl -s -X POST -H "X-Yonetici: $Y" "$URL/ihale/yenile"; echo

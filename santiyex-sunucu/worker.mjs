@@ -293,6 +293,25 @@ export default {
         await env.DB.batch(tek.map((t, i) => env.DB.prepare('INSERT INTO ihale_teklif (sonuc, sira, firma, teklif) VALUES (?, ?, ?, ?)').bind(sid, i + 1, t.firma, t.teklif)));
         return json({id: sid, sd});
       }
+      if (yol === '/ihale/toplu' && M === 'POST'){ // resmî ve herkese açık kaynaklardan (EKAP sonuç ilanı, TOKİ açık oturum) toplanan sonuçlar; yalnız sistem anahtarıyla
+        if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
+        const L = (Array.isArray(govde.ihaleler) ? govde.ihaleler : []).slice(0, 300); let eklenen = 0, guncel = 0;
+        for (const x of L){
+          const ikn = metin(x.ikn, 30), ad = metin(x.ad, 300); if (!ad) continue;
+          let ih = ikn ? await env.DB.prepare('SELECT id FROM ihale WHERE ikn = ?').bind(ikn).first() : null;
+          const id = ih ? ih.id : ('ac-' + (ikn || ad).replace(/[^\w]+/g, '-').slice(0, 30) + '-' + (await ozet(ikn + ad)).slice(0, 6));
+          if (!ih) await env.DB.prepare('INSERT OR IGNORE INTO ihale (id, ikn, ad, idare, il, tur, usul, durum, tarih, kaynak, url, eklendi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(id, ikn, ad, metin(x.idare, 200), metin(x.il, 40), metin(x.tur, 40) || 'Yapım İşi', metin(x.usul, 60), 'Sonuçlandı', metin(x.tarih, 20), metin(x.kaynak, 60) || 'Resmî kaynak', metin(x.url, 300), simdi()).run();
+          const tek = (Array.isArray(x.teklifler) ? x.teklifler : []).slice(0, 300).map(t => ({firma: firmaAd(t.firma), teklif: Math.round((+t.teklif || 0) * 100) / 100})).filter(t => t.firma && t.teklif > 0).sort((a, b) => a.teklif - b.teklif);
+          const ym = +x.ym || 0, n = [1, 1.2].includes(+x.n) ? +x.n : 1, sd = ym && tek.length > 1 ? sinirDeger(tek.map(t => t.teklif), ym, n) : null;
+          const eski = await env.DB.prepare("SELECT id FROM ihale_sonuc WHERE ihale = ? AND kid = 'sistem'").bind(id).first();
+          if (eski){ await env.DB.batch([env.DB.prepare('DELETE FROM ihale_teklif WHERE sonuc = ?').bind(eski.id), env.DB.prepare('DELETE FROM ihale_sonuc WHERE id = ?').bind(eski.id)]); guncel++; } else eklenen++;
+          const r = await env.DB.prepare('INSERT INTO ihale_sonuc (ihale, kid, ym, n, sd, kazanan, bedel, sayi, aciklama, zaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(id, 'sistem', ym || null, n, sd, firmaAd(x.kazanan), +x.bedel || null, +x.sayi || tek.length, metin(('Kaynak: ' + (x.kaynak || 'resmî ilan')) + (x.url ? ' · ' + x.url : ''), 500), simdi()).run();
+          if (tek.length) await env.DB.batch(tek.map((t, i) => env.DB.prepare('INSERT INTO ihale_teklif (sonuc, sira, firma, teklif) VALUES (?, ?, ?, ?)').bind(r.meta.last_row_id, i + 1, t.firma, t.teklif)));
+        }
+        return json({eklenen, guncel});
+      }
       if ((m = yol.match(/^\/sonuc\/(\d+)$/)) && M === 'DELETE'){ // kendi girdiği sonucu siler
         if (!k) return hata('Giriş gerekli', 401);
         const r = await env.DB.prepare('SELECT id FROM ihale_sonuc WHERE id = ? AND kid = ?').bind(+m[1], k.id).first(); if (!r) return hata('Bulunamadı', 404);
