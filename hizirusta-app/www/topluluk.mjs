@@ -6,7 +6,7 @@ const KAT = [['elektrik', 'Elektrik'], ['mekanik', 'Mekanik tesisat'], ['insaat'
 const ILAN = [['eleman', 'Eleman arıyorum'], ['is', 'İş arıyorum'], ['taseron', 'Taşeron arıyorum'], ['kiralik', 'Ekip ve makine kiralık']];
 const MESLEK = ['Elektrikçi', 'Elektrik mühendisi', 'Mekanik tesisatçı', 'Makine mühendisi', 'İnşaat mühendisi', 'Mimar', 'Şantiye şefi', 'Formen', 'Kalıpçı', 'Demirci', 'Duvarcı', 'Sıvacı', 'Seramikçi', 'Boyacı', 'Alçıpancı', 'Kaynakçı', 'Operatör', 'Müteahhit', 'Ofis çalışanı', 'Diğer'];
 
-export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, geri, yazdir}){
+export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, geri, yazdir, telsizAc}){
   const $ = s => ekran.querySelector(s);
   const zaman = t => { const d = (Date.now() - t) / 1000; return d < 3600 ? Math.max(1, Math.round(d / 60)) + ' dk önce' : d < 86400 ? Math.round(d / 3600) + ' saat önce' : new Date(t).toLocaleDateString('tr-TR'); };
   const satirSonu = s => kacis(s).replace(/\n/g, '<br>');
@@ -374,6 +374,59 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
+  /* ---------- Arkadaşlarım ve davet ---------- */
+  const paylasMetin = async m => { try { if (navigator.share){ await navigator.share({text: m}); return; } } catch(e){ if (e && e.name === 'AbortError') return; } open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'); };
+  const INDIR = 'https://electricman.tusneldax.com/hizirusta/';
+  async function arkadasEkle(veri){ // {hedef} ya da {kod}
+    const v = await api('/arkadas', {yontem: 'POST', govde: veri});
+    toast(v.zaten ? 'Zaten arkadaşsınız' : v.durum === 'kabul' ? 'Arkadaş eklendi ✓' : 'Arkadaşlık isteği gönderildi'); return v;
+  }
+  async function arkadaslar(){
+    ekran.innerHTML = `<button class="geri">‹ Geri</button><div id="aI">${yukleniyor()}</div>`;
+    $('.geri').onclick = geri;
+    const kutu = $('#aI'); kutu.addEventListener('tekrar', () => arkadaslar());
+    try {
+      const v = await api('/arkadas'); depo.koy('arkadasSay', v.gelen.length + v.mesajlar.length);
+      const kisi = (a, dugmeler) => `<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--cizgi)"><a href="#" data-p="${a.id}" style="flex:1;color:var(--yazi);text-decoration:none"><b>${kacis(a.ad)}</b><div class="not" style="margin:0">${[a.meslek, a.sehir, a.firma].filter(Boolean).map(kacis).join(' · ') || '&nbsp;'}</div></a>${dugmeler}</div>`;
+      kutu.innerHTML = `${v.mesajlar.length ? `<div class="kart"><h2>Çağrılar</h2>${v.mesajlar.map(m => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--cizgi)"><span style="flex:1"><b>${kacis(m.ad || 'Arkadaşın')}</b> seni telsiz kanalına çağırıyor: ${kacis(m.kanalAd || m.kanal)}${m.sifreli ? ' 🔒' : ''}<div class="not" style="margin:0">${zaman(m.zaman)}</div></span><button class="dugme" data-tk="${m.id}" style="padding:6px 12px">Katıl</button><button class="dugme ikincil" data-ts="${m.id}" style="padding:6px 10px">✕</button></div>`).join('')}</div>` : ''}
+        <div class="kart"><h2>Arkadaşını davet et</h2><p class="alt-baslik">Davet kodunu gönder; kodu giren kişi doğrudan arkadaşın olur.</p>
+          <div style="display:flex;align-items:center;gap:10px;margin:6px 0 10px"><b translate="no" style="font-size:22px;letter-spacing:1px">${kacis(v.kod)}</b><a href="#" id="aKop">Kopyala</a></div>
+          <div class="yanyana"><button class="dugme" id="aDav">Davet gönder</button><button class="dugme ikincil" id="aKod">Kodla arkadaş ekle</button></div></div>
+        ${v.gelen.length ? `<div class="kart"><h2>Arkadaşlık istekleri</h2>${v.gelen.map(a => kisi(a, `<button class="dugme" data-ok="${a.id}" style="padding:6px 12px">Kabul et</button><button class="dugme ikincil" data-red="${a.id}" style="padding:6px 10px">Reddet</button>`)).join('')}</div>` : ''}
+        <div class="kart"><h2>Arkadaşlarım (${v.arkadaslar.length})</h2>${v.arkadaslar.map(a => kisi(a, `<button class="dugme ikincil" data-cik="${a.id}" style="padding:6px 10px">Çıkar</button>`)).join('') || '<p class="not">Henüz arkadaşın yok. Davet kodunu paylaş ya da forum ve ilanlarda bir kişinin adına dokunup "Arkadaş ekle" de.</p>'}
+          ${v.giden.length ? `<p class="not" style="margin-top:10px">Bekleyen isteklerin: ${v.giden.map(a => kacis(a.ad)).join(', ')}</p>` : ''}</div>`;
+      kutu.querySelector('#aKop').onclick = async e => { e.preventDefault(); try { await navigator.clipboard.writeText(v.kod); toast('Kopyalandı'); } catch(er){ toast(v.kod); } };
+      kutu.querySelector('#aDav').onclick = () => paylasMetin(`ŞantiyeX'te beni arkadaş olarak ekle.\nDavet kodum: ${v.kod}\nUygulamayı indir: ${INDIR}\nŞantiyeX'te Profilim → Arkadaşlarım → Kodla arkadaş ekle.`);
+      kutu.querySelector('#aKod').onclick = () => perde(`<h2>Kodla arkadaş ekle</h2><label>Davet kodu</label><input id="aK" placeholder="SX-XXXXXX" autocomplete="off" style="text-transform:uppercase"><div class="yanyana"><button class="dugme tam" id="aKT">Ekle</button></div>`, (q, k2) => {
+        q.querySelector('#aKT').onclick = async () => { try { await arkadasEkle({kod: q.querySelector('#aK').value}); k2(); arkadaslar(); } catch(e){ toast(e.message); } }; });
+      kutu.querySelectorAll('[data-p]').forEach(a => a.onclick = e => { e.preventDefault(); profilGor(a.dataset.p); });
+      kutu.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { try { await api('/arkadas/kabul', {yontem: 'POST', govde: {hedef: b.dataset.ok}}); toast('Arkadaş eklendi ✓'); arkadaslar(); } catch(e){ toast(e.message); } });
+      kutu.querySelectorAll('[data-red]').forEach(b => b.onclick = async () => { try { await api('/arkadas', {yontem: 'DELETE', govde: {hedef: b.dataset.red}}); arkadaslar(); } catch(e){ toast(e.message); } });
+      kutu.querySelectorAll('[data-cik]').forEach(b => b.onclick = () => perde(`<h2>Arkadaşlıktan çıkarılsın mı?</h2><div class="yanyana"><button class="dugme" id="cE">Çıkar</button><button class="dugme ikincil" id="cH">Vazgeç</button></div>`, (q, k2) => {
+        q.querySelector('#cH').onclick = k2; q.querySelector('#cE').onclick = async () => { k2(); try { await api('/arkadas', {yontem: 'DELETE', govde: {hedef: b.dataset.cik}}); arkadaslar(); } catch(e){ toast(e.message); } }; }));
+      kutu.querySelectorAll('[data-tk]').forEach(b => b.onclick = async () => { const m = v.mesajlar.find(x => String(x.id) === b.dataset.tk); api('/arkadas/mesaj/' + m.id, {yontem: 'DELETE'}).catch(() => {}); if (telsizAc) telsizAc(m.kanal, m.kanalAd, m.sifreli); });
+      kutu.querySelectorAll('[data-ts]').forEach(b => b.onclick = async () => { try { await api('/arkadas/mesaj/' + b.dataset.ts, {yontem: 'DELETE'}); b.parentElement.remove(); } catch(e){ toast(e.message); } });
+    } catch(e){ hataGoster(kutu, e); }
+  }
+  // telsizden: arkadaş seçip kanala çağır
+  async function telsizCagir(k){
+    try { const v = await api('/arkadas');
+      if (!v.arkadaslar.length) return toast('Önce arkadaş ekle: Profilim → Arkadaşlarım');
+      perde(`<h2>Kanala çağır</h2><p class="alt-baslik">${kacis(k.ad)} · ${kacis(k.kod)}${k.sifre ? ' (şifreyi ayrıca söyle)' : ''}</p>${v.arkadaslar.map(a => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--cizgi)"><input type="checkbox" value="${a.id}" style="width:auto"> <span><b>${kacis(a.ad)}</b> <span class="not">${kacis(a.meslek || '')}</span></span></label>`).join('')}<div class="yanyana"><button class="dugme tam" id="cG">Çağır</button></div>`, (q, k2) => {
+        q.querySelector('#cG').onclick = async () => { const S = [...q.querySelectorAll('input:checked')].map(x => x.value); if (!S.length) return toast('Arkadaş seç');
+          let n = 0; for (const h of S){ try { await api('/arkadas/telsiz', {yontem: 'POST', govde: {hedef: h, kanal: k.kod, kanalAd: k.ad, sifreli: !!k.sifre}}); n++; } catch(e){} }
+          k2(); toast(n ? `${n} arkadaşın çağrıldı` : 'Çağrı gönderilemedi'); }; });
+    } catch(e){ toast(e.message); }
+  }
+  async function arkadasKontrol(){ // gelen istek ve telsiz çağrılarında bildirim (yalnız hesabı olanlarda)
+    if (!depo.al('sxHesap', null)) return 0;
+    let v; try { v = await api('/arkadas'); } catch(e){ return 0; }
+    const gor = new Set(depo.al('arkadasGor', [])), yeni = [...v.gelen.map(a => ({id: 'ai-' + a.id, baslik: 'Arkadaşlık isteği', metin: `${a.ad} seni arkadaş olarak eklemek istiyor`})), ...v.mesajlar.map(m => ({id: 'am-' + m.id, baslik: 'Telsiz çağrısı', metin: `${m.ad || 'Arkadaşın'} seni "${m.kanalAd || m.kanal}" kanalına çağırıyor`}))].filter(x => !gor.has(x.id));
+    depo.koy('arkadasSay', v.gelen.length + v.mesajlar.length);
+    for (const [i, m] of yeni.slice(0, 3).entries()) if (yerli()) try { await window.EMNative.call({action: 'bildirim', id: m.id, baslik: m.baslik, metin: m.metin, zaman: Date.now() + 2000 + i * 1500}); } catch(e){}
+    depo.koy('arkadasGor', [...gor, ...yeni.map(x => x.id)].slice(-200)); return yeni.length;
+  }
+
   /* ---------- Profil ---------- */
   async function profil(){
     ekran.innerHTML = `<button class="geri">‹ Geri</button><div id="pI">${yukleniyor()}</div>`;
@@ -386,9 +439,10 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
         <div class="satir"><div><label>Firma</label><input id="pF" value="${kacis(p.firma)}"></div><div><label>Deneyim (yıl)</label><input id="pD" type="number" min="0" value="${p.deneyim || ''}"></div></div>
         <label>Telefon</label><input id="pT" type="tel" value="${kacis(p.tel || '')}"><label>Belgeler (ustalık, MYK, ehliyet, EKAT…)</label><input id="pB" value="${kacis(p.belgeler)}">
         <label>Hakkımda ve referanslar</label><textarea id="pH" rows="4" style="width:100%">${kacis(p.hakkinda)}</textarea>
-        <div class="yanyana"><button class="dugme" id="pK">Kaydet</button><button class="dugme ikincil" id="pE">Engellediklerim</button></div>
+        <div class="yanyana"><button class="dugme" id="pK">Kaydet</button><button class="dugme ikincil" id="pAr">Arkadaşlarım${depo.al('arkadasSay', 0) ? ' (' + depo.al('arkadasSay', 0) + ')' : ''}</button><button class="dugme ikincil" id="pE">Engellediklerim</button></div>
         <div class="yanyana"><button class="dugme ikincil" id="pSil" style="color:var(--kotu)">Topluluk hesabımı sil</button></div></div>`;
       kutu.querySelector('#pK').onclick = async () => { try { await api('/ben', {yontem: 'PUT', govde: {ad: kutu.querySelector('#pA').value, meslek: kutu.querySelector('#pM').value, sehir: kutu.querySelector('#pS').value, firma: kutu.querySelector('#pF').value, deneyim: kutu.querySelector('#pD').value, tel: kutu.querySelector('#pT').value, belgeler: kutu.querySelector('#pB').value, hakkinda: kutu.querySelector('#pH').value}}); toast('Profil kaydedildi'); } catch(e){ toast(e.message); } };
+      kutu.querySelector('#pAr').onclick = () => arkadaslar();
       kutu.querySelector('#pE').onclick = async () => { try { const v = await api('/engel');
         perde(`<h2>Engellediklerim</h2>${v.liste.map(e => `<div style="display:flex;align-items:center;padding:8px 0;border-bottom:1px solid var(--cizgi)"><span style="flex:1">${kacis(e.ad || e.hedef)}</span><button class="dugme ikincil" data-h="${e.hedef}" style="padding:6px 10px">Kaldır</button></div>`).join('') || '<p class="not">Kimseyi engellemedin.</p>'}`, (q, k2) => {
           q.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { await api('/engel', {yontem: 'DELETE', govde: {hedef: b.dataset.h}}); b.parentElement.remove(); }); }); } catch(e){ toast(e.message); } };
@@ -399,12 +453,13 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
   async function profilGor(id){
     try { const p = await api('/profil/' + id, {giris: false});
       perde(`<h2>${kacis(p.ad)}</h2><p class="alt-baslik">${[p.meslek, p.sehir, p.firma, p.deneyim ? p.deneyim + ' yıl deneyim' : ''].filter(Boolean).map(kacis).join(' · ')}</p>${p.hakkinda ? `<div translate="no" style="line-height:1.5">${satirSonu(p.hakkinda)}</div>` : ''}${p.belgeler ? `<p class="not">Belgeler: ${kacis(p.belgeler)}</p>` : ''}
-        <p class="not">${p.konu} soru · ${p.cevap} cevap · üyelik ${new Date(p.uye).toLocaleDateString('tr-TR')}</p>${id !== benimId() ? '<div class="yanyana"><button class="dugme ikincil" id="pSk">⚑ Şikâyet et</button><button class="dugme ikincil" id="pEn">⛔ Engelle</button></div>' : ''}`, (q, k2) => {
+        <p class="not">${p.konu} soru · ${p.cevap} cevap · üyelik ${new Date(p.uye).toLocaleDateString('tr-TR')}</p>${id !== benimId() ? '<div class="yanyana"><button class="dugme" id="pAe">+ Arkadaş ekle</button><button class="dugme ikincil" id="pSk">⚑ Şikâyet et</button><button class="dugme ikincil" id="pEn">⛔ Engelle</button></div>' : ''}`, (q, k2) => {
+        const ae = q.querySelector('#pAe'); if (ae) ae.onclick = async () => { k2(); try { await arkadasEkle({hedef: id}); } catch(er){ toast(er.message); } };
         const s = q.querySelector('#pSk'); if (s) s.onclick = async () => { k2(); try { await api('/sikayet', {yontem: 'POST', govde: {tur: 'kullanici', hedef: id, neden: 'profil'}}); toast('Şikâyetin alındı. Teşekkürler.'); } catch(e){ toast(e.message); } };
         const e = q.querySelector('#pEn'); if (e) e.onclick = async () => { k2(); try { await api('/engel', {yontem: 'POST', govde: {hedef: id}}); toast('Engellendi'); } catch(er){ toast(er.message); } };
       });
     } catch(e){ toast(e.message); }
   }
 
-  return {forum, ilanlar, ihale, profil, takipYeni, bildirimKontrol, api, hesap, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
+  return {forum, ilanlar, ihale, profil, arkadaslar, telsizCagir, arkadasKontrol, takipYeni, bildirimKontrol, api, hesap, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
 }

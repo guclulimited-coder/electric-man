@@ -177,7 +177,7 @@ window.__geri = () => { const p = document.querySelector('.perde'); if (p){ p.re
   const g = ekran.querySelector('.geri'); if (g){ g.click(); return true; } if (aktifSekme !== 'ana'){ git('ana'); return true; } return false; };
 // Açılışta abonelik durumunu mağazadan oku (iptal edilip süresi bitmişse reklamlar geri gelir)
 if (window.EMNative && window.EMNative.call) window.EMNative.call({action: 'subStatus', id: 'usta_paketi_aylik'}).then(r => { if (r && typeof r.active === 'boolean'){ depo.koy('abone', r.active); rozet(); } }).catch(() => {});
-function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); r.textContent = depo.al('abone', false) ? '⭐ VIP' : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) > 0 ? `⭐ VIP: ${Math.ceil(Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()) / 864e5)} gün` : od > 0 ? `⭐ VIP: ${Math.ceil(od / 864e5)} gün` : 'Ücretsiz'; }
+function rozet(){ const r = $('#paketRozet'); const od = (depo.al('odulBitis', 0) || 0) - Date.now(); const vk = Math.max(od, (depo.al('kodBitis', 0) || 0) - Date.now()); r.textContent = depo.al('abone', false) ? '⭐ VIP' : vk > 0 ? `⭐ VIP: ${Math.ceil(vk / 864e5)} gün` : window.HU_TESTFLIGHT ? 'Test sürümü: hepsi açık' : Paket.kalanGun > 0 ? `Deneme: ${Paket.kalanGun} gün` : 'Ücretsiz'; }
 
 /* ---------- Hesaplar ---------- */
 const HESAPLAR = [
@@ -279,11 +279,23 @@ function aboneBilgi(){
   <div id="kodKutu" style="display:none;margin-top:8px;gap:6px"><input id="kodGir" placeholder="Kod" autocomplete="off" style="flex:1"><button class="dugme" id="kodTamam">Uygula</button></div>`;
 }
 const KOD_OZET = '9019034b45153d65f289a6e4b3333b51773f62af3eed6b797ac81add380e2484', KOD_SON = Date.parse('2027-06-30');
+// Promosyon kodu: sunucuda doğrulanır (yönetim panelinden üretilen kodlar); mağaza inceleme kodu internetsiz de çalışır
+async function promoUygula(kod){
+  const v = String(kod || '').trim().toUpperCase().replace(/\s/g, ''); if (!v) return toast('Kodu yaz');
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const ac = (gun, bitis) => { depo.koy('kodBitis', Math.max(depo.al('kodBitis', 0) || 0, bitis)); rozet(); toast(`Kod uygulandı: VIP Paket ${gun} gün açık ⭐`); git(aktifSekme); };
+  if (h === KOD_OZET && Date.now() < KOD_SON) return ac(30, Date.now() + 30 * 864e5);
+  let c = depo.al('cihazId', ''); if (!c){ c = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); depo.koy('cihazId', c); }
+  const hs = depo.al('sxHesap', null), bas = {'Content-Type': 'application/json', 'X-Cihaz': c}; if (hs) bas.Authorization = 'Bearer ' + hs.anahtar;
+  try { const r = await fetch(TPL.SUNUCU + '/promosyon', {method: 'POST', headers: bas, body: JSON.stringify({kod: v})}), j = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(j.hata || 'Kod geçersiz'); ac(j.gun, j.bitis); }
+  catch(e){ toast('Sunucuya ulaşılamadı; internet bağlantını kontrol et'); }
+}
 function aboneBagla(){
   const kv = $('#kodVar'); if (kv) kv.onclick = e => { e.preventDefault(); $('#kodKutu').style.display = 'flex'; $('#kodGir').focus(); };
   const kt = $('#kodTamam'); if (kt) kt.onclick = async () => {
     const v = ($('#kodGir').value || '').trim().toUpperCase(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('');
-    if (h === KOD_OZET && Date.now() < KOD_SON){ depo.koy('kodBitis', Date.now() + 30 * 864e5); rozet(); toast('Kod uygulandı: VIP Paket 30 gün açık'); git(aktifSekme); } else toast('Kod geçersiz'); };
+    promoUygula(v); };
   const g = $('#geriYukle'); if (!g) return;
   g.onclick = async e => { e.preventDefault();
     if (!(window.EMNative && window.EMNative.call)){ toast('Telefon uygulamasında çalışır'); return; }
@@ -547,8 +559,8 @@ const HSA = HS2.kur({ekran, toast, kacis, Reklam, geri: () => hesapListesi(), te
 const SN = SNT.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => git(aktifSekme), hakedisAktar: x => Paket.aktif ? FN.hakedisAktar(x) : kilitEkrani('Hakediş')});
 const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
-const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme)});
-const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme)});
+const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), telsizAc: (kod, ad, sifreli) => { aktifSekme = 'ana'; TEL.katil(kod, ad, sifreli); }});
+const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => TP.telsizCagir(k)});
 const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {
   kesif: () => { toast('Projenin ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); }, hazirkesif: () => PR.hazirKesif(),
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
@@ -611,8 +623,10 @@ function ayarEkrani(){
     <label>Adres</label><input id="adres" value="${kacis(f.adres || '')}"><div class="satir"><div><label>Vergi dairesi</label><input id="vd" value="${kacis(f.vd ?? (f.vergi || '').split(/[-–\/]/)[0].trim())}"></div><div><label>Vergi numarası</label><input id="vno" inputmode="numeric" value="${kacis(f.vno ?? ((f.vergi || '').match(/\d{6,}/) || [''])[0])}"></div></div>
     <label>Logo</label><input id="logo" type="file" accept="image/*">${f.logo ? `<img src="${f.logo}" alt="" style="max-height:60px;margin-top:8px">` : ''}
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button></div></div>
-    <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'VIP Paket aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
+    <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'VIP Paket aktif.' : (depo.al('kodBitis', 0) || 0) > Date.now() ? `⭐ VIP Paket açık: ${new Date(depo.al('kodBitis', 0)).toLocaleDateString('tr-TR')} tarihine kadar.` : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
+    <div class="kart"><h2>Promosyon kodu</h2><p class="alt-baslik">Sana verilen kodu yaz; VIP Paket açılır.</p><div style="display:flex;gap:6px"><input id="prK" placeholder="Kod" autocomplete="off" style="flex:1;text-transform:uppercase"><button class="dugme" id="prT">Uygula</button></div></div>
+    <div class="kart"><h2>Arkadaşlarım</h2><p class="alt-baslik">Arkadaşlarını ekle, davet kodunu paylaş, telsiz kanalına çağır.</p><div class="yanyana"><button class="dugme ikincil" id="arkA">Arkadaşlarım ve davet${depo.al('arkadasSay', 0) ? ' (' + depo.al('arkadasSay', 0) + ')' : ''}</button></div></div>
     <div class="kart"><h2>Dil · Language · اللغة · Язык · Sprache</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="kart"><h2>Yedekleme</h2><p class="alt-baslik">Telefondaki bütün kayıtlarını (teklif, şantiye, hakediş, puantaj, finans, ayarlar) tek dosyaya yedekle; iCloud Drive, Google Drive ya da bilgisayarına kaydet. Telefon değişince ya da silinince geri yükle.</p>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ykC" style="width:auto"> Proje çizimlerini de dahil et (dosya büyük olabilir)</label>
@@ -632,6 +646,8 @@ function ayarEkrani(){
           p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { await Y.yaz(v); toast('Yedek geri yüklendi'); setTimeout(() => location.reload(), 600); } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
       catch(e){ d.textContent = e.message || 'Dosya okunamadı'; } };
     i.click(); };
+  $('#prT').onclick = () => promoUygula($('#prK').value);
+  $('#arkA').onclick = () => { aktifSekme = 'ayar'; TP.arkadaslar(); };
   $('#hKop').onclick = async e => { e.preventDefault(); try { const h = await TP.hesap(); $('#hKim').textContent = h.id; await navigator.clipboard.writeText(h.id); toast('Kopyalandı'); } catch(er){ toast('Hesap kimliği: ' + $('#hKim').textContent); } };
   import('./yonetim.mjs').then(async Y => { const YN = Y.kur({ekran, toast, kacis, api: (...a) => TP.api(...a), geri: () => git('ayar')}); if (depo.al('sxHesap', null) && await YN.yoneticiMi()){ const b = document.createElement('button'); b.className = 'dugme tam'; b.textContent = '🛠 Yönetim paneli'; b.style.marginTop = '8px'; b.onclick = () => YN.ac(); const y = $('#yonGir'); if (y) y.appendChild(b); } }).catch(() => {});
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
@@ -690,7 +706,7 @@ function tumAraclar(){
     p.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { kapat(); kutuAc(b.dataset.ta); }); });
 }
 // takip edilen ihalelerde yeni ilan/sonuç bildirimi
-setTimeout(() => { TP.bildirimKontrol().catch(() => {}); setInterval(() => TP.bildirimKontrol().catch(() => {}), 30 * 60e3); }, 8000);
+setTimeout(() => { const k = () => { TP.bildirimKontrol().catch(() => {}); TP.arkadasKontrol().catch(() => {}); }; k(); setInterval(k, 30 * 60e3); }, 8000);
 async function anaEkran(){
   const kalan = Paket.kalanGun, abone = depo.al('abone', false);
   const kutu = (k, ad, alt) => `<button class="secim" data-k="${k}" style="align-items:flex-start;text-align:left;padding:14px;gap:8px;color:var(--yazi)"><span style="color:#e8901a">${simge(k, 26)}</span><b style="font-size:15px">${ad}</b><span class="not" style="margin:0;font-size:12px">${alt}</span></button>`;

@@ -64,3 +64,16 @@ CREATE TABLE IF NOT EXISTS yz_kayit (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman
 CREATE INDEX IF NOT EXISTS yz_kayit_zaman ON yz_kayit(zaman DESC);
 -- hatalı cevap bildirimleri (kişisel bilgi tutulmaz)
 CREATE TABLE IF NOT EXISTS yz_bildirim (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, soru TEXT NOT NULL, cevap TEXT NOT NULL, neden TEXT, durum TEXT DEFAULT 'yeni');
+
+-- Arkadaşlık (a < b; durum 'istek' ya da 'kabul'; isteyen: isteği gönderen)
+CREATE TABLE IF NOT EXISTS arkadas (a TEXT NOT NULL, b TEXT NOT NULL, durum TEXT NOT NULL, isteyen TEXT NOT NULL, zaman INTEGER NOT NULL, PRIMARY KEY (a, b));
+CREATE INDEX IF NOT EXISTS arkadas_b ON arkadas(b);
+-- Kişisel davet kodu (paylaşılınca kodu giren kişi doğrudan arkadaş olur)
+CREATE TABLE IF NOT EXISTS davet_kod (kod TEXT PRIMARY KEY, kid TEXT NOT NULL UNIQUE, zaman INTEGER NOT NULL);
+-- Arkadaşlar arası küçük bildirimler (telsiz kanalı daveti)
+CREATE TABLE IF NOT EXISTS arkadas_mesaj (id INTEGER PRIMARY KEY AUTOINCREMENT, alici TEXT NOT NULL, gonderen TEXT NOT NULL, tur TEXT NOT NULL, veri TEXT NOT NULL, zaman INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS arkadas_mesaj_alici ON arkadas_mesaj(alici, zaman);
+-- Promosyon kodları (yönetim panelinden): kod girilince 'gun' gün VIP
+CREATE TABLE IF NOT EXISTS promosyon (kod TEXT PRIMARY KEY, gun INTEGER NOT NULL, sinir INTEGER NOT NULL, kullanilan INTEGER DEFAULT 0, aktif INTEGER DEFAULT 1, aciklama TEXT DEFAULT '', son INTEGER DEFAULT 0, zaman INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS promosyon_kullanim (kod TEXT NOT NULL, kim TEXT NOT NULL, zaman INTEGER NOT NULL, PRIMARY KEY (kod, kim));
+INSERT OR IGNORE INTO promosyon (kod, gun, sinir, aciklama, zaman) VALUES ('TUSNELDA', 30, 50, 'Ömer: arkadaşlar için 1 ay VIP', 1796058000000);

@@ -37,5 +37,23 @@ j -X POST -H "Authorization: Bearer $K1" $A/ihale/$IH/sonuc -d '{"ym":37965100,"
 curl -s "$A/ihale/$IH" | head -c 600; echo
 curl -s "$A/firma?ad=%C3%9Cmit%20Y%C4%B1lmaz" | head -c 400; echo
 curl -s "$A/ihale?sonuclu=1" | head -c 300; echo
+echo "== arkadaşlar, davet kodu, promosyon"
+bek(){ echo "$1" | grep -q "$2" || { echo "BEKLENMEDİ: $2 yok -> $1"; kill %1 || true; exit 1; }; echo "  tamam: $2"; }
+H3=$(j -X POST $A/hesap -d '{"ad":"Veli Usta"}'); K3=$(echo "$H3" | python3 -c "import json,sys;print(json.load(sys.stdin)['anahtar'])"); U3=$(echo "$H3" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+L1=$(j -H "Authorization: Bearer $K1" $A/arkadas); echo "$L1"; KOD1=$(echo "$L1" | python3 -c "import json,sys;print(json.load(sys.stdin)['kod'])")
+bek "$(j -X POST -H "Authorization: Bearer $K1" $A/arkadas -d "{\"kod\":\"$KOD1\"}")" "Kendi kodunu"
+bek "$(j -X POST -H "Authorization: Bearer $K3" $A/arkadas -d "{\"kod\":\"$KOD1\"}")" '"kabul"'
+bek "$(j -H "Authorization: Bearer $K1" $A/arkadas)" "Veli Usta"
+bek "$(j -X POST -H "Authorization: Bearer $K1" $A/arkadas -d "{\"hedef\":\"$U2\"}")" "ekleyemezsin"
+bek "$(j -X POST -H "Authorization: Bearer $K1" $A/arkadas/telsiz -d "{\"hedef\":\"$U3\",\"kanal\":\"SX-ABC123\",\"kanalAd\":\"B Blok\"}")" '"ok"'
+bek "$(j -H "Authorization: Bearer $K3" $A/arkadas)" "SX-ABC123"
+bek "$(j -X POST -H "Authorization: Bearer $K2" $A/arkadas/telsiz -d "{\"hedef\":\"$U3\",\"kanal\":\"SX-ABC123\"}")" "Yalnız arkadaşlarını"
+j -X DELETE -H "Authorization: Bearer $K3" $A/arkadas -d "{\"hedef\":\"$(echo "$H1" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")\"}"
+bek "$(j -X POST -H "Authorization: Bearer $K3" $A/arkadas -d "{\"hedef\":\"$(echo "$H1" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")\"}")" '"istek"'
+bek "$(j -H "Authorization: Bearer $K1" $A/arkadas)" '"gelen":\[{'
+bek "$(j -X POST -H "Authorization: Bearer $K1" $A/arkadas/kabul -d "{\"hedef\":\"$U3\"}")" '"kabul"'
+bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-001' $A/promosyon -d '{"kod":"tusnelda"}')" '"gun":30'
+bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-001' $A/promosyon -d '{"kod":"TUSNELDA"}')" "daha önce"
+bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-002' $A/promosyon -d '{"kod":"YOKBOYLE"}')" "geçersiz"
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true

@@ -92,7 +92,7 @@ export default {
     { const t = new URL(req.url).pathname.match(/^\/telsiz\/([A-Za-z0-9-]{6,40})$/); // telsiz kanalı (WebSocket)
       if (t){ if (!env.KANAL) return new Response('telsiz yok', {status: 503}); return env.KANAL.get(env.KANAL.idFromName(t[1].toUpperCase())).fetch(req); } }
     const url = new URL(req.url), yol = url.pathname.replace(/\/+$/, ''), q = url.searchParams, M = req.method;
-    let govde = {}; if (M === 'POST' || M === 'PUT') { try { govde = await req.json(); } catch(e){ govde = {}; } }
+    let govde = {}; if (M === 'POST' || M === 'PUT' || M === 'DELETE') { try { govde = await req.json(); } catch(e){ govde = {}; } } // DELETE gövdesi: engel kaldırma, arkadaşlıktan çıkarma
     try {
       if (yol === '' || yol === '/saglik') return json({ok: true, ad: 'santiyex-api', zaman: simdi()});
 
@@ -115,7 +115,7 @@ export default {
           return json({ok: true});
         }
         if (M === 'DELETE'){ // hesabı ve bütün içeriği sil (mağaza kuralı)
-          for (const s of ['DELETE FROM ihale_teklif WHERE sonuc IN (SELECT id FROM ihale_sonuc WHERE kid = ?)', 'DELETE FROM ihale_sonuc WHERE kid = ?', 'DELETE FROM konu WHERE kid = ?', 'DELETE FROM cevap WHERE kid = ?', 'DELETE FROM ilan WHERE kid = ?', 'DELETE FROM basvuru WHERE kid = ?', 'DELETE FROM engel WHERE kid = ?', 'DELETE FROM kullanici WHERE id = ?']) await env.DB.prepare(s).bind(k.id).run();
+          for (const s of ['DELETE FROM ihale_teklif WHERE sonuc IN (SELECT id FROM ihale_sonuc WHERE kid = ?)', 'DELETE FROM ihale_sonuc WHERE kid = ?', 'DELETE FROM konu WHERE kid = ?', 'DELETE FROM cevap WHERE kid = ?', 'DELETE FROM ilan WHERE kid = ?', 'DELETE FROM basvuru WHERE kid = ?', 'DELETE FROM engel WHERE kid = ?', 'DELETE FROM arkadas WHERE a = ?1 OR b = ?1', 'DELETE FROM davet_kod WHERE kid = ?', 'DELETE FROM arkadas_mesaj WHERE alici = ?1 OR gonderen = ?1', 'DELETE FROM kullanici WHERE id = ?']) await env.DB.prepare(s).bind(k.id).run();
           return json({ok: true});
         }
         return json({...profilAlan(k), tel: k.tel});
@@ -191,6 +191,80 @@ export default {
         if (M === 'POST') await env.DB.prepare('INSERT OR IGNORE INTO engel VALUES (?, ?)').bind(k.id, hedef).run();
         if (M === 'DELETE') await env.DB.prepare('DELETE FROM engel WHERE kid = ? AND hedef = ?').bind(k.id, hedef).run();
         return json({ok: true});
+      }
+
+      /* ---------- arkadaşlar ve davet ---------- */
+      if (yol === '/arkadas' || yol.startsWith('/arkadas/')){
+        if (!k) return hata('Giriş gerekli', 401);
+        const cift = h => k.id < h ? [k.id, h] : [h, k.id];
+        const engelVar = async h => !!(await env.DB.prepare('SELECT 1 FROM engel WHERE (kid = ? AND hedef = ?) OR (kid = ? AND hedef = ?)').bind(k.id, h, h, k.id).first());
+        const benimKod = async () => {
+          const v = await env.DB.prepare('SELECT kod FROM davet_kod WHERE kid = ?').bind(k.id).first(); if (v) return v.kod;
+          const H = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          for (let i = 0; i < 5; i++){ const b = new Uint8Array(6); crypto.getRandomValues(b); const kod = 'SX-' + [...b].map(x => H[x % H.length]).join('');
+            try { await env.DB.prepare('INSERT INTO davet_kod (kod, kid, zaman) VALUES (?, ?, ?)').bind(kod, k.id, simdi()).run(); return kod; } catch(e){} }
+          throw new Error('Kod üretilemedi');
+        };
+        const iliskiYaz = async (h, durum) => { const [a, b] = cift(h); await env.DB.prepare('INSERT INTO arkadas (a, b, durum, isteyen, zaman) VALUES (?, ?, ?, ?, ?) ON CONFLICT(a, b) DO UPDATE SET durum = excluded.durum, zaman = excluded.zaman').bind(a, b, durum, k.id, simdi()).run(); };
+        if (yol === '/arkadas' && M === 'GET'){
+          const { results } = await env.DB.prepare(`SELECT r.durum, r.isteyen, r.zaman, u.id, u.ad, u.meslek, u.sehir, u.firma, u.son FROM arkadas r JOIN kullanici u ON u.id = (CASE WHEN r.a = ?1 THEN r.b ELSE r.a END)
+            WHERE (r.a = ?1 OR r.b = ?1) AND u.yasakli = 0 ORDER BY u.ad`).bind(k.id).all();
+          const kisi = r => ({id: r.id, ad: r.ad, meslek: r.meslek, sehir: r.sehir, firma: r.firma, aktif: r.son});
+          const mesajlar = (await env.DB.prepare('SELECT m.id, m.tur, m.veri, m.zaman, u.ad FROM arkadas_mesaj m LEFT JOIN kullanici u ON u.id = m.gonderen WHERE m.alici = ? AND m.zaman > ? ORDER BY m.zaman DESC LIMIT 20').bind(k.id, simdi() - 7 * 864e5).all()).results
+            .map(x => { let v = {}; try { v = JSON.parse(x.veri); } catch(e){} return {id: x.id, tur: x.tur, ad: x.ad, zaman: x.zaman, ...v}; });
+          return json({kod: await benimKod(), arkadaslar: results.filter(r => r.durum === 'kabul').map(kisi),
+            gelen: results.filter(r => r.durum === 'istek' && r.isteyen !== k.id).map(kisi), giden: results.filter(r => r.durum === 'istek' && r.isteyen === k.id).map(kisi), mesajlar});
+        }
+        if (yol === '/arkadas' && M === 'POST'){ // {hedef: kullanıcı kimliği} → istek; {kod: davet kodu} → doğrudan arkadaş
+          if (!await sinirla(env, 'arkadas:' + k.id, [60, 86400])) return hata('Bugün çok fazla istek gönderdin; yarın tekrar dene', 429);
+          let h = metin(govde.hedef, 20), dogrudan = false;
+          if (govde.kod){ const kod = metin(govde.kod, 12).toUpperCase().replace(/\s/g, '').replace(/^SX(?!-)/, 'SX-');
+            const v = await env.DB.prepare('SELECT kid FROM davet_kod WHERE kod = ?').bind(kod).first(); if (!v) return hata('Davet kodu bulunamadı', 404); h = v.kid; dogrudan = true; }
+          if (!/^[0-9a-f]{16}$/.test(h)) return hata('Kişi bulunamadı', 404);
+          if (h === k.id) return hata('Kendi kodunu giremezsin');
+          if (!await env.DB.prepare('SELECT 1 FROM kullanici WHERE id = ? AND yasakli = 0').bind(h).first()) return hata('Kişi bulunamadı', 404);
+          if (await engelVar(h)) return hata('Bu kişiyi arkadaş olarak ekleyemezsin', 403);
+          const [a, b] = cift(h), var0 = await env.DB.prepare('SELECT * FROM arkadas WHERE a = ? AND b = ?').bind(a, b).first();
+          if (var0 && var0.durum === 'kabul') return json({durum: 'kabul', zaten: true});
+          if (dogrudan || (var0 && var0.isteyen === h)){ await iliskiYaz(h, 'kabul'); return json({durum: 'kabul'}); } // karşı taraf zaten istemişse ya da kendi kodunu paylaştıysa arkadaş olunur
+          await iliskiYaz(h, 'istek'); return json({durum: 'istek'});
+        }
+        if (yol === '/arkadas/kabul' && M === 'POST'){
+          const h = metin(govde.hedef, 20), [a, b] = cift(h), r = await env.DB.prepare('SELECT * FROM arkadas WHERE a = ? AND b = ?').bind(a, b).first();
+          if (!r || r.durum !== 'istek' || r.isteyen === k.id) return hata('İstek bulunamadı', 404);
+          await env.DB.prepare("UPDATE arkadas SET durum = 'kabul', zaman = ? WHERE a = ? AND b = ?").bind(simdi(), a, b).run(); return json({durum: 'kabul'});
+        }
+        if (yol === '/arkadas' && M === 'DELETE'){ // arkadaşlıktan çıkar, isteği reddet ya da geri çek
+          const [a, b] = cift(metin(govde.hedef, 20)); await env.DB.prepare('DELETE FROM arkadas WHERE a = ? AND b = ?').bind(a, b).run(); return json({ok: true});
+        }
+        if (yol === '/arkadas/telsiz' && M === 'POST'){ // arkadaşı telsiz kanalına çağır (kanal şifresi gönderilmez)
+          const h = metin(govde.hedef, 20), [a, b] = cift(h), r = await env.DB.prepare("SELECT 1 FROM arkadas WHERE a = ? AND b = ? AND durum = 'kabul'").bind(a, b).first();
+          if (!r) return hata('Yalnız arkadaşlarını çağırabilirsin', 403);
+          const kanal = metin(govde.kanal, 40).toUpperCase(); if (!/^[A-Z0-9-]{6,40}$/.test(kanal)) return hata('Kanal kodu geçersiz');
+          if (!await sinirla(env, 'telsizdavet:' + k.id, [100, 86400])) return hata('Bugün çok fazla davet gönderdin', 429);
+          await env.DB.prepare('INSERT INTO arkadas_mesaj (alici, gonderen, tur, veri, zaman) VALUES (?, ?, ?, ?, ?)').bind(h, k.id, 'telsiz', JSON.stringify({kanal, kanalAd: metin(govde.kanalAd, 40), sifreli: !!govde.sifreli}), simdi()).run();
+          return json({ok: true});
+        }
+        if ((m = yol.match(/^\/arkadas\/mesaj\/(\d+)$/)) && M === 'DELETE'){ await env.DB.prepare('DELETE FROM arkadas_mesaj WHERE id = ? AND alici = ?').bind(+m[1], k.id).run(); return json({ok: true}); }
+        return hata('YOL', 404);
+      }
+
+      /* ---------- promosyon kodu (1 ay VIP vb.) ---------- */
+      if (yol === '/promosyon' && M === 'POST'){
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'promosyon:' + ip, [10, 3600])) return hata('Çok fazla deneme; biraz sonra tekrar dene', 429);
+        const kod = metin(govde.kod, 30).toUpperCase().replace(/\s/g, '');
+        const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : '';
+        if (!kod) return hata('Kodu yaz');
+        if (!cihaz && !k) return hata('Uygulamayı güncelleyip tekrar dene');
+        const p = await env.DB.prepare('SELECT * FROM promosyon WHERE kod = ?').bind(kod).first();
+        if (!p || !p.aktif || (p.son && p.son < simdi())) return hata('Kod geçersiz ya da süresi dolmuş', 404);
+        const kimler = [cihaz && 'c:' + cihaz, k && 'h:' + k.id].filter(Boolean);
+        if (await env.DB.prepare(`SELECT 1 FROM promosyon_kullanim WHERE kod = ? AND kim IN (${yer(kimler.length)})`).bind(kod, ...kimler).first()) return hata('Bu kodu daha önce kullandın');
+        const r = await env.DB.prepare('UPDATE promosyon SET kullanilan = kullanilan + 1 WHERE kod = ? AND kullanilan < sinir').bind(kod).run();
+        if (!r.meta || !r.meta.changes) return hata('Bu kodun kullanım hakkı doldu', 410);
+        await env.DB.batch(kimler.map(x => env.DB.prepare('INSERT OR IGNORE INTO promosyon_kullanim (kod, kim, zaman) VALUES (?, ?, ?)').bind(kod, x, simdi())));
+        return json({ok: true, gun: p.gun, bitis: simdi() + p.gun * 864e5});
       }
 
       /* ---------- iş ilanları ---------- */
@@ -483,6 +557,27 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           for (const [x, t] of Object.entries(IZIN)) if (govde[x] !== undefined){ const v = t === 'sayi' ? Math.max(0, +govde[x] || 0) : metin(govde[x], 80); yaz.push(env.DB.prepare('INSERT INTO ayar (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').bind(x, JSON.stringify(v))); }
           if (yaz.length) await env.DB.batch(yaz);
           return json({ok: true, degisen: yaz.length});
+        }
+        if (yol === '/yonetim/promosyon' && M === 'GET'){
+          const liste = (await env.DB.prepare('SELECT * FROM promosyon ORDER BY zaman DESC LIMIT 100').all()).results;
+          const davet = (await env.DB.prepare("SELECT COUNT(*) n FROM arkadas WHERE durum = 'kabul'").first() || {}).n;
+          return json({liste, arkadaslik: davet});
+        }
+        if (yol === '/yonetim/promosyon' && M === 'POST'){
+          let kod = metin(govde.kod, 30).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+          if (!kod){ const H = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint8Array(8); crypto.getRandomValues(b); kod = 'VIP-' + [...b].map(x => H[x % H.length]).join(''); }
+          if (kod.length < 4) return hata('Kod en az 4 karakter olmalı');
+          const gun = Math.max(1, Math.min(366, parseInt(govde.gun) || 30)), sinir = Math.max(1, Math.min(100000, parseInt(govde.sinir) || 1)), son = govde.son ? Date.parse(govde.son) || 0 : 0;
+          try { await env.DB.prepare('INSERT INTO promosyon (kod, gun, sinir, aciklama, son, zaman) VALUES (?, ?, ?, ?, ?, ?)').bind(kod, gun, sinir, metin(govde.aciklama, 80), son, simdi()).run(); }
+          catch(e){ return hata('Bu kod zaten var'); }
+          return json({ok: true, kod});
+        }
+        if ((m = yol.match(/^\/yonetim\/promosyon\/([A-Z0-9-]{4,30})$/)) && M === 'POST'){
+          const al = []; const b = [];
+          if (govde.aktif !== undefined){ al.push('aktif = ?'); b.push(govde.aktif ? 1 : 0); }
+          if (govde.sinir !== undefined){ al.push('sinir = ?'); b.push(Math.max(0, parseInt(govde.sinir) || 0)); }
+          if (!al.length) return hata('Değişiklik yok');
+          await env.DB.prepare(`UPDATE promosyon SET ${al.join(', ')} WHERE kod = ?`).bind(...b, m[1]).run(); return json({ok: true});
         }
         if ((m = yol.match(/^\/yonetim\/bildirim\/(\d+)$/)) && M === 'POST'){
           await env.DB.prepare('UPDATE yz_bildirim SET durum = ? WHERE id = ?').bind(['incelendi', 'duzeltildi', 'yeni'].includes(govde.durum) ? govde.durum : 'incelendi', +m[1]).run();

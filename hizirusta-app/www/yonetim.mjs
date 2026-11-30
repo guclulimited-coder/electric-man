@@ -20,6 +20,11 @@ export function kur({ekran, toast, kacis, api, geri}){
         <h3 style="margin:12px 0 4px">Konular</h3>${tablo(['Konu', 'Soru'], (v.konular || []).map(k => [kacis(k.konu || 'genel'), k.soru]))}
         <h3 style="margin:12px 0 4px">En çok maliyet (bu ay)</h3>${tablo(['Kullanıcı', 'Paket', 'Soru', 'Maliyet'], (v.en_cok || []).map(k => [kacis(String(k.kim).slice(0, 14)), kacis(k.paket), k.soru, tl(k.tl)]))}
         <h3 style="margin:12px 0 4px">İkinci kontrol</h3>${tablo(['Sonuç', 'Adet'], (v.kontrol || []).map(k => [kacis(String(k.kontrol).slice(0, 40)), k.n]))}</div>
+      <div class="kart"><h2>Promosyon kodları</h2><p class="alt-baslik">Kod giren kişiye seçtiğin gün kadar VIP açılır. Aynı kişi bir kodu bir kez kullanabilir.</p><div id="prL"><p class="not">Yükleniyor…</p></div>
+        <div class="satir"><div><label>Kod (boş bırakırsan üretilir)</label><input id="prY" placeholder="Ör. USTA2027" style="text-transform:uppercase"></div><div><label>VIP gün</label><input id="prG" type="number" value="30"></div></div>
+        <div class="satir"><div><label>Kaç kişi kullanabilir</label><input id="prS" type="number" value="10"></div><div><label>Son geçerlilik (isteğe bağlı)</label><input id="prB" type="date"></div></div>
+        <label>Not</label><input id="prN" placeholder="Ör. ustalara dağıtılan kod">
+        <div class="yanyana"><button class="dugme" id="prE">Kod oluştur</button></div></div>
       <div class="kart"><h2>Sınırlar ve modeller</h2>
         <div class="satir"><div><label>Ücretsiz günlük soru</label><input id="yU" type="number" value="${A.ucretsiz_gun}"></div><div><label>VIP aylık gelişmiş soru</label><input id="yV" type="number" value="${A.vip_gelismis_ay}"></div></div>
         <div class="satir"><div><label>VIP günlük üst sınır (0 = yok)</label><input id="yG" type="number" value="${A.vip_gun_ust}"></div><div><label>Dolar kuru (maliyet)</label><input id="yK" type="number" step="any" value="${A.kur_usd}"></div></div>
@@ -36,6 +41,17 @@ export function kur({ekran, toast, kacis, api, geri}){
     ekran.querySelector('#yKay').onclick = async () => {
       try { await api('/yonetim/ayar', {yontem: 'POST', govde: {ucretsiz_gun: +ekran.querySelector('#yU').value, vip_gelismis_ay: +ekran.querySelector('#yV').value, vip_gun_ust: +ekran.querySelector('#yG').value, kur_usd: +ekran.querySelector('#yK').value,
         temel_model: ekran.querySelector('#yT').value.trim(), gelismis_model: ekran.querySelector('#yM').value.trim(), kontrol: ekran.querySelector('#yC').checked ? 1 : 0}}); toast('Kaydedildi; hemen geçerli'); ac(); } catch(e){ toast(e.message); } };
+    const prCiz = async () => { const L = ekran.querySelector('#prL');
+      try { const p = await api('/yonetim/promosyon');
+        L.innerHTML = tablo(['Kod', 'Gün', 'Kullanılan', 'Durum', 'Not', ''], p.liste.map(x => [`<b translate="no">${kacis(x.kod)}</b>`, x.gun, `${x.kullanilan} / ${x.sinir}`, x.aktif && !(x.son && x.son < Date.now()) ? (x.kullanilan >= x.sinir ? 'doldu' : '<span style="color:var(--iyi)">açık</span>') : 'kapalı', kacis(x.aciklama || ''),
+          `<a href="#" data-pk="${kacis(x.kod)}">Kopyala</a> · <a href="#" data-pa="${kacis(x.kod)}:${x.aktif ? 0 : 1}">${x.aktif ? 'Kapat' : 'Aç'}</a>`])) + `<p class="not">Arkadaşlık sayısı: ${p.arkadaslik}</p>`;
+        L.querySelectorAll('[data-pk]').forEach(a => a.onclick = async e => { e.preventDefault(); try { await navigator.clipboard.writeText(a.dataset.pk); toast('Kopyalandı'); } catch(er){ toast(a.dataset.pk); } });
+        L.querySelectorAll('[data-pa]').forEach(a => a.onclick = async e => { e.preventDefault(); const [kod, ak] = a.dataset.pa.split(':'); try { await api('/yonetim/promosyon/' + kod, {yontem: 'POST', govde: {aktif: +ak}}); prCiz(); } catch(er){ toast(er.message); } });
+      } catch(e){ L.innerHTML = `<p class="not">${kacis(e.message)}</p>`; } };
+    prCiz();
+    ekran.querySelector('#prE').onclick = async () => {
+      try { const r = await api('/yonetim/promosyon', {yontem: 'POST', govde: {kod: ekran.querySelector('#prY').value, gun: +ekran.querySelector('#prG').value, sinir: +ekran.querySelector('#prS').value, son: ekran.querySelector('#prB').value, aciklama: ekran.querySelector('#prN').value}});
+        toast('Kod oluşturuldu: ' + r.kod); ekran.querySelector('#prY').value = ''; prCiz(); } catch(e){ toast(e.message); } };
     ekran.querySelectorAll('[data-bd]').forEach(b => b.onclick = async () => { const [id, d] = b.dataset.bd.split(':'); try { await api('/yonetim/bildirim/' + id, {yontem: 'POST', govde: {durum: d}}); ac(); } catch(e){ toast(e.message); } });
   }
   return {ac, yoneticiMi};

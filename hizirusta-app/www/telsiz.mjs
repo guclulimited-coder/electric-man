@@ -98,7 +98,7 @@ function yerelTasima({rol, kanalAd, ben, ad, meta0}){
   return t;
 }
 
-export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp}){
+export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   const SES = sesKatmani(toast);
   let mod = 'internet', ws = null, kanal = null, anahtar = null, ben = '', meta = {}, uyeler = [], konusan = null, basili = false, hedef = null, anons = false, gecmis = [], dinleniyor = null, hoparlor = true, yeniden = null, pingZ = null;
   const kanallar = () => depo.al('telsizKanallar', []) || [];
@@ -202,12 +202,13 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp}){
   function kanalListesi(){
     const L = kanallar();
     perde(`<h2>Kanallar</h2><p class="alt-baslik">Şantiye, blok, kat ya da ekip için ayrı kanal aç; kodu ekibinle paylaş.</p>
-      ${L.map((k, i) => `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="secim" data-kn="${i}" style="flex:1;text-align:left;padding:10px">${k.sifre ? '🔒 ' : ''}<b>${kacis(k.ad)}</b><div class="not" style="margin:0">${kacis(k.kod)}</div></button><button class="dugme ikincil" data-kp="${i}" style="padding:8px 10px">Paylaş</button><button class="dugme ikincil" data-ks="${i}" style="padding:8px 10px">✕</button></div>`).join('') || '<p class="not">Kayıtlı kanal yok.</p>'}
+      ${L.map((k, i) => `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="secim" data-kn="${i}" style="flex:1;text-align:left;padding:10px">${k.sifre ? '🔒 ' : ''}<b>${kacis(k.ad)}</b><div class="not" style="margin:0">${kacis(k.kod)}</div></button><button class="dugme ikincil" data-kp="${i}" style="padding:8px 10px">Paylaş</button>${cagir ? `<button class="dugme ikincil" data-kc="${i}" style="padding:8px 10px">Çağır</button>` : ''}<button class="dugme ikincil" data-ks="${i}" style="padding:8px 10px">✕</button></div>`).join('') || '<p class="not">Kayıtlı kanal yok.</p>'}
       <div class="yanyana"><button class="dugme" id="kY">+ Yeni kanal</button><button class="dugme ikincil" id="kJ">Kodla katıl</button></div>
       <label>Telsizde görünen adın</label><input id="kAd" value="${kacis(adim())}">`, (p, kp) => {
       p.querySelector('#kAd').onchange = e => depo.koy('telsizAd', e.target.value.trim().slice(0, 30));
       p.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => { kp(); baglan(L[+b.dataset.kn]); });
       p.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => { const k = L[+b.dataset.kp]; wp(`ŞantiyeX Telsiz kanalına katıl: "${k.ad}"\nKanal kodu: ${k.kod}${k.sifre ? '\n(Şifreyi ayrıca sor)' : ''}\nŞantiyeX uygulamasında Telsiz → Kodla katıl.`); });
+      p.querySelectorAll('[data-kc]').forEach(b => b.onclick = () => { kp(); cagir(L[+b.dataset.kc]); });
       p.querySelectorAll('[data-ks]').forEach(b => b.onclick = () => { const k = L[+b.dataset.ks]; kanalKoy(L.filter(x => x !== k)); if (kanal && kanal.kod === k.kod){ kanal = null; kapat(); } kp(); kanalListesi(); ciz(); });
       p.querySelector('#kY').onclick = () => { kp(); kanalAyar(null); };
       p.querySelector('#kJ').onclick = () => { kp(); kanalAyar({kod: '', ad: ''}); };
@@ -265,5 +266,13 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp}){
     onay(() => { ciz(); if (!kanal){ const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); } else ciz(); });
     ciz();
   }
-  return {ac, kapat};
+  function katil(kod, ad, sifreli){ // arkadaşın çağrısından kanala gir
+    kod = String(kod || '').toUpperCase(); if (!/^[A-Z0-9-]{6,40}$/.test(kod)) return toast('Kanal kodu geçersiz');
+    const var0 = kanallar().find(x => x.kod === kod);
+    if (sifreli && !(var0 && var0.sifre)){ ac(); setTimeout(() => kanalAyar({kod, ad: ad || 'Kanal'}), 300); return; }
+    kanalKoy([var0 || {kod, ad: (ad || 'Kanal').slice(0, 40), sifre: '', kayit: true}, ...kanallar().filter(x => x.kod !== kod)]);
+    if (mod !== 'internet' || (kanal && kanal.kod !== kod)){ kapat(); kanal = null; mod = 'internet'; }
+    ac();
+  }
+  return {ac, kapat, katil};
 }
