@@ -10,7 +10,8 @@ import AppTrackingTransparency
         #if DEBUG || targetEnvironment(simulator)
         return true
         #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        // 29 Kasım 2026: ekip ve test telefonları gizli dokunuşla (logoya 7 kez) "test telefonu" yapılır; yalnız Google'ın deneme reklamı yüklenir
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" || UserDefaults.standard.bool(forKey: "testPhone")
         #endif
     }
     private func unit(_ key: String, test id: String) -> String {
@@ -43,6 +44,12 @@ import AppTrackingTransparency
         preload()
         return true
     }
+    /// Gizli test telefonu anahtarı (Android'deki gibi).
+    func toggleTestPhone() -> Bool {
+        let on = !UserDefaults.standard.bool(forKey: "testPhone"); UserDefaults.standard.set(on, forKey: "testPhone")
+        interstitial = nil; rewarded = nil; if started { preload() }
+        return on
+    }
     private func preload() {
         if interstitial == nil, !interstitialUnit.isEmpty { Task { interstitial = try? await InterstitialAd.load(with: interstitialUnit, request: Request()) } }
         if rewarded == nil, !rewardedUnit.isEmpty { Task { rewarded = try? await RewardedAd.load(with: rewardedUnit, request: Request()) } }
@@ -54,7 +61,7 @@ import AppTrackingTransparency
         guard root.presentedViewController == nil else { reply(nil, "SCREEN_BUSY"); return }
         self.reply = reply; earned = false
         Task { @MainActor in
-            guard await prepare(from: root) else { finish(shown: false); return }
+            guard await prepare(from: root) else { if kind == "rewarded" { fail("CONSENT: reklam izni yok") } else { finish(shown: false) }; return }
             do {
                 switch kind {
                 case "appopen":
@@ -79,11 +86,11 @@ import AppTrackingTransparency
                     ad.present(from: root) { [weak self] in self?.earned = true }
                 default: fail("INVALID_AD")
                 }
-            } catch { fail("AD_UNAVAILABLE") }
+            } catch { let e = error as NSError; fail("AD_UNAVAILABLE \(e.code): \(e.localizedDescription.prefix(90))") } // 29 Kasım 2026: gerçek sebep oyuna iletilir
         }
     }
     nonisolated func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) { Task { @MainActor in finish(shown: true, dismissed: true); preload() } }
-    nonisolated func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) { Task { @MainActor in fail("AD_PRESENT_FAILED"); preload() } }
+    nonisolated func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) { let m = (error as NSError).localizedDescription; Task { @MainActor in fail("AD_PRESENT_FAILED: \(m.prefix(90))"); preload() } }
     private func finish(shown: Bool, dismissed: Bool = false) { let r = reply; reply = nil; current = nil; r?(result(shown, dismissed), nil) }
     private func fail(_ code: String) { let r = reply; reply = nil; current = nil; r?(nil, code) }
 }
