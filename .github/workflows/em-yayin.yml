@@ -1,35 +1,38 @@
-name: EKAP deneme
+name: Magaza durum (salt okunur)
 on:
   push:
     branches: [magaza-durum]
 permissions:
   contents: read
 jobs:
-  ekap:
+  yayin:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          cat > e.py <<'PY'
-          import json, urllib.request, ssl, re, html
-          ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
-          try: ctx.set_ciphers('DEFAULT@SECLEVEL=1')
-          except Exception: pass
-          H = {'Accept': 'application/json', 'Accept-Language': 'null', 'Content-Type': 'application/json', 'Origin': 'https://ekapv2.kik.gov.tr', 'Referer': 'https://ekapv2.kik.gov.tr/ekap/search', 'api-version': 'v1', 'User-Agent': 'Mozilla/5.0'}
-          def post(p, b):
-              r = urllib.request.Request('https://ekapv2.kik.gov.tr' + p, data=json.dumps(b).encode(), headers=H, method='POST')
+      - name: Durum oku
+        env:
+          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
+          ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
+        run: |
+          pip install -q pyjwt cryptography
+          python3 - <<'PY'
+          import os, re, textwrap, time, json, urllib.request, urllib.error, jwt
+          raw = os.environ['API_PRIVATE_KEY'].replace('\\n', '\n')
+          body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', raw))
+          key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
+          now = int(time.time())
+          tok = jwt.encode({'iss': os.environ['ISSUER'], 'iat': now, 'exp': now + 1100, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
+          def api(m, p, b=None):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, method=m, data=None if b is None else json.dumps(b).encode(), headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
               try:
-                  with urllib.request.urlopen(r, context=ctx, timeout=40) as x: return json.load(x)
-              except urllib.error.HTTPError as e: print('HATA', p, e.code, e.read()[:300]); return {}
-          b = {"searchText": "elektrik", "searchType": "GirdigimGibi", "ihaleTarihSaatBaslangic": "01.11.2026", "ihaleTarihSaatBitis": "20.11.2026", "orderBy": "ihaleTarihi", "siralamaTipi": "desc", "paginationSkip": 0, "paginationTake": 3}
-          L = post('/b_ihalearama/api/Ihale/GetListByParameters', b)
-          print('ANAHTARLAR', list(L.keys()), 'toplam', L.get('totalCount'))
-          lst = L.get('list') or []
-          if lst: print('ORNEK', json.dumps(lst[0], ensure_ascii=False)[:1200])
-          for t in lst[:2]:
-              il = post('/b_ihalearama/api/Ilan/GetList', {'ihaleId': t.get('id')})
-              for a in il.get('list') or []:
-                  if str(a.get('ilanTip')) == '4':
-                      txt = re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', a.get('veriHtml') or '')))
-                      print('SONUC', t.get('ihaleAdi', '')[:60], '|', a.get('istekliAdi'), '|', txt[:1800]); break
+                  with urllib.request.urlopen(r, timeout=60) as x: t = x.read(); return json.loads(t) if t else {}
+          for bid in ['com.tusneldax.hizirusta', 'com.tusneldax.electricman', 'com.tusneldax.electrichunter']:
+              d = api('GET', f'/v1/apps?filter[bundleId]={bid}')['data']
+              if not d: print('::notice::', bid, 'yok'); continue
+              a = d[0]
+              for x in api('GET', f"/v1/apps/{a['id']}/appStoreVersions?limit=3&filter[platform]=IOS")['data']:
+                  print(f"::notice::{a['attributes']['name']} {x['attributes']['versionString']}: {x['attributes'].get('appVersionState') or x['attributes']['appStoreState']}")
+              for g in api('GET', f"/v1/apps/{a['id']}/subscriptionGroups")['data']:
+                  for s in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptions")['data']:
+                      print(f"::notice::  abonelik {s['attributes']['productId']}: {s['attributes']['state']}")
           PY
-          python3 e.py
