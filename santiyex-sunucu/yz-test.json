@@ -299,5 +299,100 @@
    ]
   ],
   "icermemeli": []
+ },
+ {
+  "ad": "vago jargonu",
+  "soru": "Vago nasıl bağlanır",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "klemens"
+   ],
+   [
+    "soy"
+   ]
+  ],
+  "icermemeli": [
+   "vago çekimi",
+   "fazla soyulursa yalıtım"
+  ]
+ },
+ {
+  "ad": "meger değeri",
+  "soru": "meger testinde kaç megaohm çıkmalı 230 volt tesisatta",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "1 mω",
+    "1 megaohm",
+    "1 mohm",
+    "1 m",
+    "1mω"
+   ],
+   [
+    "500 v"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "nötr kopması",
+  "soru": "binada nötr kopmuş ne olur cihazlar yandı",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "gerilim"
+   ],
+   [
+    "faz"
+   ]
+  ],
+  "icermemeli": [
+   "kaçak akım rölesi atar ve korur"
+  ]
+ },
+ {
+  "ad": "otomat jargonu",
+  "soru": "otomat sürekli atıyor neden",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "aşırı",
+    "kısa devre",
+    "yük"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "yıldız üçgen",
+  "soru": "Yıldız üçgen nasıl bağlanır",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "yıldız"
+   ],
+   [
+    "üçgen"
+   ],
+   [
+    "kontaktör"
+   ]
+  ],
+  "icermemeli": []
+ },
+ {
+  "ad": "kaçak röle atma",
+  "soru": "Kaçak akım rölesi neden atar",
+  "dil": "tr",
+  "icermeli": [
+   [
+    "izolasyon",
+    "yalıtım",
+    "nem",
+    "kaçak"
+   ]
+  ],
+  "icermemeli": []
  }
 ]
