@@ -1,4 +1,4 @@
-name: Magaza durum (salt okunur)
+name: Electric Hunter 1.0.1 incelemeye (Omer onayi 30 Kasim 03:27)
 on:
   push:
     branches: [magaza-durum]
@@ -8,7 +8,7 @@ jobs:
   yayin:
     runs-on: ubuntu-latest
     steps:
-      - name: Durum oku
+      - name: EH 1.0.1
         env:
           API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
           KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
@@ -27,13 +27,26 @@ jobs:
               try:
                   with urllib.request.urlopen(r, timeout=60) as x: t = x.read(); return json.loads(t) if t else {}
               except urllib.error.HTTPError as e: print('::error::', m, p, e.code, e.read().decode()[:500]); raise
-          for bid in ['com.tusneldax.hizirusta', 'com.tusneldax.electricman', 'com.tusneldax.electrichunter']:
-              d = api('GET', f'/v1/apps?filter[bundleId]={bid}')['data']
-              if not d: print('::notice::', bid, 'yok'); continue
-              a = d[0]
-              for x in api('GET', f"/v1/apps/{a['id']}/appStoreVersions?limit=3&filter[platform]=IOS")['data']:
-                  print(f"::notice::{a['attributes']['name']} {x['attributes']['versionString']}: {x['attributes'].get('appVersionState') or x['attributes']['appStoreState']}")
-              for g in api('GET', f"/v1/apps/{a['id']}/subscriptionGroups")['data']:
-                  for s in api('GET', f"/v1/subscriptionGroups/{g['id']}/subscriptions")['data']:
-                      print(f"::notice::  abonelik {s['attributes']['productId']}: {s['attributes']['state']}")
+          app = api('GET', '/v1/apps?filter[bundleId]=com.tusneldax.electrichunter')['data'][0]; A = app['id']
+          vs = api('GET', f'/v1/apps/{A}/appStoreVersions?limit=5&filter[platform]=IOS')['data']
+          v = next((x for x in vs if x['attributes']['versionString'] == '1.0.1'), None)
+          if not v:
+              v = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': '1.0.1', 'releaseType': 'AFTER_APPROVAL'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': A}}}}})['data']
+          V = v['id']; print('::notice::sürüm', v['attributes']['versionString'], v['attributes'].get('appStoreState'))
+          api('PATCH', f'/v1/appStoreVersions/{V}', {'data': {'type': 'appStoreVersions', 'id': V, 'attributes': {'releaseType': 'AFTER_APPROVAL'}}})
+          bs = api('GET', f'/v1/builds?filter[app]={A}&filter[preReleaseVersion.version]=1.0.1&sort=-uploadedDate&limit=5')['data']
+          b = next(x for x in bs if x['attributes'].get('processingState') == 'VALID')
+          if b['attributes'].get('usesNonExemptEncryption') is None: api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
+          api('PATCH', f'/v1/appStoreVersions/{V}/relationships/build', {'data': {'type': 'builds', 'id': b['id']}}); print('::notice::derleme', b['attributes']['version'])
+          YN = {'tr': 'İlk üç ada daha kolay: daha çok ama daha zayıf canavar, hızlı güçlenme. Geçtiğin köprüler artık açık kalıyor; eski adalara dönüp canavar avlayarak güçlenebilirsin. Reklam ve performans düzeltmeleri.',
+                'en': 'The first three islands are easier: more but weaker monsters and faster power-ups. Bridges you cross now stay open, so you can return to earlier islands to hunt and grow stronger. Ad and performance fixes.'}
+          for l in api('GET', f'/v1/appStoreVersions/{V}/appStoreVersionLocalizations')['data']:
+              t = YN['tr'] if l['attributes']['locale'].startswith('tr') else YN['en']
+              api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {'whatsNew': t}}})
+              print('::notice::yenilikler', l['attributes']['locale'])
+          rs = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': A}}}}})['data']
+          api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': rs['id']}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': V}}}}})
+          api('PATCH', f"/v1/reviewSubmissions/{rs['id']}", {'data': {'type': 'reviewSubmissions', 'id': rs['id'], 'attributes': {'submitted': True}}})
+          time.sleep(10); s = api('GET', f'/v1/appStoreVersions/{V}')['data']['attributes']
+          print(f"::notice::Electric Hunter {s['versionString']}: {s.get('appVersionState') or s['appStoreState']}")
           PY
