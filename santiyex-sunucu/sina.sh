@@ -7,7 +7,8 @@ sed "s/VERITABANI_KIMLIGI/00000000-0000-0000-0000-000000000000/" wrangler.toml |
 npx wrangler@3 d1 execute santiyex --local --file sema.sql -c wrangler.sina.toml >/dev/null
 echo "YONETICI=deneme" > .dev.vars
 npx wrangler@3 dev -c wrangler.sina.toml --port 8799 --local >dev.log 2>&1 &
-for i in $(seq 1 60); do curl -s localhost:8799/saglik >/dev/null && break; sleep 1; done
+for i in $(seq 1 180); do curl -s localhost:8799/saglik >/dev/null && break; sleep 1; done
+curl -s localhost:8799/saglik >/dev/null || { echo "yerel sunucu açılmadı:"; tail -40 dev.log; exit 1; }
 A=http://localhost:8799
 j(){ curl -s -H 'Content-Type: application/json' "$@"; echo; }
 echo "== sağlık"; j $A/saglik
