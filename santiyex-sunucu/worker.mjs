@@ -407,8 +407,15 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           const modelSec = gorsel ? (gelismis ? A.gelismis_model : A.gorsel_model) : (gelismis ? A.gelismis_model : A.temel_model);
           const cevapAl = async ek => {
             const M = gecmis.map((m, i) => i === gecmis.length - 1 && ek ? {...m, content: m.content + '\n\n' + ek} : m);
-            try { const r = topla(await calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 2500, sicaklik: 0.2})); if (r.metin) return r; throw new Error('BOS_CEVAP ' + modelSec); }
-            catch(e){ kayit.hata = String(e.message || e).slice(0, 200); return topla(await calistir(env, A, {model: gorsel ? A.gorsel_model : A.temel_yedek, sistem, mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2})); }
+            const ham = r => r.metin && /^\s*[{\[]/.test(r.metin) && !!jsonAyikla(r.metin); // model düz yazı yerine JSON döktüyse geçersiz say
+            try { const r = topla(await calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 2500, sicaklik: 0.2})); if (r.metin && !ham(r)) return r; throw new Error((r.metin ? 'HAM_JSON ' : 'BOS_CEVAP ') + modelSec); }
+            catch(e){
+              kayit.hata = String(e.message || e).slice(0, 200);
+              for (const yedek of [gorsel ? A.gorsel_model : A.temel_yedek, A.temel_model]){
+                try { const r = topla(await calistir(env, A, {model: yedek, sistem: sistem + '\nCevabı düz yazıyla ver; JSON ya da kod bloğu yazma.', mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2})); if (r.metin && !ham(r)) return r; } catch(_){}
+              }
+              return {metin: '', model: 'yok'};
+            }
           };
           let c = await cevapAl();
           // 3) İkinci kontrol: elektrik/İSG cevaplarında ve hesaplı cevaplarda kartlar ve hesapla çelişki var mı?
