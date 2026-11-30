@@ -12,18 +12,22 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
   const satirSonu = s => kacis(s).replace(/\n/g, '<br>');
 
   /* ---------- sunucu ---------- */
+  const bekle = ms => new Promise(r => setTimeout(r, ms));
+  async function getir(url, ayar, deneme = 2){ // ağ hatasında kısa bekleyip bir kez daha dener (şantiyede zayıf çekim)
+    for (let i = 0; ; i++){ try { return await fetch(url, ayar); } catch(e){ if (i + 1 >= deneme) throw Object.assign(new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'), {ag: true}); await bekle(1200); } }
+  }
   async function hesap(){
     let a = depo.al('sxHesap', null); if (a) return a;
-    const r = await fetch(SUNUCU + '/hesap', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ad: (depo.al('firma', {}).ad || 'Usta').slice(0, 60), dil: document.documentElement.lang || 'tr'})});
-    if (!r.ok) throw new Error('hesap'); a = await r.json(); depo.koy('sxHesap', a); return a;
+    const r = await getir(SUNUCU + '/hesap', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ad: (depo.al('firma', {}).ad || 'Usta').slice(0, 60), dil: document.documentElement.lang || 'tr'})});
+    if (!r.ok){ const v = await r.json().catch(() => ({})); throw new Error(v.hata || 'Topluluk hesabı açılamadı; biraz sonra tekrar dene'); }
+    a = await r.json(); depo.koy('sxHesap', a); return a;
   }
-  async function api(yol, {yontem = 'GET', govde, giris = true} = {}){
+  async function api(yol, {yontem = 'GET', govde, giris = true} = {}, ikinci = false){
     const h = {'Content-Type': 'application/json'};
     if (giris){ const a = await hesap(); h.Authorization = 'Bearer ' + a.anahtar; }
-    let r; try { r = await fetch(SUNUCU + yol, {method: yontem, headers: h, body: govde ? JSON.stringify(govde) : undefined}); }
-    catch(e){ throw Object.assign(new Error('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'), {ag: true}); }
+    const r = await getir(SUNUCU + yol, {method: yontem, headers: h, body: govde ? JSON.stringify(govde) : undefined}, yontem === 'GET' ? 3 : 1);
     const v = await r.json().catch(() => ({}));
-    if (r.status === 401){ depo.koy('sxHesap', null); }
+    if (r.status === 401 && giris && !ikinci){ depo.koy('sxHesap', null); return api(yol, {yontem, govde, giris}, true); } // hesap geçersizse yenisini açıp bir kez daha dene
     if (!r.ok) throw new Error(v.hata || 'Bir sorun oldu');
     return v;
   }

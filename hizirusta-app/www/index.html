@@ -131,6 +131,7 @@ import * as KNM from './konum.mjs';
 import * as TPL from './topluluk.mjs';
 import * as ASI from './asistan.mjs';
 import * as TLZ from './telsiz.mjs';
+import {simge} from './simge.mjs';
 import * as ARA from './araclar.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
@@ -561,6 +562,7 @@ function radarEkrani(){
   ekran.innerHTML = `<button class="geri">‹ Hesaplar</button>
   <div class="kart" style="border-color:var(--kotu)"><b class="kotu">⚠ Güvenlik aracı değildir</b><div class="not" style="margin-top:4px">Telefon gerilim ölçemez. Bu bölüm yalnız manyetik alanı sezer: duvardaki demiri, çiviyi ve <b>o an akım çeken</b> kabloyu bulmaya yardım eder. Yüksüz kablo bulunamaz. Çalışmadan önce sigortayı kapatın ve gerilimi ölçü aletiyle kontrol edin.</div></div>
   <div class="kart" style="text-align:center"><h2>Metal ve akım bulucu</h2><p class="alt-baslik">Telefonu duvardan uzakta tutup "Ayarla"ya bas, sonra duvarda yavaşça gezdir. Pusula algılayıcısı genelde telefonun üst kısmındadır.</p>
+    <p class="not" style="background:#fff3df;border-radius:10px;padding:8px 10px;text-align:left;margin:0 0 8px">⚠ Telefonun manyetik algılayıcısıyla <b>yaklaşık</b> yer gösterir; demir, metal kutu ve yük çeken kabloları sezebilir, yük çekmeyen ya da derindeki kabloyu bulamayabilir. <b>Güvenlik ölçüm cihazı değildir</b>: delmeden ve kesmeden önce sigortayı kapatın, uygun gerilim dedektörü veya kablo bulucu kullanın.</p>
     <svg viewBox="0 0 200 200" style="width:min(70vw,260px)"><circle cx="100" cy="100" r="86" fill="none" stroke="var(--cizgi)" stroke-width="14"/><circle id="rYay" cx="100" cy="100" r="86" fill="none" stroke="var(--vurgu)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 541" transform="rotate(-90 100 100)"/>
       <text id="rYuzde" x="100" y="108" text-anchor="middle" font-size="38" font-weight="800" fill="var(--yazi)">—</text><text id="rAlan" x="100" y="136" text-anchor="middle" font-size="12" fill="var(--soluk)"></text></svg>
     <div class="ozet" style="text-align:left"><span>Metal / sabit alan</span><b id="rMetal">—</b></div>
@@ -612,8 +614,24 @@ function ayarEkrani(){
     <div class="kart"><h2>Paketim</h2><p class="alt-baslik">${depo.al('abone', false) ? 'VIP Paket aktif.' : Paket.kalanGun > 0 ? `Ücretsiz denemenin bitmesine ${Paket.kalanGun} gün var.` : 'Ücretsiz sürüm: bütün hesaplar açık.'}</p>
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
     <div class="kart"><h2>Dil · Language · اللغة · Язык · Sprache</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="kart"><h2>Yedekleme</h2><p class="alt-baslik">Telefondaki bütün kayıtlarını (teklif, şantiye, hakediş, puantaj, finans, ayarlar) tek dosyaya yedekle; iCloud Drive, Google Drive ya da bilgisayarına kaydet. Telefon değişince ya da silinince geri yükle.</p>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ykC" style="width:auto"> Proje çizimlerini de dahil et (dosya büyük olabilir)</label>
+      <label>Şifre (isteğe bağlı; unutursan yedek açılamaz)</label><input id="ykS" type="password" autocomplete="new-password">
+      <div class="yanyana"><button class="dugme" id="ykAl">Yedek al</button><button class="dugme ikincil" id="ykGy">Yedekten geri yükle</button></div><p class="not" id="ykD" style="margin:6px 0 0">${depo.al('sonYedek', 0) ? 'Son yedek: ' + new Date(depo.al('sonYedek', 0)).toLocaleString('tr-TR') : 'Henüz yedek alınmadı.'}</p></div>
     <div class="kart"><h2>Hesap</h2><p class="not" style="margin:0">Hesap kimliği: <b id="hKim" translate="no">${kacis((depo.al('sxHesap', null) || {}).id || '—')}</b> <a href="#" id="hKop">Kopyala</a></p><div id="yonGir"></div></div>
     <div class="not" style="text-align:center">SantiyeX · TUSNELDAX · Hesaplar yol göstericidir; son karar yetkili mühendis ve ustanındır.</div>`;
+  $('#ykAl').onclick = async () => { const d = $('#ykD'); d.textContent = 'Hazırlanıyor…';
+    try { const Y = await import('./yedek.mjs'), DS = await import('./dosyalar.mjs'); const v = await Y.paketle(await Y.topla($('#ykC').checked), $('#ykS').value);
+      await DS.paylas(v, `SantiyeX-yedek-${new Date().toISOString().slice(0, 10)}.json`, 'application/json'); depo.koy('sonYedek', Date.now()); d.textContent = 'Yedek hazır (' + (v.length / 1048576).toFixed(1) + ' MB). Dosyayı güvenli bir yere kaydet.'; }
+    catch(e){ d.textContent = 'Yedek alınamadı: ' + (e.message || e); } };
+  $('#ykGy').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => { const f = i.files[0]; if (!f) return; const d = $('#ykD');
+      try { const Y = await import('./yedek.mjs'), v = await Y.ac(await f.text(), $('#ykS').value);
+        perde(`<h2>Yedek geri yüklensin mi?</h2><p class="alt-baslik">${new Date(v.zaman).toLocaleString('tr-TR')} tarihli yedek. Aynı kayıtlar yedektekiyle değiştirilir, yedekte olmayan yeni kayıtların korunur.</p><div class="yanyana"><button class="dugme" id="gyE">Geri yükle</button><button class="dugme ikincil" id="gyV">Vazgeç</button></div>`, (p, kapat) => {
+          p.querySelector('#gyV').onclick = kapat;
+          p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { await Y.yaz(v); toast('Yedek geri yüklendi'); setTimeout(() => location.reload(), 600); } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
+      catch(e){ d.textContent = e.message || 'Dosya okunamadı'; } };
+    i.click(); };
   $('#hKop').onclick = async e => { e.preventDefault(); try { const h = await TP.hesap(); $('#hKim').textContent = h.id; await navigator.clipboard.writeText(h.id); toast('Kopyalandı'); } catch(er){ toast('Hesap kimliği: ' + $('#hKim').textContent); } };
   import('./yonetim.mjs').then(async Y => { const YN = Y.kur({ekran, toast, kacis, api: (...a) => TP.api(...a), geri: () => git('ayar')}); if (depo.al('sxHesap', null) && await YN.yoneticiMi()){ const b = document.createElement('button'); b.className = 'dugme tam'; b.textContent = '🛠 Yönetim paneli'; b.style.marginTop = '8px'; b.onclick = () => YN.ac(); const y = $('#yonGir'); if (y) y.appendChild(b); } }).catch(() => {});
   $('#logo').onchange = e => { const d = e.target.files[0]; if (!d) return; const o = new FileReader(); o.onload = () => {
@@ -666,13 +684,27 @@ async function sunucuKontrol(){
   catch(e){ sunucuVar = false; setTimeout(() => { sunucuVar = null; }, 60000); }
   return sunucuVar;
 }
+const HIZLI = [['projeler', 'Projeler'], ['kesif', 'Keşif'], ['hesap', 'Hesaplar'], ['teklif', 'Teklif'], ['santiye', 'Şantiyeler'], ['finans', 'Finans'], ['puantaj', 'Puantaj'], ['tum', 'Tüm araçlar']];
+function tumAraclar(){
+  perde(`<h2>Tüm araçlar</h2><div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${KUTULAR.map(([k, ik, ad]) => `<button class="secim" data-ta="${k}" style="align-items:center;text-align:center;padding:10px 4px;gap:6px;color:var(--yazi)"><span style="color:#e8901a">${simge(k) || `<span style="font-size:22px">${ik}</span>`}</span><b style="font-size:11px;line-height:1.2">${ad}</b></button>`).join('')}</div>`, (p, kapat) => {
+    p.querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { kapat(); kutuAc(b.dataset.ta); }); });
+}
 async function anaEkran(){
   const kalan = Paket.kalanGun, abone = depo.al('abone', false);
-  ekran.innerHTML = `<div id="anaKok"><input id="anaAra" type="search" placeholder="Araç, proje veya hesap ara…" autocomplete="off" style="margin:0 0 10px">
+  const kutu = (k, ad, alt) => `<button class="secim" data-k="${k}" style="align-items:flex-start;text-align:left;padding:14px;gap:8px;color:var(--yazi)"><span style="color:#e8901a">${simge(k, 26)}</span><b style="font-size:15px">${ad}</b><span class="not" style="margin:0;font-size:12px">${alt}</span></button>`;
+  ekran.innerHTML = `<div id="anaKok"><div style="position:relative;margin:0 0 12px"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;display:flex">${simge('ara', 20)}</span><input id="anaAra" type="search" placeholder="Proje, malzeme veya araç ara…" autocomplete="off" style="margin:0;padding-left:40px"></div>
     <div id="anaSonuc"></div>
-    <div id="anaGovde">${abone ? '' : `<div class="kart" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="flex:1;font-size:14px">${kalan > 0 ? `Ücretsiz deneme: ${kalan} gün kaldı` : 'Ücretsiz sürüm (reklamlı)'}</span><button class="dugme ikincil" id="paketGor" style="padding:8px 12px">Paketi gör</button></div>`}
-    <div class="kart"><h2 style="margin-bottom:10px">Bugün ne yapmak istiyorsun?</h2><div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${KUTULAR.map(([k, ik, ad]) => `<button class="secim" data-k="${k}" style="align-items:center;text-align:center;padding:10px 4px;gap:4px${TOPLULUK.includes(k) && sunucuVar !== true ? ';display:none' : ''}"><span style="font-size:24px">${ik}</span><b style="font-size:11.5px;line-height:1.2">${ad}</b></button>`).join('')}</div></div>
-    <div id="anaSantiye"></div><div id="anaTopluluk"></div><div id="anaProje"></div></div></div>`;
+    <div id="anaGovde">
+    <div id="anaSantiye"></div>
+    <h3 style="margin:14px 2px 8px">Hızlı işlemler</h3>
+    <div class="izgara" style="grid-template-columns:repeat(4,1fr);gap:8px">${HIZLI.map(([k, ad]) => `<button class="secim" ${k === 'tum' ? 'id="tumArac"' : `data-k="${k}"`} style="align-items:center;text-align:center;padding:12px 4px;gap:6px;color:var(--yazi)"><span style="color:#e8901a">${simge(k, 26)}</span><b style="font-size:12px;line-height:1.2">${ad}</b></button>`).join('')}</div>
+    <button class="secim" data-k="asistan" style="width:100%;flex-direction:row;align-items:center;gap:12px;margin-top:12px;padding:14px;background:#fff3df;border-color:#ffd9a0;color:var(--yazi)"><span style="color:#e8901a">${simge('asistan', 30)}</span><span style="flex:1;text-align:left"><b style="display:block;font-size:16px">ŞantiyeX Mühendis</b><span class="not" style="margin:0">Projeni analiz et, hesapla, soru sor.</span></span><span style="color:#94a3b8">${simge('ok', 20)}</span></button>
+    <button class="secim" data-k="telsiz" style="width:100%;flex-direction:row;align-items:center;gap:12px;margin-top:8px;padding:14px;background:#1f2937;border-color:#1f2937;color:#fff"><span style="color:#f59e0b">${simge('telsiz', 30)}</span><span style="flex:1;text-align:left"><b style="display:block;font-size:16px;color:#fff">Telsiz</b><span style="font-size:13px;color:#cbd5e1">Ekibinle bas-konuş; internetli ya da internetsiz.</span></span><span style="opacity:.6">${simge('ok', 20)}</span></button>
+    <h3 style="margin:16px 2px 8px">İş fırsatları</h3>
+    <div class="izgara" style="grid-template-columns:1fr 1fr;gap:8px">${kutu('ihale', 'İhaleler', 'Yeni ihaleler ve sonuçlar')}${kutu('ilan', 'Usta ve ekip bul', 'İş ilanları, taşeron')}</div>
+    ${abone ? '' : `<div class="kart" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-top:12px"><span style="flex:1;font-size:14px">${kalan > 0 ? `Ücretsiz deneme: ${kalan} gün kaldı` : 'Ücretsiz sürüm (reklamlı)'}</span><button class="dugme ikincil" id="paketGor" style="padding:8px 12px">VIP Paket</button></div>`}
+    <div id="anaTopluluk"></div><div id="anaProje"></div></div></div>`;
+  $('#tumArac').onclick = tumAraclar;
   const ara = $('#anaAra'), sonuc = $('#anaSonuc'), govde = $('#anaGovde');
   ara.oninput = () => { const q = ara.value.trim().toLocaleLowerCase('tr'); govde.style.display = q ? 'none' : '';
     if (!q){ sonuc.innerHTML = ''; return; }
@@ -701,10 +733,12 @@ async function anaEkran(){
   try {
     const S = (await SNT.santiyeListesi()).sort((a, b) => (b.son || 0) - (a.son || 0)), s0 = S[0], kutu = $('#anaSantiye'); if (!kutu) return;
     if (s0){ const oz = await SNT.ozet(s0);
-      kutu.innerHTML = `<div class="kart" id="anaSn" style="cursor:pointer"><div class="not" style="margin:0 0 4px">Aktif şantiyem</div><h2 style="margin:0 0 10px">${kacis(s0.ad)}</h2>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">${[[oz.personel, 'Bugünkü personel'], [oz.eksik, 'Açık eksik'], ['%' + oz.ilerleme, 'İlerleme']].map(([x, a]) => `<div style="background:var(--alan);border-radius:12px;padding:10px 4px"><div style="font-size:22px;font-weight:800">${x}</div><div class="not" style="margin:2px 0 0">${a}</div></div>`).join('')}</div></div>`;
+      kutu.innerHTML = `<div class="kart" id="anaSn" style="cursor:pointer;background:#1f2937;border-color:#1f2937;color:#fff"><div style="font-size:13px;opacity:.7">Aktif şantiyem</div><h2 style="margin:2px 0 10px;color:#fff">${kacis(s0.ad)}</h2>
+        <div style="display:flex;justify-content:space-between;font-size:13px;opacity:.85"><span>Proje ilerlemesi</span><b>%${oz.ilerleme}</b></div>
+        <div style="height:8px;background:#334155;border-radius:4px;overflow:hidden;margin:6px 0 12px"><div style="height:100%;width:${Math.min(100, oz.ilerleme)}%;background:#f59e0b"></div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center">${[[oz.personel, 'Personel'], [oz.eksik, 'Açık eksik'], ['%' + oz.ilerleme, 'İlerleme']].map(([x, a]) => `<div><div style="font-size:22px;font-weight:800">${x}</div><div style="font-size:12px;opacity:.7">${a}</div></div>`).join('')}</div></div>`;
       $('#anaSn').onclick = () => Paket.aktif ? SN.detay(s0.id) : kilitEkrani('Şantiye yönetimi'); }
-    else kutu.innerHTML = `<div class="kart"><div class="not" style="margin:0 0 6px">Aktif şantiyem</div><button class="dugme ikincil" id="anaSnEkle">+ Şantiye ekle</button></div>`, $('#anaSnEkle').onclick = () => kutuAc('santiye');
+    else kutu.innerHTML = `<div class="kart" style="background:#1f2937;border-color:#1f2937;color:#fff"><div style="font-size:13px;opacity:.7;margin-bottom:8px">Aktif şantiyem</div><button class="dugme" id="anaSnEkle">+ Şantiye ekle</button></div>`, $('#anaSnEkle').onclick = () => kutuAc('santiye');
   } catch(e){}
   try {
     const P = await PR.son(3), kutu = $('#anaProje'); if (!kutu || !P.length) return;
