@@ -1,0 +1,21 @@
+name: SantiyeX yönetici ekle
+on:
+  workflow_dispatch:
+    inputs:
+      hesap:
+        description: 'Uygulamadaki hesap kimliği (Firmam > Hesap kimliği)'
+        required: true
+permissions:
+  contents: read
+jobs:
+  ekle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Yönetici olarak ekle
+        env:
+          T: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
+          H: ${{ github.event.inputs.hesap }}
+        run: |
+          K=$(printf %s "ihale:$T" | sha256sum | cut -c1-48)
+          r=$(curl -s -X POST -H 'Content-Type: application/json' -H "X-Ihale: $K" -d "{\"id\":\"$(echo "$H" | tr -cd 'A-Za-z0-9_-')\"}" https://santiyex-api.guclu-limited.workers.dev/yonetim/yonetici)
+          echo "::notice::$r"

@@ -422,6 +422,51 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           return hata('Mühendis şu an cevap veremiyor; biraz sonra tekrar dene', 503);
         }
       }
+      // ---------- Yönetim paneli (yalnız yönetici hesapları; liste ayar.yoneticiler) ----------
+      if (yol.startsWith('/yonetim/')){
+        if (yol === '/yonetim/yonetici' && M === 'POST'){ // GitHub iş akışından yönetici ekleme (sistem anahtarıyla)
+          if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
+          const A0 = await ayarlar(env), L = Array.isArray(A0.yoneticiler) ? A0.yoneticiler : [], id = metin(govde.id, 40);
+          if (!await env.DB.prepare('SELECT id FROM kullanici WHERE id = ?').bind(id).first()) return hata('Hesap bulunamadı', 404);
+          const yeni = [...new Set([...L, id])];
+          await env.DB.prepare('INSERT INTO ayar (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').bind('yoneticiler', JSON.stringify(yeni)).run();
+          return json({yoneticiler: yeni.length});
+        }
+        const A = await ayarlar(env), yon = k && Array.isArray(A.yoneticiler) && A.yoneticiler.includes(k.id);
+        if (yol === '/yonetim/ben') return json({yonetici: !!yon});
+        if (!yon) return hata('Yetki yok', 403);
+        if (yol === '/yonetim/ozet' && M === 'GET'){
+          const gun = new Date().toISOString().slice(0, 10), ay = gun.slice(0, 7), g30 = simdi() - 30 * 864e5, g1 = simdi() - 864e5;
+          const tek = async (q, ...b) => (await env.DB.prepare(q).bind(...b).first()) || {};
+          const cok = async (q, ...b) => (await env.DB.prepare(q).bind(...b).all()).results || [];
+          const ayBas = Date.parse(ay + '-01T00:00:00Z');
+          return json({
+            kullanici: (await tek('SELECT COUNT(*) n FROM kullanici')).n, aktif_gun: (await tek('SELECT COUNT(*) n FROM kullanici WHERE son > ?', g1)).n, aktif_30: (await tek('SELECT COUNT(*) n FROM kullanici WHERE son > ?', g30)).n,
+            paketler: await cok('SELECT paket, COUNT(DISTINCT kim) kisi FROM yz_kayit WHERE zaman > ? GROUP BY paket', g30),
+            yz_bugun: await tek('SELECT COUNT(*) soru, ROUND(SUM(maliyet), 2) tl, SUM(CASE WHEN hata != \'\' THEN 1 ELSE 0 END) hata FROM yz_kayit WHERE zaman > ?', Date.parse(gun + 'T00:00:00Z')),
+            yz_ay: await tek('SELECT COUNT(*) soru, ROUND(SUM(maliyet), 2) tl, COUNT(DISTINCT kim) kisi FROM yz_kayit WHERE zaman > ?', ayBas),
+            modeller: await cok('SELECT model, COUNT(*) soru, ROUND(SUM(maliyet), 2) tl, ROUND(AVG(ms)) ms FROM yz_kayit WHERE zaman > ? GROUP BY model ORDER BY soru DESC', ayBas),
+            konular: await cok('SELECT konu, COUNT(*) soru FROM yz_kayit WHERE zaman > ? GROUP BY konu ORDER BY soru DESC LIMIT 10', ayBas),
+            en_cok: await cok('SELECT kim, paket, COUNT(*) soru, ROUND(SUM(maliyet), 2) tl FROM yz_kayit WHERE zaman > ? GROUP BY kim ORDER BY tl DESC LIMIT 10', ayBas),
+            kontrol: await cok('SELECT kontrol, COUNT(*) n FROM yz_kayit WHERE zaman > ? AND kontrol != \'\' GROUP BY substr(kontrol, 1, 10)', ayBas),
+            hatalar: await cok('SELECT zaman, model, hata FROM yz_kayit WHERE hata != \'\' ORDER BY zaman DESC LIMIT 15'),
+            bildirimler: await cok('SELECT id, zaman, soru, cevap, neden, durum FROM yz_bildirim ORDER BY (durum = \'yeni\') DESC, zaman DESC LIMIT 30'),
+            sikayet: (await tek("SELECT COUNT(*) n FROM sikayet WHERE zaman > ?", g30)).n,
+            ayar: Object.fromEntries(Object.entries(A).filter(([x]) => !['fiyat', 'yoneticiler'].includes(x))), anahtar_var: !!env.ANTHROPIC_KEY});
+        }
+        if (yol === '/yonetim/ayar' && M === 'POST'){
+          const IZIN = {ucretsiz_gun: 'sayi', vip_gelismis_ay: 'sayi', vip_gun_ust: 'sayi', kontrol: 'sayi', kur_usd: 'sayi', temel_model: 'yazi', gelismis_model: 'yazi', gorsel_model: 'yazi', analiz_model: 'yazi', temel_yedek: 'yazi'};
+          const yaz = [];
+          for (const [x, t] of Object.entries(IZIN)) if (govde[x] !== undefined){ const v = t === 'sayi' ? Math.max(0, +govde[x] || 0) : metin(govde[x], 80); yaz.push(env.DB.prepare('INSERT INTO ayar (anahtar, deger) VALUES (?, ?) ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger').bind(x, JSON.stringify(v))); }
+          if (yaz.length) await env.DB.batch(yaz);
+          return json({ok: true, degisen: yaz.length});
+        }
+        if ((m = yol.match(/^\/yonetim\/bildirim\/(\d+)$/)) && M === 'POST'){
+          await env.DB.prepare('UPDATE yz_bildirim SET durum = ? WHERE id = ?').bind(['incelendi', 'duzeltildi', 'yeni'].includes(govde.durum) ? govde.durum : 'incelendi', +m[1]).run();
+          return json({ok: true});
+        }
+        return hata('YOL', 404);
+      }
       if (yol === '/asistan/bildir' && M === 'POST'){ // hatalı cevap bildirimi
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';
         if (!await sinirla(env, 'yzbildir:' + ip, [30, 86400])) return json({ok: true});

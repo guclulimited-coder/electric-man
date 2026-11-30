@@ -389,5 +389,5 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ toast(e.message); }
   }
 
-  return {forum, ilanlar, ihale, profil, takipYeni, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
+  return {forum, ilanlar, ihale, profil, takipYeni, api, hesap, ajandaAc: () => { hSek = 'ajanda'; return ihale(); }};
 }
