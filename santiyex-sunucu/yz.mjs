@@ -44,7 +44,7 @@ export async function calistir(env, A, {model, sistem, mesajlar, gorsel, maks = 
     const M = mesajlar.map(m => ({role: m.role, content: m.content}));
     if (gorsel){ const [, tip, veri] = gorsel.match(/^data:(image\/\w+);base64,(.+)$/) || []; const son = M[M.length - 1]; son.content = [{type: 'image', source: {type: 'base64', media_type: tip, data: veri}}, {type: 'text', text: son.content}]; }
     const r = await fetch('https://api.anthropic.com/v1/messages', {method: 'POST', headers: {'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'},
-      body: JSON.stringify({model, max_tokens: maks, system: sistem, messages: M}) // yeni Claude modelleri sıcaklık ayarını kabul etmiyor});
+      body: JSON.stringify({model, max_tokens: maks, system: sistem, messages: M})}); // yeni Claude modelleri sıcaklık ayarını kabul etmiyor;
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error('CLAUDE ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
     const metin = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
