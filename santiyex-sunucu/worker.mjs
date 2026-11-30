@@ -1,3 +1,8 @@
+import {sinirDeger} from './sinir.mjs';
+import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
+import {HESAPLAR, hesapla} from './hesap.mjs';
+import {ayarlar, calistir, jsonAyikla} from './yz.mjs';
+export {sinirDeger};
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
 // Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (ilan.gov.tr'den günde birkaç kez çekilir).
 // Giriş: uygulama ilk açılışta hesap açar; kimlik + gizli anahtar telefonda saklanır, sunucuda yalnız anahtarın özeti durur.
@@ -49,15 +54,6 @@ async function bekleyenleriIncele(env){
   return {bekleyen: L.length, incelenen: n};
 }
 // Kamu İhale Genel Tebliği 45.1.1: yapım işlerinde sınır değer (N: üst yapı, elektrik, mekanik 1,00; diğer yapım işleri 1,20)
-export function sinirDeger(teklifler, ym, n = 1){
-  const T = teklifler.filter(t => t >= ym * .4 && t <= ym * 1.2); if (!ym || T.length < 2) return null;
-  const ort1 = T.reduce((a, b) => a + b, 0) / T.length;
-  const sap = Math.sqrt(T.reduce((a, t) => a + (t - ort1) ** 2, 0) / (T.length - 1));
-  const T2 = T.filter(t => t >= ort1 - sap && t <= ort1 + sap); if (!T2.length) return null;
-  const ort2 = T2.reduce((a, b) => a + b, 0) / T2.length, C = ort2 / ym;
-  const K = C < .6 ? C : C <= 1 ? (3.2 * C - C * C - .6) / (C + 1) : 1;
-  return Math.round(K * ort2 / (n * C) * 100) / 100;
-}
 const firmaAd = x => metin(x, 120).replace(/\s+/g, ' ').toLocaleUpperCase('tr');
 const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400'};
 const json = (v, durum = 200) => new Response(JSON.stringify(v), {status: durum, headers: {'Content-Type': 'application/json; charset=utf-8', ...cors}});
@@ -333,39 +329,105 @@ export default {
         if (!env.YONETICI || req.headers.get('X-Yonetici') !== env.YONETICI) return hata('Yetki yok', 403);
         return json(await ihaleCek(env));
       }
-      if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": elektrik ve inşaat mühendisi gibi sohbet; fotoğraf ve proje özeti okunur, uygulama araçları önerilir
-        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
-        if (!await sinirla(env, 'asistan:' + ip, [60, 86400])) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
+      if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": bilgi tabanı + doğrulanmış hesap + hazır şema + ikinci kontrol
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
-        const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-10).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
+        const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip;
+        const kim = k ? 'h:' + k.id : 'c:' + cihaz;
+        const paket = ['vip', 'deneme'].includes(govde.paket) ? 'vip' : 'ucretsiz';
+        const gun = new Date().toISOString().slice(0, 10), ay = gun.slice(0, 7);
+        const say = async (donem, tur) => ((await env.DB.prepare('SELECT sayi FROM yz_sayac WHERE kim = ? AND donem = ? AND tur = ?').bind(kim, donem, tur).first()) || {}).sayi || 0;
+        const gunluk = await say(gun, 'gun'), aylikGel = await say(ay, 'gelismis');
+        if (!await sinirla(env, 'asistanip:' + ip, [400, 86400])) return hata('Bu ağdan bugün çok soru soruldu; yarın tekrar deneyin', 429);
+        if (paket === 'ucretsiz' && gunluk >= +A.ucretsiz_gun) return json({hata: `Bugünkü ${A.ucretsiz_gun} ücretsiz soru hakkın doldu. VIP Paket'te ayda ${A.vip_gelismis_ay} gelişmiş soru ve sınırsıza yakın temel soru var.`, sinir: true, kalan: {gun: 0}}, 429);
+        if (paket === 'vip' && gunluk >= +A.vip_gun_ust) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
+        const gelismis = paket === 'vip' && aylikGel < +A.vip_gelismis_ay && !!env.ANTHROPIC_KEY && String(A.gelismis_model || '').startsWith('claude');
+        const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-8).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
+        while (gecmis.length && gecmis[0].role !== 'user') gecmis.shift();
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
-        if (!temiz(gecmis[gecmis.length - 1].content)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
-        if (await yzUygunsuz(env, gecmis[gecmis.length - 1].content)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
-        const baglam = metin(govde.baglam, 6000);
+        const soru = gecmis[gecmis.length - 1].content;
+        if (!temiz(soru)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
+        if (await yzUygunsuz(env, soru)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
+        const baglam = metin(govde.baglam, 6000), konuSecim = metin(govde.konu, 20);
         const gorsel = typeof govde.gorsel === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(govde.gorsel) && govde.gorsel.length < 2_000_000 ? govde.gorsel : null;
-        // kullanıcıların beğendiği son cevaplardan birkaç örnek (üslup ve doğruluk için)
-        let ornek = ''; try { const o = (await env.DB.prepare('SELECT soru, cevap FROM yz_geri WHERE puan > 0 ORDER BY zaman DESC LIMIT 3').all()).results || []; ornek = o.map(x => `S: ${x.soru.slice(0, 200)}\nC: ${x.cevap.slice(0, 500)}`).join('\n---\n'); } catch(e){}
-        const sistem = `Sen SantiyeX uygulamasındaki "Mühendis"sin: Türkiye'de çalışan, sahada yıllarını geçirmiş bir elektrik ve inşaat mühendisi. Elektrik ustalarına, tesisatçılara, şantiye şeflerine, mühendislere ve müteahhitlere yardım ediyorsun; sohbet eder, soru sorar, öneride bulunursun.
-Konuların: elektrik iç tesisatı, kablo kesiti, gerilim düşümü, topraklama, kaçak akım, pano, aydınlatma, zayıf akım, yangın algılama, mekanik tesisat, inşaat metrajı ve keşfi, Çevre ve Şehircilik Bakanlığı birim fiyatları ve pozları, hakediş, pursantaj, KDV ve tevkifat, puantaj, iş güvenliği, kamu ihaleleri (4734, sınır değer, aşırı düşük teklif), ilgili yönetmelikler (Elektrik İç Tesisleri Yönetmeliği, Topraklama Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, TS HD 60364).
-Fotoğraf gelirse (pano, tesisat, tutanak, çizim, arıza): gördüğünü kısaca anlat, hata ve tehlike varsa açıkça söyle, ne yapılması gerektiğini sırala.
-Proje özeti gelirse (çizimden sayılan semboller, hat uzunlukları): sayıları yorumla, eksik ya da tutarsız görünenleri söyle, keşif için öneride bulun.
-Uygulamanın araçları: projeden keşif ve fiyat çıkarma [[ARAC:kesif]], hazır keşif listesinden fiyat çıkarma [[ARAC:hazirkesif]], proje klasörünü inceleme ve eksik listesi [[ARAC:incele]], teklif hazırlama [[ARAC:teklif]], şantiye iş takibi ve hakediş [[ARAC:santiye]], bu cevabı PDF yapma [[ARAC:pdf]]. Etiketi yalnız kullanıcının o anki işine doğrudan yarayacaksa ekle (çoğu cevapta hiç etiket olmaz, en çok iki tane); cevabın en sonuna yaz, uygulama düğmeye çevirir.
-Fotoğraflarda sigorta etiketleri: "C16" C eğrili 16 A otomatik sigorta, "B16" B eğrili; "3x2,5" üç damarlı 2,5 mm² kablo demektir.
-Kurallar: Kısa, net ve uygulanabilir yaz; gerekirse adım adım ve formülle hesapla, sonucu birimiyle ver. Emin olmadığın sayıyı, poz numarasını ya da yönetmelik maddesini uydurma; "kontrol edilmeli" de. Can güvenliği gerektiren işlerde (gerilim altında çalışma, topraklama, yangın) ehil kişi ve ölçüm uyarısı ekle. Hukuki ve vergi konularında son kararın uzmana ait olduğunu belirt. Konu dışı isteklere kibarca konuya dön. Kullanıcının dilinde cevap ver (dil kodu: ${metin(govde.dil, 5) || 'tr'}).${ornek ? '\nKullanıcıların beğendiği örnek cevaplar:\n' + ornek : ''}`;
-        if (baglam) gecmis[gecmis.length - 1].content = `[Eklenen proje özeti]\n${baglam}\n\n[Soru]\n${gecmis[gecmis.length - 1].content}`;
-        const cevap = r => String((r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || '').trim();
+        const kayit = {kim, paket, konu: konuSecim, giris: 0, cikis: 0, maliyet: 0, ms: 0, model: '', kontrol: '', hata: ''};
+        const topla = r => { kayit.giris += r.giris; kayit.cikis += r.cikis; kayit.maliyet += r.maliyet; kayit.ms += r.ms; kayit.model = kayit.model || r.model; return r; };
         try {
-          let c = '';
-          if (gorsel){
-            const son = gecmis.pop();
-            const mesaj = [{role: 'system', content: sistem}, ...gecmis.slice(-4), {role: 'user', content: [{type: 'text', text: son.content}, {type: 'image_url', image_url: {url: gorsel}}]}];
-            for (const model of ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/google/gemma-3-12b-it']){
-              try { c = cevap(await env.AI.run(model, {max_tokens: 1200, temperature: 0.3, messages: mesaj})); if (c) break; } catch(e){}
-            }
-            if (!c) return json({metin: 'Fotoğrafı şu an okuyamadım; biraz sonra tekrar dene ya da fotoğrafta ne olduğunu yaz.'});
-          } else c = cevap(await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {max_tokens: 1400, temperature: 0.3, messages: [{role: 'system', content: sistem}, ...gecmis]}));
-          return json({metin: c || 'Şu an cevap üretemedim; biraz sonra tekrar dene.'});
-        } catch(e){ return hata('Asistan şu an cevap veremiyor; biraz sonra tekrar dene', 503); }
+          // 1) Soruyu çöz: konu, terim, gereken hesap ve şema (yazım hataları ve şantiye dili dahil, her dilde)
+          const ter = terimler(soru + ' ' + gecmis.slice(-3, -1).map(m => m.content).join(' '));
+          const ANALIZ = {type: 'object', properties: {konu: {type: 'string', enum: ['elektrik', 'insaat', 'mekanik', 'mimari', 'isg', 'hakedis', 'ihale', 'finans', 'genel', 'konu_disi']},
+            anlasildi: {type: 'boolean'}, netlestirme: {type: 'string'}, arama: {type: 'string'},
+            hesap: {type: 'string', enum: ['yok', ...Object.keys(HESAPLAR)]}, girdiler_json: {type: 'string'},
+            sema: {type: 'string', enum: ['yok', ...SEMALAR]}}, required: ['konu', 'anlasildi', 'arama', 'hesap', 'sema']};
+          let an = {};
+          try {
+            const r = topla(await calistir(env, A, {model: A.analiz_model, json: ANALIZ, maks: 600, sicaklik: 0, sistem: `Sen bir şantiye ve elektrik terimleri çözümleyicisisin. Kullanıcının son sorusunu (her dilde olabilir; yazım hatası ve şantiye argosu içerebilir) çözümle ve yalnız JSON döndür.
+- arama: sorunun Türkçe, düzgün yazılmış teknik karşılığı (ör. "vaiven nasıl çekilir" → "vaviyen anahtar bağlantısı nasıl yapılır").
+- Bilinen terim eşleşmeleri: ${ter.join(', ') || 'yok'}. "vaiven, vayven, vaizen, vaviyen" = vaviyen anahtar (iki yerden kumanda); "komitatör" = komütatör; "ara vaviyen" = permütatör.
+- anlasildi: soru teknik olarak tek anlama geliyorsa true; terim belirsizse ya da gereken bilgi eksikse false ve netlestirme alanına kullanıcının dilinde tek kısa soru yaz.
+- hesap: sayısal hesap gerekiyorsa uygun tür; girdiler_json: o hesabın girdileri JSON metni olarak. Türler ve girdiler: gerilim_dusumu {faz:1|3, P (W) veya I (A), L (m, tek yön), S (mm²), malzeme:"cu"|"al", cosfi}; kesit_secimi {faz, P veya I, L, sinir (%)}; akim {faz, P (W), cosfi}; guc {faz, I, cosfi}; kompanzasyon {P_kW, cos1, cos2}; topraklama_siniri {Ia_mA}; donati {cap_mm, uzunluk_m, adet}; beton {uzunluk_m, genislik_m, yukseklik_m, adet}; kdv_tevkifat {tutar, kdv, tevkifat_pay, tevkifat_payda}; sinir_deger {yaklasik_maliyet, teklifler:[...], N}. kW verilmişse W'ye çevir.
+- sema: bağlantı nasıl yapılır sorusunda uygun şema: adi (adi anahtar), komutator, vaviyen, aravaviyen, priz, kacak (kaçak akım rölesi), yildizucgen.
+- konu: kullanıcı ${konuSecim ? '"' + konuSecim + '" konusunu seçti' : 'konu seçmedi'}.`,
+              mesajlar: [{role: 'user', content: gecmis.slice(-3).map(m => (m.role === 'user' ? 'Kullanıcı: ' : 'Asistan: ') + m.content.slice(0, 600)).join('\n')}]}));
+            an = jsonAyikla(r.metin) || {};
+          } catch(e){ an = {}; }
+          kayit.konu = an.konu || konuSecim || '';
+          if (an.konu === 'konu_disi') return json({metin: 'Ben şantiye, elektrik, tesisat, inşaat, keşif, hakediş, ihale ve iş güvenliği konularında yardımcı olan bir mühendis asistanıyım. Bu konulardan birini sorabilirsin.'});
+          const kartlar = ara((an.arama || '') + ' ' + soru, ter, an.konu || konuSecim, 4);
+          let hes = null; if (an.hesap && an.hesap !== 'yok') hes = hesapla(an.hesap, jsonAyikla(an.girdiler_json) || {});
+          const sema = an.sema && an.sema !== 'yok' ? an.sema : null;
+          // 2) Cevap
+          const bilgi = kartlar.map((K, i) => `[Kart ${i + 1}] ${K.baslik}\n${K.metin}\nKaynak: ${K.kaynak}`).join('\n\n');
+          const sistem = `Sen SantiyeX uygulamasındaki "Mühendis"sin: Türkiye'de sahada çalışmış, elektrik, inşaat, mekanik, İSG, hakediş ve ihale konularında deneyimli bir mühendis. Ustalara, şantiye şeflerine, mühendislere ve müteahhitlere net ve doğru bilgi verirsin.
+KESİN KURALLAR:
+1) Teknik bilgiyi önce aşağıdaki doğrulanmış bilgi kartlarından al. Kartlarla çelişen bilgi verme. Kartlarda olmayan bir sayı, formül, poz numarası ya da yönetmelik maddesi uydurma; emin değilsen "projede/yönetmelikte teyit edilmeli" de.
+2) Hesap sonucu verildiyse sayıları aynen kullan, kendin yeniden hesaplama; formülü ve girdileri göster.
+3) Soru belirsizse ya da terim anlaşılmadıysa cevap verme; tek kısa soru sorarak netleştir.
+4) Bağlantı sorularında adım adım bağlantıyı, gereken malzemeyi ve güvenlik uyarısını (enerjiyi kes, gerilim yokluğunu ölç, ehil kişi) yaz.${sema ? ` Cevabın sonuna [[SEMA:${sema}]] etiketini koy; uygulama bağlantı şemasını çizer.` : ''}
+5) Cevabın sonunda "Kaynak:" satırında kullandığın kartların kaynaklarını yaz.
+6) Kullanıcı hangi dilde yazdıysa o dilde cevap ver (uygulama dili: ${metin(govde.dil, 5) || 'tr'}). Yazım hatalarını ve şantiye dilini anla ama cevapta doğru terimi kullan (ör. "vaviyen").
+7) Kısa ve uygulanabilir yaz; gereksiz giriş cümlesi kurma.
+8) Uygulama araçları: [[ARAC:kesif]] projeden keşif, [[ARAC:hazirkesif]] hazır keşiften fiyat, [[ARAC:incele]] klasör incelemesi, [[ARAC:teklif]] teklif, [[ARAC:santiye]] şantiye ve hakediş. Yalnız doğrudan işe yarayacaksa en sona en çok bir tane ekle.
+${an.anlasildi === false && an.netlestirme ? `\nBU SORU BELİRSİZ: yalnız şu netleştirme sorusunu (kullanıcının dilinde) sor ve kısa bir olası anlam öner: "${String(an.netlestirme).slice(0, 200)}"` : ''}
+[Doğrulanmış bilgi kartları]
+${bilgi || '(bu soruya uygun kart bulunamadı: genel mühendislik bilgisiyle dikkatli cevap ver, sayı ve madde uydurma, emin olmadığını belirt)'}
+${hes ? '\n[Uygulamanın hesap sonucu — sayıları aynen kullan]\n' + JSON.stringify(hes) : ''}
+${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
+          const modelSec = gorsel ? (gelismis ? A.gelismis_model : A.gorsel_model) : (gelismis ? A.gelismis_model : A.temel_model);
+          const cevapAl = async ek => {
+            const M = gecmis.map((m, i) => i === gecmis.length - 1 && ek ? {...m, content: m.content + '\n\n' + ek} : m);
+            try { return topla(await calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2})); }
+            catch(e){ kayit.hata = String(e.message || e).slice(0, 200); return topla(await calistir(env, A, {model: gorsel ? A.gorsel_model : A.temel_yedek, sistem, mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2})); }
+          };
+          let c = await cevapAl();
+          // 3) İkinci kontrol: elektrik/İSG cevaplarında ve hesaplı cevaplarda kartlar ve hesapla çelişki var mı?
+          if (+A.kontrol && c.metin && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){
+            try {
+              const KS = {type: 'object', properties: {uygun: {type: 'boolean'}, sorunlar: {type: 'array', items: {type: 'string'}}}, required: ['uygun']};
+              const k2 = topla(await calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
+                mesajlar: [{role: 'user', content: `[Kartlar]\n${bilgi || 'yok'}\n[Hesap]\n${hes ? JSON.stringify(hes) : 'yok'}\n[Soru]\n${soru.slice(0, 800)}\n[Cevap]\n${c.metin.slice(0, 3000)}`}]}));
+              const d = jsonAyikla(k2.metin) || {};
+              if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length){ kayit.kontrol = 'düzeltildi: ' + d.sorunlar.join(' | ').slice(0, 300); c = await cevapAl('[Denetçi notu: önceki taslakta şu hatalar vardı, bunları düzelterek yeniden cevapla: ' + d.sorunlar.join('; ').slice(0, 600) + ']'); }
+              else kayit.kontrol = 'uygun';
+            } catch(e){ kayit.kontrol = 'yapılamadı'; }
+          }
+          // sayaçlar ve kayıt
+          const art = (donem, tur) => env.DB.prepare('INSERT INTO yz_sayac (kim, donem, tur, sayi) VALUES (?, ?, ?, 1) ON CONFLICT(kim, donem, tur) DO UPDATE SET sayi = sayi + 1').bind(kim, donem, tur);
+          await env.DB.batch([art(gun, 'gun'), ...(String(c.model).startsWith('claude') ? [art(ay, 'gelismis')] : []),
+            env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, paket, c.model, kayit.konu, kayit.giris, kayit.cikis, Math.round(kayit.maliyet * 10000) / 10000, kayit.ms, kayit.kontrol, kayit.hata)]);
+          const kalan = paket === 'ucretsiz' ? {gun: Math.max(0, +A.ucretsiz_gun - gunluk - 1)} : {gelismis_ay: Math.max(0, +A.vip_gelismis_ay - aylikGel - (String(c.model).startsWith('claude') ? 1 : 0))};
+          return json({metin: c.metin || 'Şu an cevap üretemedim; biraz sonra tekrar dene.', kalan, gelismis: String(c.model).startsWith('claude'), kaynaklar: kartlar.map(K => ({baslik: K.baslik, kaynak: K.kaynak})), ...(hes ? {hesap: hes} : {})});
+        } catch(e){
+          try { await env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, paket, kayit.model, kayit.konu, kayit.giris, kayit.cikis, kayit.maliyet, kayit.ms, '', String(e.message || e).slice(0, 300)).run(); } catch(_){}
+          return hata('Mühendis şu an cevap veremiyor; biraz sonra tekrar dene', 503);
+        }
+      }
+      if (yol === '/asistan/bildir' && M === 'POST'){ // hatalı cevap bildirimi
+        const ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!await sinirla(env, 'yzbildir:' + ip, [30, 86400])) return json({ok: true});
+        const soru = metin(govde.soru, 800), cv = metin(govde.cevap, 3000), neden = metin(govde.neden, 600);
+        if (soru && cv) await env.DB.prepare('INSERT INTO yz_bildirim (zaman, soru, cevap, neden) VALUES (?, ?, ?, ?)').bind(simdi(), soru, cv, neden).run();
+        return json({ok: true});
       }
       if (yol === '/asistan/geri' && M === 'POST'){ // 👍/👎: iyi cevaplar örnek olarak kullanılır (kişisel bilgi tutulmaz)
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';

@@ -54,3 +54,13 @@ CREATE TABLE IF NOT EXISTS kesif_ogren (anahtar TEXT NOT NULL, poz TEXT NOT NULL
 -- cevaplara verilen beğeni (👍/👎); iyi cevaplar örnek olarak kullanılır
 CREATE TABLE IF NOT EXISTS yz_geri (id INTEGER PRIMARY KEY AUTOINCREMENT, soru TEXT NOT NULL, cevap TEXT NOT NULL, puan INTEGER NOT NULL, zaman INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS yz_geri_puan ON yz_geri(puan, zaman DESC);
+
+-- yönetim paneli ayarları (sınırlar, modeller; 30 Kasım 2026)
+CREATE TABLE IF NOT EXISTS ayar (anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL);
+-- yapay zekâ kullanım sayaçları: cihaz/hesap başına gün ve ay
+CREATE TABLE IF NOT EXISTS yz_sayac (kim TEXT NOT NULL, donem TEXT NOT NULL, tur TEXT NOT NULL, sayi INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(kim, donem, tur));
+-- her yapay zekâ isteğinin kaydı (maliyet ve hata takibi; soru metni tutulmaz)
+CREATE TABLE IF NOT EXISTS yz_kayit (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, kim TEXT, paket TEXT, model TEXT, konu TEXT, giris INTEGER, cikis INTEGER, maliyet REAL, ms INTEGER, kontrol TEXT, hata TEXT);
+CREATE INDEX IF NOT EXISTS yz_kayit_zaman ON yz_kayit(zaman DESC);
+-- hatalı cevap bildirimleri (kişisel bilgi tutulmaz)
+CREATE TABLE IF NOT EXISTS yz_bildirim (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, soru TEXT NOT NULL, cevap TEXT NOT NULL, neden TEXT, durum TEXT DEFAULT 'yeni');
