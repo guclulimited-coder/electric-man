@@ -1,14 +1,14 @@
-name: Electric Hunter 1.0.1 incelemeye (Omer onayi 30 Kasim 03:27)
+name: Magaza durumu (salt okunur)
 on:
   push:
     branches: [magaza-durum]
 permissions:
   contents: read
 jobs:
-  yayin:
+  durum:
     runs-on: ubuntu-latest
     steps:
-      - name: EH 1.0.1
+      - name: Durum
         env:
           API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
           KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
@@ -16,37 +16,24 @@ jobs:
         run: |
           pip install -q pyjwt cryptography
           python3 - <<'PY'
-          import os, re, textwrap, time, json, urllib.request, urllib.error, jwt
+          import os, re, textwrap, time, json, urllib.request, jwt
           raw = os.environ['API_PRIVATE_KEY'].replace('\\n', '\n')
           body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', raw))
           key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
           now = int(time.time())
           tok = jwt.encode({'iss': os.environ['ISSUER'], 'iat': now, 'exp': now + 1100, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': os.environ['KEY_ID'], 'typ': 'JWT'})
-          def api(m, p, b=None):
-              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, method=m, data=None if b is None else json.dumps(b).encode(), headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+          def api(p):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, headers={'Authorization': 'Bearer ' + tok})
+              with urllib.request.urlopen(r, timeout=60) as x: return json.loads(x.read())
+          for b in ['com.tusneldax.hizirusta', 'com.tusneldax.electrichunter', 'com.tusneldax.electricman']:
               try:
-                  with urllib.request.urlopen(r, timeout=60) as x: t = x.read(); return json.loads(t) if t else {}
-              except urllib.error.HTTPError as e: print('::error::', m, p, e.code, e.read().decode()[:500]); raise
-          app = api('GET', '/v1/apps?filter[bundleId]=com.tusneldax.electrichunter')['data'][0]; A = app['id']
-          vs = api('GET', f'/v1/apps/{A}/appStoreVersions?limit=5&filter[platform]=IOS')['data']
-          v = next((x for x in vs if x['attributes']['versionString'] == '1.0.1'), None)
-          if not v:
-              v = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': '1.0.1', 'releaseType': 'AFTER_APPROVAL'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': A}}}}})['data']
-          V = v['id']; print('::notice::sürüm', v['attributes']['versionString'], v['attributes'].get('appStoreState'))
-          api('PATCH', f'/v1/appStoreVersions/{V}', {'data': {'type': 'appStoreVersions', 'id': V, 'attributes': {'releaseType': 'AFTER_APPROVAL'}}})
-          bs = api('GET', f'/v1/builds?filter[app]={A}&filter[preReleaseVersion.version]=1.0.1&sort=-uploadedDate&limit=5')['data']
-          b = next(x for x in bs if x['attributes'].get('processingState') == 'VALID')
-          if b['attributes'].get('usesNonExemptEncryption') is None: api('PATCH', f"/v1/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
-          api('PATCH', f'/v1/appStoreVersions/{V}/relationships/build', {'data': {'type': 'builds', 'id': b['id']}}); print('::notice::derleme', b['attributes']['version'])
-          YN = {'tr': 'İlk üç ada daha kolay: daha çok ama daha zayıf canavar, hızlı güçlenme. Geçtiğin köprüler artık açık kalıyor; eski adalara dönüp canavar avlayarak güçlenebilirsin. Reklam ve performans düzeltmeleri.',
-                'en': 'The first three islands are easier: more but weaker monsters and faster power-ups. Bridges you cross now stay open, so you can return to earlier islands to hunt and grow stronger. Ad and performance fixes.'}
-          for l in api('GET', f'/v1/appStoreVersions/{V}/appStoreVersionLocalizations')['data']:
-              t = YN['tr'] if l['attributes']['locale'].startswith('tr') else YN['en']
-              api('PATCH', f"/v1/appStoreVersionLocalizations/{l['id']}", {'data': {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {'whatsNew': t}}})
-              print('::notice::yenilikler', l['attributes']['locale'])
-          rs = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': A}}}}})['data']
-          api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': rs['id']}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': V}}}}})
-          api('PATCH', f"/v1/reviewSubmissions/{rs['id']}", {'data': {'type': 'reviewSubmissions', 'id': rs['id'], 'attributes': {'submitted': True}}})
-          time.sleep(10); s = api('GET', f'/v1/appStoreVersions/{V}')['data']['attributes']
-          print(f"::notice::Electric Hunter {s['versionString']}: {s.get('appVersionState') or s['appStoreState']}")
+                  a = api(f'/v1/apps?filter[bundleId]={b}')['data'][0]; A = a['id']
+                  for v in api(f'/v1/apps/{A}/appStoreVersions?limit=3&filter[platform]=IOS')['data']:
+                      print('SURUM', b, v['attributes']['versionString'], v['attributes'].get('appStoreState'), v['attributes'].get('appVersionState'))
+                  for s in api(f'/v1/reviewSubmissions?filter[app]={A}&limit=5')['data']:
+                      print('INCELEME', b, s['attributes'].get('state'), s['attributes'].get('submittedDate'))
+                  if b.endswith('hizirusta'):
+                      for g in api(f'/v1/apps/{A}/subscriptionGroups')['data']:
+                          for x in api(f"/v1/subscriptionGroups/{g['id']}/subscriptions")['data']: print('ABONELIK', x['attributes']['productId'], x['attributes'].get('state'))
+              except Exception as e: print('HATA', b, e)
           PY
