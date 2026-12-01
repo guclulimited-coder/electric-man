@@ -56,7 +56,7 @@ async function bekleyenleriIncele(env){
 }
 // Kamu İhale Genel Tebliği 45.1.1: yapım işlerinde sınır değer (N: üst yapı, elektrik, mekanik 1,00; diğer yapım işleri 1,20)
 const firmaAd = x => metin(x, 120).replace(/\s+/g, ' ').toLocaleUpperCase('tr');
-const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400'};
+const cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Cihaz', 'Access-Control-Max-Age': '86400'};
 const json = (v, durum = 200) => new Response(JSON.stringify(v), {status: durum, headers: {'Content-Type': 'application/json; charset=utf-8', ...cors}});
 const hata = (mesaj, durum = 400) => json({hata: mesaj}, durum);
 const simdi = () => Date.now();
