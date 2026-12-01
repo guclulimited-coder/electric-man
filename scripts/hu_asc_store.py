@@ -264,7 +264,7 @@ for loc, t in L.items():
 
 def screenshots(loc, lid):
     folder = SHOTS
-    files = [os.path.join(folder, f'{n}.png') for n in range(1, 10) if os.path.exists(os.path.join(folder, f'{n}.png'))]
+    files = [os.path.join(folder, f'{n}.png') for n in range(1, 11) if os.path.exists(os.path.join(folder, f'{n}.png'))]
     if not files:
         return 'no files'
     sets = get_all(f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets')
@@ -381,6 +381,7 @@ def sub_group():
 sub_group()
 SUBS = []
 SUB_HATA = []
+SUB_IDS = []
 
 def paket(pid, ad, sure, tl, seviye):
     SUB = None
@@ -395,6 +396,7 @@ def paket(pid, ad, sure, tl, seviye):
                 'reviewNote': SUB_NOT},
                 'relationships': {'group': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})['data']
         SUB = s['id']
+        SUB_IDS.append(SUB)
         try: api('PATCH', f'/v1/subscriptions/{SUB}', {'data': {'type': 'subscriptions', 'id': SUB, 'attributes': {'reviewNote': SUB_NOT}}})
         except Exception: note(pid + ' review note not updated', 'warning')
         return f"{SUB} state={s['attributes'].get('state')}"
@@ -483,7 +485,26 @@ if GID:
         paket(*pk)
 
 if os.environ.get('SUBMIT') == '1' and SUB_HATA:
-    note('abonelik gönderimi başarısız, uygulama gönderilmedi: ' + ','.join(SUB_HATA), 'warning')
+    # İlk abonelikler uygulama sürümüyle birlikte incelemeye girer: önce inceleme paketi açılır, sürüm eklenir, sonra abonelikler gönderilir
+    @step('review submission with first subscriptions')
+    def birlikte():
+        rs = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
+        api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': rs['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VER}}}}})
+        kalan = []
+        for sid in SUB_IDS:
+            try:
+                api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions', 'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': sid}}}}})
+            except ApiError as x:
+                kalan.append(f'{sid}: {x}')
+        if kalan:
+            note('abonelikler eklenemedi, inceleme paketi gönderilmedi (App Store Connect’te sürüm sayfasından abonelikleri seçip gönderin): ' + ' | '.join(kalan)[:600], 'warning')
+            return 'bekliyor ' + rs['id']
+        r = api('PATCH', f"/v1/reviewSubmissions/{rs['id']}", {'data': {'type': 'reviewSubmissions', 'id': rs['id'], 'attributes': {'submitted': True}}})['data']
+        return 'state ' + str(r['attributes'].get('state'))
+    birlikte()
 if os.environ.get('SUBMIT') == '1' and not SUB_HATA:
     @step('SUBMIT app version for review')
     def submit():
