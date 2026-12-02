@@ -14,7 +14,11 @@ const XLSX = async () => _xlsx || (_xlsx = await import('./vendor/xlsx/xlsx.mjs'
 const FFLATE = async () => _fflate || (_fflate = await import('./vendor/fflate.js'));
 const betik = (src, ad) => window[ad] ? Promise.resolve(window[ad]) : new Promise((ok, red) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(window[ad]); s.onerror = red; document.head.appendChild(s); });
 const MAMMOTH = () => betik(KOK + 'vendor/mammoth/mammoth.browser.min.js', 'mammoth');
-const TESSERACT = () => betik('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
+// Yazı tanıma: uygulama paketindeki bileşenler kullanılır (internetsiz). Pakette yoksa (tarayıcı sürümü) internetten alınır.
+const OCR_KOK = KOK + 'vendor/tesseract/';
+let _ocrYerel = null;
+const ocrYerel = async () => { if (_ocrYerel === null){ try { const r = await fetch(OCR_KOK + 'lang/tur.traineddata', {method: 'HEAD'}); _ocrYerel = r.ok; } catch(e){ _ocrYerel = false; } } return _ocrYerel; };
+const TESSERACT = async () => betik((await ocrYerel()) ? OCR_KOK + 'tesseract.min.js' : 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
 
 const MIME = {pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip', csv: 'text/csv', txt: 'text/plain'};
@@ -149,9 +153,10 @@ async function xlsxYap(sayfalar){ // sayfalar: [{ad, r:[[...]]}]
 let _ocr = null;
 async function ocrIsci(durum){
   if (_ocr) return _ocr;
-  durum('Yazı tanıma hazırlanıyor (ilk seferde internet gerekir)…');
+  const yerel = await ocrYerel();
+  durum(yerel ? 'Yazı tanıma hazırlanıyor…' : 'Yazı tanıma hazırlanıyor (ilk seferde internet gerekir)…');
   const Ts = await TESSERACT();
-  _ocr = await Ts.createWorker(['tur', 'eng'], 1, {logger: m => { if (m.status === 'recognizing text') durum('Yazı okunuyor', m.progress); else if (/loading/.test(m.status)) durum('Dil dosyası indiriliyor', m.progress); }});
+  _ocr = await Ts.createWorker(['tur', 'eng'], 1, {...(yerel ? {workerPath: OCR_KOK + 'worker.min.js', corePath: OCR_KOK, langPath: OCR_KOK + 'lang', gzip: false, workerBlobURL: false} : {}), logger: m => { if (m.status === 'recognizing text') durum('Yazı okunuyor', m.progress); else if (/loading/.test(m.status)) durum(yerel ? 'Dil dosyası açılıyor' : 'Dil dosyası indiriliyor', m.progress); }});
   return _ocr;
 }
 export async function ocr(kaynak, durum){ // kaynak: canvas | Blob
