@@ -246,7 +246,12 @@ def age():
 age()
 
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')
-ver = next((v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), vers[0] if vers else None)
+ver = next((v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), None)
+YENI_SURUM = os.environ.get('NEW_VERSION', '').strip()
+if not ver and YENI_SURUM and not any(v['attributes']['versionString'] == YENI_SURUM for v in vers): # yayındaki sürümün üstüne yeni sürüm aç
+    ver = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': YENI_SURUM},
+        'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
+ver = ver or next((v for v in vers if v['attributes']['versionString'] == YENI_SURUM), None) or (vers[0] if vers else None)
 VER = ver['id']; VSTR = ver['attributes']['versionString']
 note(f"version {VSTR} state={ver['attributes'].get('appStoreState')}")
 
@@ -256,11 +261,18 @@ def version():
         'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
+YENILIK = { # bu sürümde ne var (2 Aralık 2026)
+    'tr': 'İş takibi tablosu yenilendi: işaretledikten sonra tablo yerinde kalır, hücreye bastığında hangi kat ve kalem olduğu yazar, başlığa basılı tutup sütunların yerini değiştirebilirsin. Başlıklar kaydırırken sabit. Hücreye fotoğraf ekle, her hücrenin geçmişini gör (kim, ne zaman). Sütun gizle, yalnız bitmeyenleri göster. Akşam raporu hatırlatması. Ekiple paylaş: aynı tabloyu ekip arkadaşlarınla canlı işaretle.',
+    'en-US': 'Progress table upgraded: the table stays in place after edits, a label shows the floor and item under your finger, and you can long-press a header to reorder columns. Sticky headers. Add photos to cells and see each cell history (who, when). Hide columns, show unfinished only. Evening report reminder. Share with your team: mark the same table live together.',
+    'ar': 'تحسين جدول متابعة الأعمال: يبقى الجدول في مكانه بعد التعديل، ويظهر اسم الطابق والبند عند اللمس، ويمكن إعادة ترتيب الأعمدة بالضغط المطوّل. عناوين ثابتة. أضف صورًا للخلايا وشاهد سجل كل خلية. إخفاء الأعمدة وإظهار غير المكتمل فقط. تذكير بالتقرير المسائي. مشاركة الجدول مع الفريق مباشرة.',
+    'ru': 'Обновлена таблица хода работ: таблица остаётся на месте после правок, подпись показывает этаж и позицию, столбцы можно переставлять долгим нажатием. Закреплённые заголовки. Фото в ячейках и история каждой ячейки. Скрытие столбцов и фильтр «только незавершённые». Вечернее напоминание об отчёте. Совместная работа с командой в реальном времени.',
+    'de-DE': 'Fortschrittstabelle verbessert: Die Tabelle bleibt nach Änderungen an ihrer Stelle, ein Hinweis zeigt Etage und Position unter dem Finger, Spalten lassen sich per langem Druck verschieben. Fixierte Kopfzeilen. Fotos in Zellen und Verlauf jeder Zelle. Spalten ausblenden, nur Unfertiges zeigen. Abendbericht-Erinnerung. Mit dem Team teilen und gemeinsam live abhaken.',
+}
 LOC_IDS = {}
 for loc, t in L.items():
     LOC_IDS[loc] = step(f'version texts {loc}')(lambda loc=loc, t=t: upsert_loc(f'/v1/appStoreVersions/{VER}/appStoreVersionLocalizations', 'appStoreVersionLocalizations',
-        'appStoreVersion', 'appStoreVersions', VER, loc, {'description': t['description'], 'keywords': t['keywords'], 'promotionalText': t['promo'],
-        'supportUrl': 'https://electricman.tusneldax.com/destek'}))()
+        'appStoreVersion', 'appStoreVersions', VER, loc, dict({'description': t['description'], 'keywords': t['keywords'], 'promotionalText': t['promo'],
+        'supportUrl': 'https://electricman.tusneldax.com/destek'}, **({'whatsNew': YENILIK.get(loc, YENILIK['en-US'])} if VSTR != '1.0' else {}))))()
 
 def screenshots(loc, lid):
     folder = SHOTS
@@ -342,7 +354,7 @@ availability()
 
 @step('build: attach latest valid build')
 def build():
-    bs = api('GET', f'/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=10')['data']
+    bs = api('GET', f'/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={VSTR}&sort=-uploadedDate&limit=10')['data'] or api('GET', f'/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=10')['data']
     b = next((x for x in bs if x['attributes'].get('processingState') == 'VALID'), None)
     if not b:
         return 'no valid build for ' + VSTR + ' (found ' + str([(x['attributes'].get('version'), x['attributes'].get('processingState')) for x in bs]) + ')'

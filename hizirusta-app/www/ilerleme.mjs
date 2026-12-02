@@ -218,7 +218,7 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
     if (!yazi){ if (d){ clearTimeout(d._t); d._t = setTimeout(() => d.remove(), 900); } return; }
     if (!d){ d = document.createElement('div'); d.className = 'ilr-etiket'; d.style.cssText = 'position:fixed;z-index:80;pointer-events:none;background:#1f2937;color:#fff;border-radius:10px;padding:5px 9px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25);transform:translate(-50%,-100%);max-width:80vw;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(d); }
     clearTimeout(d._t); d.textContent = yazi;
-    d.style.left = Math.max(70, Math.min(innerWidth - 70, x)) + 'px'; d.style.top = Math.max(40, y - 34) + 'px';
+    const w = d.offsetWidth || 120; d.style.left = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, x)) + 'px'; d.style.top = Math.max(40, y - 34) + 'px';
   }
   const hucreAdi = (I, td) => { const km = I.kalemler.find(k => k.id === td.dataset.c); return `${td.dataset.b} · ${km ? km.ad : ''}`; };
 

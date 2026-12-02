@@ -168,7 +168,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
         <label>Adın (ekip görecek)</label><input id="oA" value="${kacis(benimAd())}" placeholder="Örn. Ömer">
         <div class="yanyana"><button class="dugme tam" id="oK">Paylaşım kodu oluştur</button></div>`, (p, kapat) => {
         p.querySelector('#oK').onclick = async e => { const ad = p.querySelector('#oA').value.trim(); if (!ad) return toast('Adını yaz'); depo.koy('ilrAd', ad); e.target.disabled = true;
-          try { const I = ILR.hazirla(s), r = await api('/ortak', {yontem: 'POST', govde: {ad, yapi: yapiAl(s), deger: I.deger}});
+          try { const I = ILR.hazirla(s), r = await api('/ortak', {yontem: 'POST', govde: {ad, yapi: yapiAl(s), deger: I.deger, gecmis: (I.gecmis || []).slice(-3000)}});
             s.ortak = {kod: r.kod, surum: r.surum}; I._ops = []; I._yapi = false;
             for (const [h, L] of Object.entries(I.foto || {})) for (const f of L) I._ops.push({tip: 'f', h, ...f});
             await VT.santiyeKoy(s); kapat(); sonra(); this.gonder(s); this.ekran(s, kaydetS, sonra);

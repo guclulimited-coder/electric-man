@@ -287,10 +287,15 @@ export default {
           if (!await sinirla(env, 'ortak:' + k.id, [20, 86400])) return hata('Bugün çok fazla paylaşım açtın', 429);
           const yapi = jsonAl(govde.yapi, 200000), deger = jsonAl(govde.deger || {}, 400000); if (!yapi || !deger) return hata('Tablo çok büyük');
           const H = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-          for (let i = 0; i < 6; i++){ const b = new Uint8Array(7); crypto.getRandomValues(b); const yeniKod = 'SXT-' + [...b].map(x => H[x % H.length]).join('');
-            try { await env.DB.batch([env.DB.prepare('INSERT INTO ortak (kod, sahip, yapi, deger, surum, guncel, zaman) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(yeniKod, k.id, yapi, deger, simdi(), simdi()),
-              env.DB.prepare('INSERT INTO ortak_uye (kod, kid, ad, son, zaman) VALUES (?, ?, ?, ?, ?)').bind(yeniKod, k.id, metin(govde.ad, 60), simdi(), simdi())]);
-              return json({kod: yeniKod, surum: 1}); } catch(e){} }
+          let yeniKod = '';
+          for (let i = 0; i < 6 && !yeniKod; i++){ const b = new Uint8Array(7); crypto.getRandomValues(b); const aday = 'SXT-' + [...b].map(x => H[x % H.length]).join('');
+            try { await env.DB.batch([env.DB.prepare('INSERT INTO ortak (kod, sahip, yapi, deger, surum, guncel, zaman) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(aday, k.id, yapi, deger, simdi(), simdi()),
+              env.DB.prepare('INSERT INTO ortak_uye (kod, kid, ad, son, zaman) VALUES (?, ?, ?, ?, ?)').bind(aday, k.id, metin(govde.ad, 60), simdi(), simdi())]); yeniKod = aday; } catch(e){} }
+          if (yeniKod){
+            const G = (Array.isArray(govde.gecmis) ? govde.gecmis.slice(-3000) : []).filter(g => g && g.h); // paylaşmadan önceki geçmiş de ekibe gider
+            for (let i = 0; i < G.length; i += 100) await env.DB.batch(G.slice(i, i + 100).map(g => env.DB.prepare('INSERT INTO ortak_gecmis (kod, t, k, h, e, y, olay) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(yeniKod, Math.min(simdi(), +g.t || simdi()), metin(g.k, 60), metin(g.h, 200), +g.e || 0, +g.y || 0, metin(g.olay, 60))));
+            return json({kod: yeniKod, surum: 1});
+          }
           throw new Error('Kod üretilemedi');
         }
         const o = kod && await env.DB.prepare('SELECT * FROM ortak WHERE kod = ?').bind(kod).first();
