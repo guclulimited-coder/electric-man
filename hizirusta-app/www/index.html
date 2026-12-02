@@ -155,6 +155,8 @@ const Paket = {
   get aktif(){ return !!window.HU_TESTFLIGHT || depo.al('abone', false) || this.kalanGun > 0 || (depo.al('odulBitis', 0) || 0) > Date.now() || (depo.al('kodBitis', 0) || 0) > Date.now(); }, // kod: mağaza incelemesi için // ödül: ihale sonucu girene 7 gün
   get kalanGun(){ const b = depo.al('denemeBas', 0); if (!b) return 0; return Math.max(0, this.DENEME_GUN - Math.floor((Date.now() - b) / 864e5)); },
   get denemeBasladi(){ return !!depo.al('denemeBas', 0); },
+  // VIP: abonelik, promosyon kodu, ödül süresi ya da test sürümü. VIP'e hiç reklam çıkmaz (ücretsiz deneme VIP sayılmaz, reklamlıdır).
+  get vip(){ return !!window.HU_TESTFLIGHT || !!depo.al('abone', false) || (depo.al('odulBitis', 0) || 0) > Date.now() || (depo.al('kodBitis', 0) || 0) > Date.now(); },
   denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
   async satinAl(id = 'usta_paketi_aylik'){
     if (window.EMNative && window.EMNative.call){
@@ -165,11 +167,11 @@ const Paket = {
   }
 };
 /* Reklam: abone olmayanlara her işlemden sonra geçiş reklamı (telefon uygulamasında AdMob).
-   Google'ın reklam kurallarına takılmamak için iki reklam arasında en az 60 saniye beklenir; abonelere hiç reklam çıkmaz. */
+   Google'ın reklam kurallarına takılmamak için iki reklam arasında en az 60 saniye beklenir; VIP'e (abone, promosyon kodu, ödül) hiç reklam çıkmaz. */
 const Reklam = {
   ARALIK: 60000, son: 0,
   async islem(){
-    if (depo.al('abone', false) || !(window.EMNative && window.EMNative.call)) return;
+    if (Paket.vip || !(window.EMNative && window.EMNative.call)) return;
     const t = Date.now(); if (t - this.son < this.ARALIK) return; this.son = t;
     try { await window.EMNative.call({action: 'ad', kind: 'interstitial'}); } catch(e){}
   }
