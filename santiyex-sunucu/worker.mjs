@@ -2,7 +2,7 @@ import {sinirDeger} from './sinir.mjs';
 export {Kanal} from './telsiz.mjs';
 import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
 import {HESAPLAR, hesapla} from './hesap.mjs';
-import {ayarlar, calistir, jsonAyikla} from './yz.mjs';
+import {ayarlar, calistir, jsonAyikla, claudeVar, claudeCagir} from './yz.mjs';
 export {sinirDeger};
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
 // Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (ilan.gov.tr'den günde birkaç kez çekilir).
@@ -111,6 +111,15 @@ export default {
         if (adim.length) await env.DB.batch(adim);
         if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM izle_hata WHERE zaman < ?').bind(t - 60 * 864e5).run();
         return json({ok: true});
+      }
+      if (yol === '/ic/claude' && M === 'POST'){ // önizleme sunucusu ve yayın öncesi doğruluk testleri için Claude geçidi (yalnız sistem anahtarıyla)
+        if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
+        if (!env.ANTHROPIC_KEY) return hata('ANAHTAR_YOK', 503);
+        if (!await sinirla(env, 'icClaude', [4000, 86400])) return hata('Günlük test sınırı doldu', 429);
+        const g = {model: String(govde.model || ''), max_tokens: Math.min(4000, +govde.max_tokens || 1400), system: govde.system, messages: govde.messages};
+        if (!/^claude-/.test(g.model) || !Array.isArray(g.messages)) return hata('Geçersiz istek');
+        const r = await claudeCagir(env, g);
+        return new Response(await r.text(), {status: r.status, headers: {'content-type': 'application/json'}});
       }
       if (yol === '/izle/rapor' && M === 'GET'){ // GitHub iş akışından okuma (sistem anahtarıyla); yönetim paneli de aynı veriyi kullanır
         if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
@@ -519,7 +528,7 @@ export default {
         if (!await sinirla(env, 'asistanip:' + ip, [paket === 'vip' ? 1500 : 400, 86400])) return hata('Bu ağdan bugün çok soru soruldu; yarın tekrar deneyin', 429);
         if (paket === 'ucretsiz' && gunluk >= +A.ucretsiz_gun) return json({hata: `Bugünkü ${A.ucretsiz_gun} ücretsiz soru hakkın doldu. VIP Paket'te ayda ${A.vip_gelismis_ay} gelişmiş soru ve sınırsıza yakın temel soru var.`, sinir: true, kalan: {gun: 0}}, 429);
         if (paket === 'vip' && +A.vip_gun_ust > 0 && gunluk >= +A.vip_gun_ust) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
-        const gelismis = paket === 'vip' && aylikGel < +A.vip_gelismis_ay && !!env.ANTHROPIC_KEY && String(A.gelismis_model || '').startsWith('claude');
+        const gelismis = paket === 'vip' && aylikGel < +A.vip_gelismis_ay && claudeVar(env) && String(A.gelismis_model || '').startsWith('claude');
         const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-8).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
         while (gecmis.length && gecmis[0].role !== 'user') gecmis.shift();
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
@@ -642,7 +651,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
             hatalar: await cok('SELECT zaman, model, hata FROM yz_kayit WHERE hata != \'\' ORDER BY zaman DESC LIMIT 15'),
             bildirimler: await cok('SELECT id, zaman, soru, cevap, neden, durum FROM yz_bildirim ORDER BY (durum = \'yeni\') DESC, zaman DESC LIMIT 30'),
             sikayet: (await tek("SELECT COUNT(*) n FROM sikayet WHERE zaman > ?", g30)).n,
-            ayar: Object.fromEntries(Object.entries(A).filter(([x]) => !['fiyat', 'yoneticiler'].includes(x))), anahtar_var: !!env.ANTHROPIC_KEY});
+            ayar: Object.fromEntries(Object.entries(A).filter(([x]) => !['fiyat', 'yoneticiler'].includes(x))), anahtar_var: claudeVar(env)});
         }
         if (yol === '/yonetim/ayar' && M === 'POST'){
           const IZIN = {ucretsiz_gun: 'sayi', vip_gelismis_ay: 'sayi', vip_gun_ust: 'sayi', kontrol: 'sayi', kur_usd: 'sayi', temel_model: 'yazi', gelismis_model: 'yazi', gorsel_model: 'yazi', analiz_model: 'yazi', temel_yedek: 'yazi'};
