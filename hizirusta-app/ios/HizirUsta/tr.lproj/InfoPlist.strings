@@ -1,5 +1,5 @@
 "CFBundleDisplayName" = "SantiyeX";
-"NSCameraUsageDescription" = "Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
-"NSPhotoLibraryUsageDescription" = "Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.";
+"NSCameraUsageDescription" = "Belge taramak ve destek için fotoğraf çekmek amacıyla kullanılır. Yapay zekâya Gönder dediğin fotoğraflar yanıt üretmek için sunucuya iletilir.";
+"NSPhotoLibraryUsageDescription" = "Belge, Mühendis ve Destek bölümlerinde fotoğraf seçmek için kullanılır. Yapay zekâya Gönder dediğin fotoğraflar yanıt üretmek için sunucuya iletilir.";
 "NSUserTrackingUsageDescription" = "Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.";
 "NSLocationWhenInUseUsageDescription" = "Konumla puantajda işçinin şantiyede olduğunu doğrulamak için kullanılır. Konum yalnızca telefonunda saklanır.";

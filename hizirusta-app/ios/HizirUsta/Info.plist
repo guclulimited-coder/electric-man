@@ -25,8 +25,8 @@
 	<key>NSMicrophoneUsageDescription</key><string>Telsizde (bas-konuş) ekibinle sesli konuşmak için kullanılır. Ses yalnız sen düğmeye basılı tutarken gönderilir.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>İnternet olmadan telsizle konuşmak için aynı Wi-Fi ya da erişim noktasındaki ekip telefonlarını bulmakta kullanılır.</string>
 	<key>NSBonjourServices</key><array><string>_sxtelsiz._tcp</string></array>
-	<key>NSCameraUsageDescription</key><string>Belge taramak için fotoğraf çekmek amacıyla kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
-	<key>NSPhotoLibraryUsageDescription</key><string>Galeriden belge fotoğrafı seçmek için kullanılır. Fotoğraflar yalnızca telefonunda işlenir.</string>
+	<key>NSCameraUsageDescription</key><string>Belge taramak ve destek için fotoğraf çekmek amacıyla kullanılır. Yapay zekâya Gönder dediğin fotoğraflar yanıt üretmek için sunucuya iletilir.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Belge, Mühendis ve Destek bölümlerinde fotoğraf seçmek için kullanılır. Yapay zekâya Gönder dediğin fotoğraflar yanıt üretmek için sunucuya iletilir.</string>
 	<key>NSUserTrackingUsageDescription</key><string>Reklamları ilgi alanına göre göstermek ve uygulamanın temel bölümlerini ücretsiz tutmak için kullanılır.</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
 	<key>CFBundleDocumentTypes</key>

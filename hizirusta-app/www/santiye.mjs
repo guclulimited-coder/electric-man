@@ -81,9 +81,11 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
       p.querySelector('#aKay').onclick = async () => {
         s.ad = p.querySelector('#aAd').value.trim(); if (!s.ad) return toast('Şantiye adı yaz');
         s.adres = p.querySelector('#aAdr').value.trim(); s.isveren = p.querySelector('#aIs').value.trim();
+        const eskiB = (s.bloklar || []).slice(), eskiK = s.kat, eskiKA = s.katAd ? s.katAd.slice() : null;
         s.bloklar = p.querySelector('#aBl').value.split(',').map(x => x.trim()); if (!s.bloklar.filter(Boolean).length) s.bloklar = [''];
         s.kat = Math.max(1, Math.min(80, parseInt(p.querySelector('#aKat').value) || 1));
-        s.son = Date.now(); if (s.ortak){ ILR.hazirla(s)._yapi = true; } await VT.santiyeKoy(s); if (s.ortak) ORT.gonder(s); kapat(); toast('Kaydedildi'); detay(s.id);
+        const tasindi = !yeni && ILR.birimAdTasi(s, eskiB, eskiK, eskiKA);
+        s.son = Date.now(); if (s.ortak){ ILR.hazirla(s)._yapi = true; } await VT.santiyeKoy(s); if (s.ortak) ORT.gonder(s); kapat(); toast(tasindi ? 'Kaydedildi; ilerleme ve fotoğraflar yeni blok adlarına taşındı' : 'Kaydedildi'); detay(s.id);
       };
       if (!yeni) p.querySelector('#aSil').onclick = () => perde(`<h2>Şantiye silinsin mi?</h2><p class="alt-baslik">"${kacis(s.ad)}" ve bütün raporları, eksikleri, tutanakları silinir. Geri alınamaz.</p><div class="yanyana"><button class="dugme" id="eS" style="background:var(--kotu)">Sil</button><button class="dugme ikincil" id="eV">Vazgeç</button></div>`, (q, k2) => {
         q.querySelector('#eV').onclick = k2; q.querySelector('#eS').onclick = async () => { await VT.santiyeSil(s.id); k2(); kapat(); toast('Silindi'); liste(); }; });
@@ -333,7 +335,18 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
     perde(`<h2>Malzeme talebi</h2><pre style="white-space:pre-wrap;font:14px/1.45 system-ui" translate="no">${kacis(metin)}</pre><div class="yanyana"><button class="dugme" id="gW">WhatsApp</button><button class="dugme ikincil" id="gY">🖨 Yazdır / PDF</button><button class="dugme ikincil" id="gG">↧ Stoğa giriş yap</button><button class="dugme ikincil" id="gD">Düzenle</button><button class="dugme ikincil" id="gS" style="color:var(--kotu)">Sil</button></div>`, (p, kapat) => {
       p.querySelector('#gW').onclick = () => wp(metin);
       p.querySelector('#gY').onclick = () => { kapat(); baski(s, 'Malzeme talep formu', `<p>Tarih: ${tarihYaz(t.tarih)}${t.ihtiyac ? ' · İhtiyaç: ' + tarihYaz(t.ihtiyac) : ''}</p><table><thead><tr><th>#</th><th>Malzeme</th><th class="s">Miktar</th><th>Birim</th></tr></thead><tbody>${t.kalemler.map((k, i) => `<tr><td>${i + 1}</td><td>${kacis(k.ad)}</td><td class="s">${kacis(k.miktar)}</td><td>${kacis(k.birim)}</td></tr>`).join('')}</tbody></table>${t.not ? `<p>Not: ${kacis(t.not)}</p>` : ''}`, ['Talep eden', 'Onaylayan', 'Satın alma']); };
-      p.querySelector('#gG').onclick = async () => { for (const k of t.kalemler) await VT.kayitKoy({id: yeniId(), sid: s.id, tur: 'stok', tarih: bugun(), yon: 'gir', kalem: k.ad, miktar: k.miktar, birim: k.birim, not: 'Talep ' + tarihYaz(t.tarih), zaman: Date.now()}); kapat(); toast('Stoğa girildi'); detay(s.id, 'malzeme'); };
+      // Kısmi teslimat: her kalemde gelen miktar girilir, talep kalemine bağlı tutulur; aynı talep iki kez stoğa tam girilmez.
+      p.querySelector('#gG').onclick = () => { t.teslim = t.teslim || {}; const say = v => +String(v ?? '').replace(',', '.') || 0;
+        const kalan = t.kalemler.map((k, i) => Math.max(0, say(k.miktar) - say(t.teslim[i])));
+        if (!kalan.some(x => x > 0)) return toast('Bu talebin bütün kalemleri zaten teslim alındı');
+        perde(`<h2>Teslim alınan miktar</h2><p class="alt-baslik">Gelen miktarı yaz; eksik kalan sonra ayrıca girilebilir.</p>${t.kalemler.map((k, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span style="flex:1">${kacis(k.ad)}<br><span class="not" style="margin:0">istenen ${kacis(k.miktar)} ${kacis(k.birim || '')} · gelen ${say(t.teslim[i])} · kalan ${kalan[i]}</span></span><input class="tsM" data-i="${i}" inputmode="decimal" value="${kalan[i] || ''}" style="width:90px"></div>`).join('')}<div class="yanyana"><button class="dugme" id="tsK">Stoğa gir</button><button class="dugme ikincil" id="tsV">Vazgeç</button></div>`, (q, k2) => {
+          q.querySelector('#tsV').onclick = k2;
+          q.querySelector('#tsK').onclick = async () => { const b = q.querySelector('#tsK'); if (b.disabled) return; b.disabled = true; let n = 0;
+            for (const inp of q.querySelectorAll('.tsM')){ const i = +inp.dataset.i, m = Math.min(say(inp.value), kalan[i]); if (!(m > 0)) continue; const k = t.kalemler[i];
+              await VT.kayitKoy({id: yeniId(), sid: s.id, tur: 'stok', tarih: bugun(), yon: 'gir', kalem: k.ad, miktar: m, birim: k.birim, not: 'Talep ' + tarihYaz(t.tarih), talep: t.id, zaman: Date.now()}); t.teslim[i] = say(t.teslim[i]) + m; n++; }
+            if (!n){ b.disabled = false; return toast('Gelen miktar yaz'); }
+            await VT.kayitKoy(t); k2(); kapat(); toast(t.kalemler.every((k, i) => say(t.teslim[i]) >= say(k.miktar)) ? 'Stoğa girildi; talep tamamlandı' : 'Stoğa girildi; eksik kalemler bekliyor'); detay(s.id, 'malzeme'); };
+        }); };
       p.querySelector('#gD').onclick = () => { kapat(); talepForm(s, t); };
       p.querySelector('#gS').onclick = async () => { await VT.kayitSil(t.id); kapat(); detay(s.id, 'malzeme'); };
     });
@@ -415,3 +428,5 @@ export async function ozet(s){
 
   return {ilerleme: Math.round(ILR.genel(s)), eksik: K.filter(k => k.tur === 'eksik' && !k.tamam).length, personel: r ? (+r.usta || 0) + (+r.kalfa || 0) + (+r.isci || 0) : '—'};
 }
+
+export const vtHazir = () => VT.ac(); // yedekten geri yüklemeden önce veritabanını uygulamanın şemasıyla oluşturur

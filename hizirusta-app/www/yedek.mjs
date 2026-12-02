@@ -42,18 +42,43 @@ export async function topla(cizim = false){
   }
   return {uygulama: 'SantiyeX', surum: 1, zaman: Date.now(), ls, idb};
 }
-export async function yaz(yedek){
-  for (const [k, v] of Object.entries(yedek.ls || {})) try { localStorage.setItem(k, v); } catch(e){}
+// Geri yükleme birleştirerek yapılır: yedekte olmayan (sonradan eklenen) kayıtlar silinmez; aynı kayıtta daha yeni olan sürüm kalır.
+// Yeni cihazda uygulamanın veritabanları önce uygulamanın kendi kurulumuyla oluşturulur; oluşturulamayan bölümler atlanmaz, bildirilir.
+const zamanOf = x => (x && typeof x === 'object') ? +(x.son || x.guncel || x.zaman || 0) || 0 : 0;
+function diziBirlestir(simdi, yedek){
+  if (!Array.isArray(simdi) || !Array.isArray(yedek) || ![...simdi, ...yedek].every(x => x && typeof x === 'object' && 'id' in x)) return null;
+  const m = new Map(simdi.map(x => [x.id, x]));
+  for (const y of yedek){ const s = m.get(y.id); if (!s || zamanOf(y) >= zamanOf(s)) m.set(y.id, y); }
+  const sira = [...yedek.map(x => x.id), ...simdi.map(x => x.id)].filter((id, i, a) => a.indexOf(id) === i);
+  const L = sira.map(id => m.get(id)); return L.sort((a, b) => zamanOf(b) - zamanOf(a) || 0);
+}
+export async function yaz(yedek, {hazirla = []} = {}){
+  const rapor = {kayit: 0, korunan: 0, atlanan: []};
+  for (const f of hazirla) { try { await f(); } catch(e){} } // uygulamanın veritabanlarını kendi sürüm/şemasıyla aç
+  for (const [k, v] of Object.entries(yedek.ls || {})){
+    let yaz = v;
+    try { const s = localStorage.getItem(k); if (s !== null){ const b = diziBirlestir(JSON.parse(s), JSON.parse(v)); if (b) yaz = JSON.stringify(b); } } catch(e){}
+    try { localStorage.setItem(k, yaz); rapor.kayit++; } catch(e){ rapor.atlanan.push(k.replace(/^ec-/, '')); }
+  }
+  const mevcut = new Set(await veritabanlari());
   for (const [ad, depolar] of Object.entries(yedek.idb || {})){
-    let db; try { db = await istek(indexedDB.open(ad)); } catch(e){ continue; }
-    for (const [st, {kp, satir}] of Object.entries(depolar)){
-      if (!db.objectStoreNames.contains(st)) continue;
+    if (!mevcut.has(ad) && indexedDB.databases){ rapor.atlanan.push(ad); continue; } // boş veritabanı açıp uygulamayı bozma
+    let db; try { db = await istek(indexedDB.open(ad)); } catch(e){ rapor.atlanan.push(ad); continue; }
+    for (const [st, {satir}] of Object.entries(depolar)){
+      if (!db.objectStoreNames.contains(st)){ rapor.atlanan.push(ad + '/' + st); continue; }
       const tx = db.transaction(st, 'readwrite'), os = tx.objectStore(st);
-      for (const {k, v} of satir){ const g = geri(v); if (os.keyPath) os.put(g); else os.put(g, k); }
+      for (const {k, v} of satir){ const g = geri(v), anah = os.keyPath ? undefined : k;
+        const r = os.keyPath ? null : os.get(k);
+        const koy = eski => { if (eski && zamanOf(eski) > zamanOf(g)){ rapor.korunan++; return; } if (os.keyPath) os.put(g); else os.put(g, anah); rapor.kayit++; };
+        if (r) r.onsuccess = () => koy(r.result);
+        else { let id; try { id = g && typeof os.keyPath === 'string' ? g[os.keyPath] : undefined; } catch(e){}
+          if (id === undefined) koy(null); else { const q = os.get(id); q.onsuccess = () => koy(q.result); } }
+      }
       await new Promise((ok, ko) => { tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
     }
     db.close();
   }
+  return rapor;
 }
 async function anahtar(sifre, tuz){
   const h = await crypto.subtle.importKey('raw', new TextEncoder().encode(sifre), 'PBKDF2', false, ['deriveKey']);

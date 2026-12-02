@@ -9,6 +9,7 @@ const Y = {
   puantaj: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17.5h.01M12 17.5h.01"/>',
   tum: '<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/>',
   asistan: '<path d="M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13l-5.7-2 5.7-2z"/><path d="M19 3v3M17.5 4.5h3"/>',
+  destek: '<path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M19 19a3 3 0 0 1-3 3h-4"/>',
   telsiz: '<rect x="6" y="8" width="12" height="13" rx="2"/><path d="M9 8l6-5"/><circle cx="12" cy="15" r="2.6"/><path d="M9 11h6"/>',
   ihale: '<path d="M3.5 21h17M6 21V9.5l6-4.5 6 4.5V21M10 21v-5h4v5M9 12h.01M15 12h.01"/>',
   ilan: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.2A5 5 0 0 1 21 19"/>',

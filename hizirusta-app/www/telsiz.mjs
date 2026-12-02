@@ -50,6 +50,7 @@ function sesKatmani(toast){
       if (yerel){ let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); window.EMNative.call({action: 'telsizCal', veri: btoa(s)}); return; }
       const c = calCtx(), b = c.createBuffer(1, u.length, ORAN), d = b.getChannelData(0);
       for (let i = 0; i < u.length; i++) d[i] = mulawCoz(u[i]) / 32768;
+      if (calZaman - c.currentTime > 1.2) calZaman = c.currentTime + 0.05; // gecikmiş ses birikmesin: 1,2 sn'den fazla birikirse baştan al
       const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); const t = Math.max(c.currentTime + 0.05, calZaman); s.start(t); calZaman = t + b.duration;
     },
     ton(tur){ // kısa uyarı sesleri: bas, bitti, mesgul, acil, anons
@@ -100,7 +101,7 @@ function yerelTasima({rol, kanalAd, ben, ad, meta0}){
 
 export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   const SES = sesKatmani(toast);
-  let mod = 'internet', ws = null, kanal = null, anahtar = null, ben = '', meta = {}, uyeler = [], konusan = null, basili = false, hedef = null, anons = false, gecmis = [], dinleniyor = null, hoparlor = true, yeniden = null, pingZ = null;
+  let mod = depo.al('telsizMod', 'internet') === 'yerel' ? 'yerel' : 'internet', oturum = 0, izinCoz = null, durdurma = Promise.resolve(), baglanZ = null, ws = null, kanal = null, anahtar = null, ben = '', meta = {}, uyeler = [], konusan = null, basili = false, hedef = null, anons = false, gecmis = [], dinleniyor = null, hoparlor = true, yeniden = null, pingZ = null;
   const kanallar = () => depo.al('telsizKanallar', []) || [];
   const kanalKoy = L => depo.koy('telsizKanallar', L.slice(0, 20));
   const kimlik = () => { let c = depo.al('cihazId', ''); if (!c){ c = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); depo.koy('cihazId', c); } return c; };
@@ -125,7 +126,8 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     if (k.yerel){
       ws = yerelTasima({rol: k.yerel.rol, kanalAd: k.ad, ben: kimlik(), ad: adim(), meta0: k.yerel.rol === 'ana' ? {ad: k.ad, sahip: kimlik(), sifreli: !!k.sifre, dogrulayici: anahtar ? anahtar.dg : '', kayit: false, yerel: true} : {yerel: true}});
     } else { ws = new WebSocket(`${WS}/telsiz/${k.kod}?${q}`); ws.binaryType = 'arraybuffer'; }
-    ws.onopen = () => { ciz(); pingZ = setInterval(() => { try { ws.send(JSON.stringify({t: 'ping'})); } catch(e){} }, 25000); };
+    clearTimeout(baglanZ); baglanZ = setTimeout(() => { if (kanal === k && (!ws || ws.readyState !== 1)){ toast(k.yerel ? 'Yerel ağda ana cihaza ulaşılamadı; aynı ağda mısınız?' : (navigator.onLine === false ? 'İnternet yok. İnternetsiz konuşmak için Yerel ağ modunu seç.' : 'Kanala bağlanılamadı; tekrar deneniyor')); if (k.yerel){ kapat(); kanal = null; } ciz(); } }, 12000);
+    ws.onopen = () => { clearTimeout(baglanZ); ciz(); pingZ = setInterval(() => { try { ws.send(JSON.stringify({t: 'ping'})); } catch(e){} }, 25000); };
     ws.onclose = () => { clearInterval(pingZ); if (kanal === k){ ciz(); if (k.yerel){ toast('Yerel ağ bağlantısı koptu'); kanal = null; ws = null; ciz(); return; } yeniden = setTimeout(() => kanal === k && baglan(k), 3000); } };
     ws.onmessage = async e => {
       if (typeof e.data !== 'string'){ let u = new Uint8Array(e.data); if (anahtar){ try { u = await coz(anahtar.k, u); } catch(er){ return; } } SES.cal(u); return; }
@@ -135,7 +137,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
       else if (o.t === 'uyeler'){ uyeler = o.liste; ciz(); }
       else if (o.t === 'basladi'){ konusan = o; SES.ton(o.anons ? 'anons' : 'bas'); ciz(); }
       else if (o.t === 'bitti'){ konusan = null; SES.ton('bitti'); ciz(); }
-      else if (o.t === 'izin'){ if (!o.ok){ SES.ton('mesgul'); toast(`${o.konusan} konuşuyor; bekle`); basili = false; SES.durdur(); ciz(); } }
+      else if (o.t === 'izin'){ if (izinCoz){ izinCoz(!!o.ok); izinCoz = null; } if (!o.ok){ SES.ton('mesgul'); toast(`${o.konusan} konuşuyor; bekle`); if (basili){ basili = false; durdurma = SES.durdur(); } ciz(); } }
       else if (o.t === 'acil'){ SES.ton('acil'); try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch(er){}
         perde(`<h2 style="color:var(--kotu)">🚨 ACİL DURUM</h2><p style="font-size:18px"><b>${kacis(o.ad)}</b> acil çağrı gönderdi.</p>${o.not ? `<p>${kacis(o.not)}</p>` : ''}${o.konum ? `<p><a href="https://maps.google.com/?q=${o.konum.lat},${o.konum.lng}" target="_blank">📍 Konumu haritada aç</a></p>` : ''}<p class="not">Gerekirse 112'yi arayın.</p><div class="yanyana"><button class="dugme tam" id="aK">Tamam</button></div>`, (p, kp) => { p.querySelector('#aK').onclick = kp; }); }
       else if (o.t === 'gecmis'){ gecmis = o.liste; gecmisGoster(); }
@@ -145,19 +147,36 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     };
     if (k.yerel){ const w = ws; try { await w.baslat(k.yerel.hedef); } catch(e){ toast(e.message); if (ws === w){ kanal = null; ws = null; } ciz(); } }
   }
-  function kapat(){ clearTimeout(yeniden); clearInterval(pingZ); const w = ws; ws = null; if (w){ w.onclose = null; try { w.close(); } catch(e){} } if (basili){ basili = false; SES.durdur(); } }
+  function kapat(){ clearTimeout(yeniden); clearInterval(pingZ); clearTimeout(baglanZ); if (izinCoz){ izinCoz(false); izinCoz = null; } const w = ws; ws = null; if (w){ w.onclose = null; try { w.close(); } catch(e){} } if (basili){ basili = false; oturum++; durdurma = SES.durdur(); } }
 
   /* ---------- konuşma ---------- */
+  // Konuşma: önce kanal izni beklenir, mikrofon izin gelince açılır. Her basış ayrı oturumdur; eski kaydın
+  // geç gelen parçaları ya da geç biten kapatma işlemi yeni konuşmaya karışmaz.
   async function basla(){
     if (!ws || ws.readyState !== 1){ toast(mod === 'yerel' ? 'Yerel ağ bağlantısı yok' : 'Bağlantı yok; internetini kontrol et'); return; }
-    if (konusan){ SES.ton('mesgul'); toast(`${konusan.ad} konuşuyor; bekle`); return; }
-    basili = true; ciz(); SES.ton('bas');
+    if (konusan && konusan.kim !== ben){ SES.ton('mesgul'); toast(`${konusan.ad} konuşuyor; bekle`); return; }
+    const benim = ++oturum; basili = true; tusGoster(); SES.ton('bas');
+    const izin = new Promise(ok => { izinCoz = ok; setTimeout(() => ok(null), 2500); });
     ws.send(JSON.stringify({t: 'bas', hedef: hedef ? hedef.kim : null, anons}));
-    try { await SES.baslat(async u => { if (!basili || !ws || ws.readyState !== 1) return; ws.send(anahtar ? await sifrele(anahtar.k, u) : u); }); }
-    catch(e){ basili = false; toast(e.message || 'Mikrofon açılamadı'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(er){} ciz(); return; }
-    setTimeout(() => { if (basili) birak(); }, 60000);
+    const r = await izin; if (izinCoz) izinCoz = null;
+    if (benim !== oturum || !basili){ if (r) try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} return; } // bu arada bırakıldı
+    if (r === null){ basili = false; toast('Bağlantı yavaş; tekrar bas'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} ciz(); return; }
+    if (!r) return; // meşgul: izin mesajı zaten işlendi
+    await durdurma; // önceki kaydın kapanması bitsin
+    if (benim !== oturum || !basili){ try { ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} return; }
+    try { await SES.baslat(async u => { if (benim !== oturum || !basili || !ws || ws.readyState !== 1) return; ws.send(anahtar ? await sifrele(anahtar.k, u) : u); }); }
+    catch(e){ if (benim === oturum){ basili = false; toast(e.message || 'Mikrofon açılamadı'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(er){} ciz(); } return; }
+    if (benim !== oturum || !basili){ durdurma = SES.durdur(); return; } // mikrofon açılırken bırakıldıysa hemen kapat
+    setTimeout(() => { if (basili && benim === oturum) birak(); }, 60000);
   }
-  function birak(){ if (!basili) return; basili = false; SES.durdur(); SES.ton('bitti'); try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} ciz(); }
+  function birak(){ if (!basili) return; basili = false; oturum++; if (izinCoz){ izinCoz(false); izinCoz = null; } durdurma = SES.durdur(); SES.ton('bitti'); try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} tusGoster(); }
+  // bas-konuş düğmesi konuşma sırasında yeniden çizilmez (parmağı bırakma olayı kaybolmasın); yalnız görünümü değişir
+  function tusGoster(){ const B = ekran.querySelector('#tB'); if (!B) return ciz(); const baskasi = konusan && konusan.kim !== ben;
+    B.style.background = basili ? '#dc2626' : baskasi ? '#64748b' : '#f59e0b'; B.style.fontSize = (basili ? 16 : 20) + 'px'; B.innerHTML = '🎙<br>' + (basili ? 'KONUŞUYORSUN' : 'BAS KONUŞ'); }
+  // parmak düğmeden kayarsa ya da ekran değişirse de konuşma biter
+  document.addEventListener('pointerup', () => { if (basili) birak(); }, true);
+  document.addEventListener('pointercancel', () => { if (basili) birak(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && basili) birak(); });
   function acil(){
     perde(`<h2 style="color:var(--kotu)">Acil çağrı gönderilsin mi?</h2><p class="alt-baslik">Kanaldaki herkeste alarm çalar${navigator.geolocation ? ' ve konumun paylaşılır' : ''}.</p><input id="aN" placeholder="Kısa not (isteğe bağlı): ör. 3. kat düşme"><div class="yanyana"><button class="dugme" id="aG" style="background:var(--kotu)">ACİL ÇAĞRI</button><button class="dugme ikincil" id="aV">Vazgeç</button></div>`, (p, kp) => {
       p.querySelector('#aV').onclick = kp;
@@ -174,12 +193,18 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
       <div class="secenekler" style="grid-template-columns:1fr;gap:6px;margin-top:10px"><button id="yAna" style="text-align:left">📡 Ana cihaz ol (erişim noktasını ben açtım)</button><button id="yBul" style="text-align:left">🔎 Ana cihazı bul ve bağlan</button></div>
       <div id="yL"></div><p class="not">Yerel modda konuşma geçmişi tutulmaz.</p>`, (p, kp) => {
       const al = () => ({ad: p.querySelector('#yA').value.trim().slice(0, 40) || 'Şantiye', sifre: p.querySelector('#yS').value});
-      p.querySelector('#yAna').onclick = () => { const x = al(); depo.koy('yerelKanal', x.ad); mod = 'yerel'; kp(); baglan({kod: 'YEREL-' + x.ad, ad: x.ad, sifre: x.sifre, yerel: {rol: 'ana'}}); };
-      p.querySelector('#yBul').onclick = async () => { const L = p.querySelector('#yL'); L.innerHTML = '<p class="not">Aranıyor…</p>';
-        let r; try { r = await window.EMNative.call({action: 'yerelAra'}); } catch(e){ r = null; }
-        const liste = (r && r.liste) || [];
-        L.innerHTML = liste.length ? liste.map((a, i) => `<button class="secim" data-y="${i}" style="width:100%;text-align:left;padding:10px;margin-top:6px">📶 ${kacis(a)}</button>`).join('') : '<p class="not">Ana cihaz bulunamadı. Aynı ağa bağlı olduğunuzdan ve ana cihazda telsizin açık olduğundan emin olun.</p>';
-        L.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { const a = liste[+b.dataset.y], x = al(); mod = 'yerel'; kp(); baglan({kod: 'YEREL-' + a, ad: a, sifre: x.sifre, yerel: {rol: 'istemci', hedef: a}}); }); };
+      p.querySelector('#yAna').onclick = () => { const x = al(); depo.koy('yerelKanal', x.ad); mod = 'yerel'; depo.koy('telsizMod', mod); kp(); baglan({kod: 'YEREL-' + x.ad, ad: x.ad, sifre: x.sifre, yerel: {rol: 'ana'}}); };
+      // Ana cihaz araması canlı: perde açık kaldıkça 3 sn'de bir tekrar aranır, sonradan bulunanlar da listeye eklenir (en çok 30 sn)
+      let arama = false; const bulunan = [];
+      const listeCiz = () => { const L = p.querySelector('#yL'); if (!L) return;
+        L.innerHTML = (bulunan.length ? bulunan.map((a, i) => `<button class="secim" data-y="${i}" style="width:100%;text-align:left;padding:10px;margin-top:6px">📶 ${kacis(a)}</button>`).join('') : '') + (arama ? '<p class="not">Aranıyor… (bulunanlar burada belirir)</p>' : bulunan.length ? '' : '<p class="not">Ana cihaz bulunamadı. Aynı ağa bağlı olduğunuzdan ve ana cihazda telsizin açık olduğundan emin olun.</p>');
+        L.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { const a = bulunan[+b.dataset.y], x = al(); mod = 'yerel'; depo.koy('telsizMod', mod); arama = false; kp(); baglan({kod: 'YEREL-' + a, ad: a, sifre: x.sifre, yerel: {rol: 'istemci', hedef: a}}); }); };
+      p.querySelector('#yBul').onclick = async () => { if (arama) return; arama = true; listeCiz(); const bas = Date.now();
+        while (arama && document.body.contains(p) && Date.now() - bas < 30000){
+          let r; try { r = await window.EMNative.call({action: 'yerelAra'}); } catch(e){ r = null; }
+          for (const a of (r && r.liste) || []) if (!bulunan.includes(a)) bulunan.push(a);
+          listeCiz(); if (arama) await new Promise(ok => setTimeout(ok, 3000)); }
+        arama = false; listeCiz(); };
     });
   }
 
@@ -252,7 +277,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     if (B){ const bas = e => { e.preventDefault(); if (!basili) basla(); }, birakE = e => { e.preventDefault(); birak(); };
       B.addEventListener('pointerdown', bas); B.addEventListener('pointerup', birakE); B.addEventListener('pointercancel', birakE); B.addEventListener('pointerleave', e => { if (basili) birakE(e); }); B.oncontextmenu = e => e.preventDefault(); }
     ekran.querySelector('#tK').onclick = () => mod === 'yerel' ? yerelSec() : kanalListesi();
-    ekran.querySelectorAll('input[name=tm]').forEach(r => r.onchange = () => { if (r.value === 'yerel') yerelSec(); else { mod = 'internet'; kapat(); kanal = null; const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); ciz(); } });
+    ekran.querySelectorAll('input[name=tm]').forEach(r => r.onchange = () => { if (r.value === 'yerel') yerelSec(); else { mod = 'internet'; depo.koy('telsizMod', mod); kapat(); kanal = null; const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); ciz(); } });
     ekran.querySelector('#tG').onclick = () => { if (!ws || ws.readyState !== 1) return toast('Önce bir kanala bağlan'); ws.send(JSON.stringify({t: 'gecmis'})); };
     ekran.querySelector('#tH').onclick = () => { hoparlor = !hoparlor; SES.hoparlor(hoparlor); ciz(); };
     ekran.querySelector('#tA').onclick = () => { anons = !anons; toast(anons ? 'Anons modu: herkeste uyarı sesiyle çalar' : 'Anons modu kapandı'); ciz(); };
@@ -263,7 +288,9 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   function ac(){
     ekran.innerHTML = '<button class="geri">‹ Geri</button><div id="telsiz"></div>';
     ekran.querySelector('.geri').onclick = () => { geri(); };
-    onay(() => { ciz(); if (!kanal){ const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); } else ciz(); });
+    onay(() => { ciz(); if (!kanal){ if (mod === 'yerel') return yerelSec(); // internetsiz kullanıyorsa internet kanalına bağlanmaya çalışma
+      if (navigator.onLine === false) return toast('İnternet yok. İnternetsiz konuşmak için Yerel ağ modunu seç.');
+      const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); } else ciz(); });
     ciz();
   }
   function katil(kod, ad, sifreli){ // arkadaşın çağrısından kanala gir

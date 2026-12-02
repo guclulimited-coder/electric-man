@@ -62,6 +62,26 @@ export function birimler(s){
   if (I.mod === 'blok') return s.bloklar.filter(b => b !== '' || s.bloklar.length === 1).map(b => ({ad: b || 'Bina', w: Math.max(1, +I.daire[b] || 1), daire: +I.daire[b] || 0}));
   return s.bloklar.flatMap(b => Array.from({length: s.kat}, (_, i) => ({ad: `${b}${b ? '-' : ''}${s.katAd ? s.katAd[i] : i + 1}`, w: 1})));
 }
+// Blok/kat adı değişince ilerleme, fotoğraf ve daire sayısı yeni ada taşınır (blok sayısı aynıysa sıraya göre eşlenir).
+// Dönen: taşınan birim sayısı. Blok sayısı değiştiyse eşleme yapılmaz (hangi bloğun hangisi olduğu belirsiz).
+export function birimAdTasi(s, eskiBloklar, eskiKat, eskiKatAd){
+  const I = hazirla(s), yeniB = s.bloklar;
+  if (!Array.isArray(eskiBloklar) || eskiBloklar.length !== yeniB.length) return 0;
+  const katAdi = (b, i, ka) => `${b}${b ? '-' : ''}${ka ? ka[i] : i + 1}`, esle = {};
+  eskiBloklar.forEach((o, i) => { const n = yeniB[i]; if (o === n) return;
+    if (I.mod === 'blok') esle[o || 'Bina'] = n || 'Bina';
+    else for (let j = 0; j < Math.min(eskiKat, s.kat); j++) esle[katAdi(o, j, eskiKatAd)] = katAdi(n, j, s.katAd); });
+  if (!Object.keys(esle).length) return 0;
+  const cevir = k => { const p = k.indexOf('|'); if (p < 0) return k; const b = k.slice(p + 1); return Object.hasOwn(esle, b) ? k.slice(0, p + 1) + esle[b] : k; };
+  const tasi = o => { const y = {}; for (const k in o || {}) if (cevir(k) === k) y[k] = o[k]; for (const k in o || {}) if (cevir(k) !== k) y[cevir(k)] = o[k]; return y; };
+  if (s.ortak){ // ekip paylaşımında değişiklik işlem olarak da gönderilir
+    for (const [k, v] of Object.entries(I.deger)) if (cevir(k) !== k) { degerYaz(I, k, 0); degerYaz(I, cevir(k), v); }
+  } else I.deger = tasi(I.deger);
+  I.foto = tasi(I.foto);
+  if (I.daire){ const d = {}; for (const k in I.daire){ const i = eskiBloklar.indexOf(k); d[i >= 0 ? yeniB[i] : k] = I.daire[k]; } I.daire = d; }
+  I._yapi = true;
+  return Object.keys(esle).length;
+}
 // kalemin imalat yüzdesi (A, 0–100): birimlerin ağırlıklı ortalaması (blokta daire sayısı)
 export function kalemA(s, km, B = birimler(s)){
   const I = hazirla(s); let t = 0, w = 0;

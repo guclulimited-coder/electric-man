@@ -35,6 +35,8 @@ jobs:
           persist-credentials: false
       - name: Uygulama sayfalarını pakete koy
         run: mkdir -p hizirusta-app/ios/HizirUsta/www && cp -R hizirusta-app/www/. hizirusta-app/ios/HizirUsta/www/
+      - name: Yazı tanıma bileşenlerini pakete koy (internetsiz çalışsın)
+        run: bash hizirusta-app/ocr-paketle.sh hizirusta-app/ios/HizirUsta/www
       - name: Xcode 26 and project
         run: |
           set -euo pipefail

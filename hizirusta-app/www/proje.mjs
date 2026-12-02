@@ -7,7 +7,8 @@ import * as A from './arsiv.mjs';
 export const DWG_SUNUCU = 'https://hizirusta-dwg.guclu-limited.workers.dev/cevir';
 const DWG_KOK = DWG_SUNUCU.replace(/\/cevir$/, '');
 const SUNUCU_SURUM = 2; // sunucu güçlendikçe artar: eski sürümde açılamayan çizimler yeniden denenir
-const AYNI_ANDA = 6;    // arka planda aynı anda çevrilen çizim sayısı
+const AYNI_ANDA = 2;    // arka planda aynı anda çevrilen çizim sayısı (6 iken bellek ve ağ baskısı yapıyor, dokunulan çizimi bekletiyordu)
+const AG_HATASI = e => !!e && ['INTERNET', 'SUNUCU_YOK'].includes(e.message); // bağlantı yokluğu dosya hatası değildir
 // dosyanın özeti: sunucu aynı dosyayı daha önce çevirdiyse sonuç yüklemeden gelir
 async function dosyaOzeti(f){ try { if (!crypto.subtle) return null; const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch(e){ return null; } }
 
@@ -167,11 +168,15 @@ export function kur(o){
   async function donustur(f, durum = () => {}, ek = {}){
     const bas = new Uint8Array(await f.slice(0, 6).arrayBuffer()), imza = String.fromCharCode(...bas);
     let d;
+    let oz = null;
     if (imza.startsWith('AC10')){
+      oz = await dosyaOzeti(f);
+      // Aynı dosya daha önce hazırlandıysa telefondaki kayıt açılır: sunucuya gidilmez, internet gerekmez.
+      if (oz && !ek.id){ const eskiP = (await VT.liste().catch(() => [])).find(q => q.oz === oz && q.tur !== 'ham' && q.tur !== 'pdf');
+        if (eskiP && await VT.veri(eskiP.id).catch(() => null)){ eskiP.acilis = Date.now(); await VT.ozet(eskiP).catch(() => {}); return eskiP.id; } }
       if (!navigator.onLine) throw new Error('INTERNET');
       durum('DWG çiziliyor (sunucuda çevriliyor)…');
       let r;
-      const oz = await dosyaOzeti(f);
       if (oz){ try { const o = await fetch(DWG_KOK + '/sonuc/' + oz); if (o.ok){ const j = await o.json(); if (!j.hata){ d = j; } } } catch(e){} }
       if (!d){
       if (f.size > 2e6) durum(`DWG gönderiliyor (${BOYUT(f.size)})…`);
@@ -186,7 +191,7 @@ export function kur(o){
       d = D.dxfOku(await f.text());
     }
     const id = ek.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, resim: kucukResim(d)};
+    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, ...(oz ? {oz} : {}), resim: kucukResim(d)};
     delete p.tur;
     const eski = ek.id ? await VT.veri(id).catch(() => null) : null;
     await VT.veriKoy({id, d, notlar: (eski && eski.notlar) || [], ...(eski && eski.kal ? {kal: eski.kal} : {})}); await VT.ozet(p);
@@ -220,11 +225,13 @@ export function kur(o){
         .sort((a, b) => (b.klasor === acikKlasor) - (a.klasor === acikKlasor) || (a.boyut || 0) - (b.boyut || 0));
       let i = 0;
       const isci = async () => { while (i < sira.length){ const p = sira[i++];
-        try { await hamCevir(p); } catch(e){ p.hata = 1; p.hataSurum = SUNUCU_SURUM; await VT.ozet(p).catch(() => {}); }
+        try { await hamCevir(p); } catch(e){ if (AG_HATASI(e) || !navigator.onLine){ i = sira.length; break; } // internet yok: kuyruk durur, çizim "açılamadı" diye işaretlenmez; bağlantı gelince devam eder
+          p.hata = 1; p.hataSurum = SUNUCU_SURUM; await VT.ozet(p).catch(() => {}); }
         if (ekran.querySelector('#pListe') && !document.getElementById('cizici') && !document.querySelector('.kesif')) projeler().catch(() => {}); } };
       await Promise.all(Array.from({length: AYNI_ANDA}, isci));
     } finally { arkaCalisiyor = false; }
   }
+  window.addEventListener('online', () => { arkaPlan().catch(() => {}); }); // bağlantı gelince bekleyen çizimler hazırlanır
   async function pdfKaydet(ad, veri, ek = {}){
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await VT.dosyaKoy({id, blob: new Blob([veri], {type: 'application/pdf'})});
@@ -298,14 +305,14 @@ export function kur(o){
         if (dv) dv.disabled = tum.length - hamlar.length + n - hata < 1; };
       let i = 0; let bitir; const erken = new Promise(ok => bitir = ok);
       bekle.querySelector('#kDevam').onclick = () => { devam = true; bitir(); };
-      const isci = async () => { while (i < hamlar.length && !devam){ const q = hamlar[i++]; try { await hamCevir(q); } catch(e){ hata++; q.hata = 1; q.hataSurum = SUNUCU_SURUM; await VT.ozet(q).catch(() => {}); } n++; goster(); } };
+      const isci = async () => { while (i < hamlar.length && !devam){ const q = hamlar[i++]; try { await hamCevir(q); } catch(e){ hata++; if (!AG_HATASI(e) && navigator.onLine){ q.hata = 1; q.hataSurum = SUNUCU_SURUM; await VT.ozet(q).catch(() => {}); } } n++; goster(); } };
       goster();
       await Promise.race([Promise.all(Array.from({length: AYNI_ANDA}, isci)), erken]); bekle.remove();
       if (devam) arkaPlan(); // kalanlar arka planda hazırlanmaya devam eder
     }
     const hazir = (await VT.liste()).filter(q => ids.includes(q.id) && q.tur !== 'pdf' && q.tur !== 'ham');
     const cizimler = [];
-    for (const q of hazir){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({id: q.id, ad: q.ad, d: v.d}); }
+    for (const q of hazir){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({id: q.id, ad: q.ad, d: v.d, kal: v.kal || 1}); }
     return {cizimler, eksik: tum.length - cizimler.length};
   }
   async function kesifAc(ids, baslik){
@@ -773,3 +780,5 @@ const IKON = {
   a_ok: s('<path d="M5 19L19 5M10 5h9v9"/>'), a_bulut: s('<path d="M7 18a4 4 0 0 1-.5-8A5 5 0 0 1 16 8a4 4 0 0 1 1 8z"/>'), a_sil: s('<path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="M6 12l7 7"/>'),
   a_cizgi: s('<path d="M4 20L20 4"/>'), a_dikdortgen: s('<rect x="3" y="6" width="18" height="12" rx="1"/>'), a_daire: s('<circle cx="12" cy="12" r="8"/>'), a_boyut: s('<path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/>')
 };
+
+export const vtHazir = () => VT.ac(); // yedekten geri yüklemeden önce veritabanını uygulamanın şemasıyla oluşturur

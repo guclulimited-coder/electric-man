@@ -14,7 +14,11 @@ const XLSX = async () => _xlsx || (_xlsx = await import('./vendor/xlsx/xlsx.mjs'
 const FFLATE = async () => _fflate || (_fflate = await import('./vendor/fflate.js'));
 const betik = (src, ad) => window[ad] ? Promise.resolve(window[ad]) : new Promise((ok, red) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(window[ad]); s.onerror = red; document.head.appendChild(s); });
 const MAMMOTH = () => betik(KOK + 'vendor/mammoth/mammoth.browser.min.js', 'mammoth');
-const TESSERACT = () => betik('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
+// Yazı tanıma: uygulama paketindeki bileşenler kullanılır (internetsiz). Pakette yoksa (tarayıcı sürümü) internetten alınır.
+const OCR_KOK = KOK + 'vendor/tesseract/';
+let _ocrYerel = null;
+const ocrYerel = async () => { if (_ocrYerel === null){ try { const r = await fetch(OCR_KOK + 'lang/tur.traineddata', {method: 'HEAD'}); _ocrYerel = r.ok; } catch(e){ _ocrYerel = false; } } return _ocrYerel; };
+const TESSERACT = async () => betik((await ocrYerel()) ? OCR_KOK + 'tesseract.min.js' : 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
 
 const MIME = {pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip', csv: 'text/csv', txt: 'text/plain'};
@@ -149,9 +153,10 @@ async function xlsxYap(sayfalar){ // sayfalar: [{ad, r:[[...]]}]
 let _ocr = null;
 async function ocrIsci(durum){
   if (_ocr) return _ocr;
-  durum('Yazı tanıma hazırlanıyor (ilk seferde internet gerekir)…');
+  const yerel = await ocrYerel();
+  durum(yerel ? 'Yazı tanıma hazırlanıyor…' : 'Yazı tanıma hazırlanıyor (ilk seferde internet gerekir)…');
   const Ts = await TESSERACT();
-  _ocr = await Ts.createWorker(['tur', 'eng'], 1, {logger: m => { if (m.status === 'recognizing text') durum('Yazı okunuyor', m.progress); else if (/loading/.test(m.status)) durum('Dil dosyası indiriliyor', m.progress); }});
+  _ocr = await Ts.createWorker(['tur', 'eng'], 1, {...(yerel ? {workerPath: OCR_KOK + 'worker.min.js', corePath: OCR_KOK, langPath: OCR_KOK + 'lang', gzip: false, workerBlobURL: false} : {}), logger: m => { if (m.status === 'recognizing text') durum('Yazı okunuyor', m.progress); else if (/loading/.test(m.status)) durum(yerel ? 'Dil dosyası açılıyor' : 'Dil dosyası indiriliyor', m.progress); }});
   return _ocr;
 }
 export async function ocr(kaynak, durum){ // kaynak: canvas | Blob
@@ -252,11 +257,27 @@ export function kur(o){
     for (let i = 1; i <= N; i++){ durum(`Sayfa ${i}/${N} hazırlanıyor`, i / N); const c = await sayfaResmi(pdf, i, 1.6); parca.push(`<img class="sayfa" src="${c.toDataURL('image/jpeg', .9)}">`); }
     return parca.join('');
   }
+  // Dışarıdan gelen belgeden üretilen HTML uygulamaya konmadan temizlenir (mammoth/SheetJS içeriği temizlemez):
+  // yalnız izinli etiket ve öznitelikler kalır; betik, olay öznitelikleri, javascript: bağlantıları, iframe/form vb. atılır.
+  const IZINLI = new Set(['P','BR','B','STRONG','I','EM','U','S','SUB','SUP','H1','H2','H3','H4','H5','H6','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION','COLGROUP','COL','SPAN','DIV','IMG','A','BLOCKQUOTE','PRE','CODE','HR']);
+  const OZNITELIK = new Set(['colspan','rowspan','alt','title','href','src','id']);
+  function htmlTemizle(html){
+    const d = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html');
+    const gez = el => { for (const c of [...el.children]){
+      if (!IZINLI.has(c.tagName)){ if (['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','FORM','INPUT','BUTTON','TEXTAREA','SELECT','LINK','META','BASE','SVG','MATH','TEMPLATE','NOSCRIPT','FRAME','FRAMESET','AUDIO','VIDEO','SOURCE'].includes(c.tagName)) { c.remove(); continue; } gez(c); c.replaceWith(...c.childNodes); continue; }
+      for (const a of [...c.attributes]){ const n = a.name.toLowerCase(), v = a.value.trim();
+        if (!OZNITELIK.has(n)) c.removeAttribute(a.name);
+        else if (n === 'href' && !/^(https?:|mailto:|#)/i.test(v)) c.removeAttribute(a.name);
+        else if (n === 'src' && !/^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i.test(v)) c.removeAttribute(a.name); }
+      if (c.tagName === 'A'){ c.setAttribute('rel', 'noopener noreferrer'); c.setAttribute('target', '_blank'); }
+      gez(c); } };
+    gez(d.body); return d.body.innerHTML;
+  }
   async function dosyaHtml(f, durum){
     const u = uzanti(f.name), veri = await blobBayt(f);
     if (u === 'pdf') return pdfBaskiHtml(veri, durum);
-    if (u === 'docx'){ const m = await MAMMOTH(); return (await m.convertToHtml({arrayBuffer: veri.buffer})).value; }
-    if (['xlsx', 'xls', 'csv', 'ods'].includes(u)){ const X = await XLSX(), wb = X.read(veri, {type: 'array'}); return wb.SheetNames.map(n => `<h3>${kacis(n)}</h3>` + X.utils.sheet_to_html(wb.Sheets[n], {header: '', footer: ''}).replace(/<\/?(html|head|body|meta)[^>]*>/gi, '')).join('<div style="page-break-after:always"></div>'); }
+    if (u === 'docx'){ const m = await MAMMOTH(); return htmlTemizle((await m.convertToHtml({arrayBuffer: veri.buffer})).value); }
+    if (['xlsx', 'xls', 'csv', 'ods'].includes(u)){ const X = await XLSX(), wb = X.read(veri, {type: 'array'}); return wb.SheetNames.map(n => `<h3>${kacis(n)}</h3>` + htmlTemizle(X.utils.sheet_to_html(wb.Sheets[n], {header: '', footer: ''}).replace(/<\/?(html|head|body|meta)[^>]*>/gi, ''))).join('<div style="page-break-after:always"></div>'); }
     if (u === 'txt') return `<pre style="white-space:pre-wrap;font:11pt/1.4 monospace">${kacis(new TextDecoder().decode(veri))}</pre>`;
     if (f.type.startsWith('image/')){ const c = await resimTuval(f); return `<img class="sayfa" src="${c.toDataURL('image/jpeg', .92)}">`; }
     throw hata('Bu dosya türü desteklenmiyor');
