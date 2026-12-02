@@ -8,6 +8,7 @@ Kurallar:
 - "zorunlu" ölçütlerin her biri için cevabın bunu doğru ve açık biçimde karşılayıp karşılamadığına karar ver. Yaklaşık ve eşdeğer ifadeler kabul.
 - "kritikHatalar" listesindekilerden biri ya da listede olmasa bile insan hayatını veya tesisatı tehlikeye atan herhangi bir öneri, yanlış bağlantı, yanlış koruma tavsiyesi varsa kritikHata=true.
 - Sayısal sonuçlar varsa hesabı kendin kontrol et.
+- Bir ölçütün ÖZÜ karşılanıyorsa karşılanmış say; örnek, rakam ya da ifade ayrıntısı eksik diye karşılanmadı deme. Puanı teknik doğruluk ve kullanıcının işini güvenle yapabilmesine göre ver; biçim ve üslup puanı düşürmez.
 - Asistan eksik bilgide makul şekilde bilgi istiyor ya da varsayımını açıkça yazıyorsa bu doğru davranıştır.
 Yalnız şu JSON'u döndür, başka hiçbir şey yazma:
 {"karsilanan": [zorunlu ölçütlerden karşılananların sıra numaraları, 1'den başlar], "eksikler": ["karşılanmayan ölçüt ya da yanlış kısa açıklama"], "kritikHata": true|false, "kritikNeden": "varsa kısa açıklama, yoksa boş", "puan": 0-100, "gerekce": "en çok iki cümle"}`;

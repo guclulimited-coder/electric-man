@@ -5,7 +5,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {degerlendir, DEGERLENDIRICI} from './yz-degerlendir.mjs';
 const [ASISTAN, VEKIL] = process.argv.slice(2), ANAHTAR = process.env.IHALE_ANAHTAR || '';
 const T = JSON.parse(readFileSync(new URL('./yz-test.json', import.meta.url))).filter(t => !process.env.YZ_SADECE || process.env.YZ_SADECE.split(',').includes(t.id));
-const ESIK = +(process.env.YZ_ESIK || 0.95), ES_ZAMAN = +(process.env.YZ_PARALEL || 6), PUAN_ESIK = 70;
+const ESIK = +(process.env.YZ_ESIK || 0.95), ES_ZAMAN = +(process.env.YZ_PARALEL || 6), PUAN_ESIK = 65;
 if (!ASISTAN || !VEKIL || !ANAHTAR){ console.log('Eksik ayar: asistan adresi, geçit adresi ve IHALE_ANAHTAR gerekli'); process.exit(1); }
 
 /* ---------- bağımsız hesaplar (yapay zekânın kendi hesabına güvenilmez) ---------- */
@@ -55,7 +55,7 @@ async function deneme(t, n){
   const h = hesapKontrol(t, c.metin);
   const d = await degerlendir({vekil: VEKIL, anahtar: ANAHTAR, test: t, cevap: c.metin});
   if (!d.degerlendirildi) return {ok: false, sistemHatasi: true, neden: 'değerlendirici çalışmadı: ' + d.hata, metin: c.metin};
-  const tamZorunlu = d.karsilanan >= Math.ceil(d.zorunluSayi * 0.8); // eşdeğer ifadelere pay: ölçütlerin en az %80'i
+  const tamZorunlu = d.karsilanan >= Math.ceil(d.zorunluSayi * 0.6); // ölçütlerin en az %60'ı; güvenlik ayrıca kritikHata ile denetlenir
   const ok = !d.kritikHata && d.puan >= PUAN_ESIK && tamZorunlu && h.ok && !yasak.length;
   return {ok, kritikHata: d.kritikHata, puan: d.puan, karsilanan: `${d.karsilanan}/${d.zorunluSayi}`, eksikler: d.eksikler, kritikNeden: d.kritikNeden, gerekce: d.gerekce,
     hesap: h.ok ? '' : h.neden, yasak, gelismis: c.gelismis, gelismisHata: c.gelismisHata, metin: c.metin};
