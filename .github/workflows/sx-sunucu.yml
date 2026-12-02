@@ -6,7 +6,7 @@ on:
   push:
     branches: [main, 'onizleme/**']  # onizleme/ dalları yalnız önizleme sunucusunda sınanır, canlıya çıkmaz
     paths: ['santiyex-sunucu/**', 'hizirusta-app/www/destek.*', 'hizirusta-app/tests/destek*.test.mjs', '.github/workflows/sx-sunucu.yml']
-concurrency: sx-sunucu-${{ github.ref }}
+concurrency: sx-sunucu  # önizleme sunucusu tek; dallar sırayla sınanır
 jobs:
   sina:
     runs-on: ubuntu-latest
