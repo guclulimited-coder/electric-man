@@ -1,5 +1,5 @@
 "CFBundleDisplayName" = "SantiyeX";
-"NSCameraUsageDescription" = "Wird zum Fotografieren beim Scannen von Dokumenten und für Baustellenfotos verwendet. Fotos werden nur auf deinem Handy verarbeitet.";
-"NSPhotoLibraryUsageDescription" = "Wird verwendet, um Dokument- und Baustellenfotos aus deiner Galerie auszuwählen. Fotos werden nur auf deinem Handy verarbeitet.";
+"NSCameraUsageDescription" = "Wird für Fotos zum Scannen von Dokumenten und für den Support verwendet. Fotos, die du an die KI sendest, werden zur Beantwortung an den Server übertragen.";
+"NSPhotoLibraryUsageDescription" = "Wird zur Fotoauswahl für Dokumente, Ingenieur und Support verwendet. Fotos, die du an die KI sendest, werden zur Beantwortung an den Server übertragen.";
 "NSUserTrackingUsageDescription" = "Wird verwendet, um Werbung nach deinen Interessen zu zeigen und die Grundfunktionen der App kostenlos zu halten.";
 "NSLocationWhenInUseUsageDescription" = "Wird bei der Zeiterfassung per Standort genutzt, um zu bestätigen, dass der Arbeiter auf der Baustelle ist. Der Standort bleibt nur auf deinem Handy.";

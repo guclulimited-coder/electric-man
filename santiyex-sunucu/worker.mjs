@@ -3,6 +3,7 @@ export {Kanal} from './telsiz.mjs';
 import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
 import {HESAPLAR, hesapla} from './hesap.mjs';
 import {ayarlar, calistir, jsonAyikla, claudeVar, claudeCagir} from './yz.mjs';
+import {destekYolu} from './destek-http.mjs';
 export {sinirDeger};
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
 // Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (ilan.gov.tr'den günde birkaç kez çekilir).
@@ -84,6 +85,7 @@ async function sinirla(env, anahtar, [en, sure]){
   if (s.deger >= en) return false;
   await env.DB.prepare('UPDATE sayac SET deger = deger + 1 WHERE anahtar = ?').bind(anahtar).run(); return true;
 }
+
 const profilAlan = k => ({id: k.id, ad: k.ad, meslek: k.meslek, sehir: k.sehir, firma: k.firma, hakkinda: k.hakkinda, deneyim: k.deneyim, belgeler: k.belgeler, uye: k.olusturma});
 const engelliler = async (env, k) => k ? (await env.DB.prepare('SELECT hedef FROM engel WHERE kid = ?').bind(k.id).all()).results.map(r => r.hedef) : [];
 const yer = n => Array(n).fill('?').join(',');
@@ -94,6 +96,7 @@ export default {
     { const t = new URL(req.url).pathname.match(/^\/telsiz\/([A-Za-z0-9-]{6,40})$/); // telsiz kanalı (WebSocket)
       if (t){ if (!env.KANAL) return new Response('telsiz yok', {status: 503}); return env.KANAL.get(env.KANAL.idFromName(t[1].toUpperCase())).fetch(req); } }
     const url = new URL(req.url), yol = url.pathname.replace(/\/+$/, ''), q = url.searchParams, M = req.method;
+    if (yol === '/destek') return destekYolu(req, env);
     let govde = {}; if (M === 'POST' || M === 'PUT' || M === 'DELETE') { try { govde = await req.json(); } catch(e){ govde = {}; } } // DELETE gövdesi: engel kaldırma, arkadaşlıktan çıkarma
     try {
       if (yol === '' || yol === '/saglik') return json({ok: true, ad: 'santiyex-api', zaman: simdi()});

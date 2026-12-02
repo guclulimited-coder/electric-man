@@ -8,10 +8,10 @@ on:
         description: 'ACİL: Mühendis önizleme/doğruluk kapısını atla (yalnız depo sahibi, main üzerinde elle)'
   push:
     branches: [main]
-    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', '.github/workflows/sx-sunucu.yml']
+    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', 'hizirusta-app/www/destek.*', 'hizirusta-app/tests/destek*.test.mjs', '.github/workflows/sx-sunucu.yml']
   pull_request:
     branches: [main]
-    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', '.github/workflows/sx-sunucu.yml']
+    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', 'hizirusta-app/www/destek.*', 'hizirusta-app/tests/destek*.test.mjs', '.github/workflows/sx-sunucu.yml']
 permissions:
   contents: read
 concurrency:
@@ -43,6 +43,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node --test santiyex-sunucu/yz-*.test.mjs
+      - name: Fotoğraflı destek ve istek doğrulama testleri
+        run: node --test santiyex-sunucu/destek*.test.mjs hizirusta-app/tests/destek*.test.mjs
   sina:
     needs: dogruluk_altyapisi
     runs-on: ubuntu-latest
