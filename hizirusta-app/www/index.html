@@ -122,6 +122,7 @@ import * as DIL from './i18n.mjs';
 DIL.baslat();
 import * as H from './hesap.mjs';
 import * as T from './tarama.mjs';
+import * as TRMU from './taramaui.mjs';
 import * as H2 from './dxf.mjs';
 import * as R from './radar.mjs';
 import * as PRJ from './proje.mjs';
@@ -498,68 +499,9 @@ function puantajBelgesi(isciler, kayit, ozetler, N){
 }
 
 /* ---------- Belge tarama ---------- */
-const tSayfalar = []; let tFiltre = depo.al('taramaFiltre', 'sb');
-function taramaEkrani(){
-  ekran.innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">Fotoğraf çek veya galeriden seç; kenarlar otomatik bulunur, sayfa düzeltilir ve PDF olur.</p>
-    <div class="satir"><button class="dugme" id="cek">📷 Fotoğraf çek</button><button class="dugme ikincil" id="galeri">Galeriden seç</button></div>
-    <input type="file" id="dosyaCek" accept="image/*" capture="environment" hidden><input type="file" id="dosyaGal" accept="image/*" multiple hidden>
-    <label>Görünüm</label><select id="filtre"><option value="sb">Siyah-beyaz belge</option><option value="gri">Gri</option><option value="renk">Renkli</option></select></div>
-  <div class="kart"><h2>Sayfalar (${tSayfalar.length})</h2>${tSayfalar.length ? `<div class="sayfalar">${tSayfalar.map((s, i) => `<figure><img src="${s.url}" alt=""><figcaption>${i + 1}</figcaption><button data-sil="${i}" aria-label="Sil">×</button></figure>`).join('')}</div>
-    <label>Dosya adı</label><input id="pdfAd" value="tarama-${new Date().toISOString().slice(0, 10)}">
-    <div class="yanyana"><button class="dugme" id="pdfYap">PDF oluştur</button><button class="dugme ikincil" id="temizle">Hepsini sil</button></div>` : '<div class="bos">Henüz sayfa yok.</div>'}</div>`;
-  $('#filtre').value = tFiltre; $('#filtre').onchange = e => { tFiltre = e.target.value; depo.koy('taramaFiltre', tFiltre); };
-  $('#cek').onclick = () => $('#dosyaCek').click(); $('#galeri').onclick = () => $('#dosyaGal').click();
-  const al = async e => { const l = [...e.target.files]; e.target.value = ''; for (const d of l) await kirpmaEkrani(d); taramaEkrani(); };
-  $('#dosyaCek').onchange = al; $('#dosyaGal').onchange = al;
-  ekran.querySelectorAll('[data-sil]').forEach(b => b.onclick = () => { tSayfalar.splice(+b.dataset.sil, 1); taramaEkrani(); });
-  const t = $('#temizle'); if (t) t.onclick = () => { tSayfalar.length = 0; taramaEkrani(); };
-  const p = $('#pdfYap'); if (p) p.onclick = () => pdfIndir(($('#pdfAd').value.trim() || 'tarama').replace(/[\\/:*?"<>|]/g, '-'));
-}
-const resimYukle = d => new Promise((ok, no) => { const u = URL.createObjectURL(d), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = no; im.src = u; });
-function kirpmaEkrani(dosya){
-  return new Promise(async bitti => {
-    let im; try { im = await resimYukle(dosya); } catch(e){ toast('Fotoğraf açılamadı'); return bitti(); }
-    const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k);
-    const c = document.createElement('canvas'); c.width = W; c.height = Hh; const cx = c.getContext('2d'); cx.drawImage(im, 0, 0, W, Hh);
-    // kenar bulma küçük kopyada
-    const kk = 320 / Math.max(W, Hh), w = Math.round(W * kk), h = Math.round(Hh * kk), kc = document.createElement('canvas'); kc.width = w; kc.height = h;
-    const kx = kc.getContext('2d'); kx.filter = 'blur(2px)'; kx.drawImage(c, 0, 0, w, h); const d = kx.getImageData(0, 0, w, h).data, gri = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) gri[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
-    const bul = T.kenarBul(gri, w, h); let kose = bul.koseler.map(([x, y]) => [x / kk, y / kk]);
-    perde(`<h2>Kenarları ayarla</h2><p class="alt-baslik">${bul.bulundu ? 'Kâğıt bulundu. Gerekirse turuncu noktaları sürükle.' : 'Kâğıt bulunamadı; turuncu noktaları köşelere sürükle.'}</p>
-      <div class="kirp" id="kirp" style="max-width:${Math.round(Math.min(480, 62 * innerHeight / 100 * W / Hh))}px"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><polygon id="cerceve" fill="rgba(252,163,17,.15)" stroke="#fca311" stroke-width="${W / 200}"/>${[0, 1, 2, 3].map(i => `<circle class="tutamak" data-k="${i}" r="${W / 28}"/>`).join('')}</svg></div>
-      <div class="yanyana"><button class="dugme" id="tEkle">Düzelt ve ekle</button><button class="dugme ikincil" id="tTum">Tamamını al</button><button class="dugme ikincil" id="tVaz">Vazgeç</button></div>`, (p, kapat) => {
-      const kap = p.querySelector('#kirp'); kap.prepend(c);
-      const ciz = () => { p.querySelector('#cerceve').setAttribute('points', kose.map(q => q.join(',')).join(' ')); p.querySelectorAll('.tutamak').forEach((t, i) => { t.setAttribute('cx', kose[i][0]); t.setAttribute('cy', kose[i][1]); }); };
-      ciz(); let surukle = -1;
-      const nokta = e => { const r = kap.getBoundingClientRect(); return [Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W)), Math.max(0, Math.min(Hh, (e.clientY - r.top) / r.height * Hh))]; };
-      kap.addEventListener('pointerdown', e => { const q = nokta(e); let en = Infinity; kose.forEach((k, i) => { const d = Math.hypot(k[0] - q[0], k[1] - q[1]); if (d < en){ en = d; surukle = i; } }); if (en > W / 6) surukle = -1; else { kap.setPointerCapture(e.pointerId); kose[surukle] = q; ciz(); } });
-      kap.addEventListener('pointermove', e => { if (surukle < 0) return; kose[surukle] = nokta(e); ciz(); });
-      kap.addEventListener('pointerup', () => { surukle = -1; });
-      const ekle = q => {
-        q = T.sirala(q); const uz = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-        let gw = (uz(q[0], q[1]) + uz(q[3], q[2])) / 2, gh = (uz(q[0], q[3]) + uz(q[1], q[2])) / 2; const s = Math.min(1, 1600 / Math.max(gw, gh)); gw = Math.round(gw * s); gh = Math.round(gh * s);
-        const kaynak = cx.getImageData(0, 0, W, Hh).data, out = T.filtre(T.duzelt(kaynak, W, Hh, q, gw, gh), gw, gh, tFiltre);
-        const oc = document.createElement('canvas'); oc.width = gw; oc.height = gh; oc.getContext('2d').putImageData(new ImageData(out, gw, gh), 0, 0);
-        tSayfalar.push({url: oc.toDataURL('image/jpeg', .85), w: gw, h: gh}); kapat(); bitti(); Reklam.islem();
-      };
-      p.querySelector('#tEkle').onclick = () => { toast('Sayfa hazırlanıyor…'); setTimeout(() => ekle(kose), 30); };
-      p.querySelector('#tTum').onclick = () => { toast('Sayfa hazırlanıyor…'); setTimeout(() => ekle([[0, 0], [W, 0], [W, Hh], [0, Hh]]), 30); };
-      p.querySelector('#tVaz').onclick = () => { kapat(); bitti(); };
-      p.onclick = null;
-    });
-  });
-}
-async function pdfIndir(ad){
-  const bayt = u => { const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
-  const pdf = T.pdfYap(tSayfalar.map(s => ({jpeg: bayt(s.url), w: s.w, h: s.h})));
-  const dosya = new File([pdf], ad + '.pdf', {type: 'application/pdf'});
-  if (window.EMNative && window.EMNative.call){
-    try { let s = ''; for (let i = 0; i < pdf.length; i += 32768) s += String.fromCharCode(...pdf.subarray(i, i + 32768)); await window.EMNative.call({action: 'shareFile', name: dosya.name, mime: 'application/pdf', base64: btoa(s)}); return; } catch(e){}
-  }
-  try { if (navigator.canShare && navigator.canShare({files: [dosya]})){ await navigator.share({files: [dosya], title: dosya.name}); return; } } catch(e){ if (e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(dosya); a.download = dosya.name; document.body.appendChild(a); a.click(); a.remove(); toast('PDF indirildi');
-}
+// Belge tarama: seri çekim, kalıcı taslak, tek/ayrı/gruplu PDF, arşiv (taramaui.mjs)
+const TRM = TRMU.kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler: async () => (await SNT.santiyeListesi()).map(x => ({id: x.id, ad: x.ad}))});
+function taramaEkrani(){ return TRM.ekranAc(); }
 
 /* ---------- Projeler (DWG/DXF görüntüleyici, proje.mjs) ---------- */
 const PR = PRJ.kur({ekran, toast, perde, kacis, sayi, depo, hesapAc, Reklam, yazdir, geri: () => git(aktifSekme), Paket,
@@ -686,7 +628,7 @@ function ayarEkrani(){
       try { const Y = await import('./yedek.mjs'), v = await Y.ac(await f.text(), $('#ykS').value);
         perde(`<h2>Yedek geri yüklensin mi?</h2><p class="alt-baslik">${new Date(v.zaman).toLocaleString('tr-TR')} tarihli yedek. Aynı kayıtlar yedektekiyle değiştirilir, yedekte olmayan yeni kayıtların korunur.</p><div class="yanyana"><button class="dugme" id="gyE">Geri yükle</button><button class="dugme ikincil" id="gyV">Vazgeç</button></div>`, (p, kapat) => {
           p.querySelector('#gyV').onclick = kapat;
-          p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { const r = await Y.yaz(v, {hazirla: [() => import('./finans.mjs').then(m => m.vtHazir()), () => import('./santiye.mjs').then(m => m.vtHazir()), () => import('./proje.mjs').then(m => m.vtHazir())]}); if (r.atlanan.length){ d.textContent = `Geri yüklendi; şu bölümler yüklenemedi: ${r.atlanan.join(', ')}. Bu yedeği silme.`; toast('Yedek kısmen geri yüklendi'); setTimeout(() => location.reload(), 4000); } else { toast(`Yedek geri yüklendi (${r.kayit} kayıt${r.korunan ? ', ' + r.korunan + ' daha yeni kayıt korundu' : ''})`); setTimeout(() => location.reload(), 1500); } } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
+          p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { const r = await Y.yaz(v, {hazirla: [() => import('./finans.mjs').then(m => m.vtHazir()), () => import('./santiye.mjs').then(m => m.vtHazir()), () => import('./proje.mjs').then(m => m.vtHazir()), () => import('./taramaui.mjs').then(m => m.vtHazir())]}); if (r.atlanan.length){ d.textContent = `Geri yüklendi; şu bölümler yüklenemedi: ${r.atlanan.join(', ')}. Bu yedeği silme.`; toast('Yedek kısmen geri yüklendi'); setTimeout(() => location.reload(), 4000); } else { toast(`Yedek geri yüklendi (${r.kayit} kayıt${r.korunan ? ', ' + r.korunan + ' daha yeni kayıt korundu' : ''})`); setTimeout(() => location.reload(), 1500); } } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
       catch(e){ d.textContent = e.message || 'Dosya okunamadı'; } };
     i.click(); };
   $('#prT').onclick = () => promoUygula($('#prK').value);
