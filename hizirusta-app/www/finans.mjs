@@ -333,3 +333,5 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
   }
   return {hakedisAktar, ana, ac: id => { const a = ARAC.find(x => x[0] === id); if (a[4] && !Paket.aktif) return kilit(a[2]); ({kdv, maas, hakedis, cari, cek, karzarar, sozlesme})[id](); }};
 }
+
+export const vtHazir = () => VT.ac(); // yedekten geri yüklemeden önce veritabanını uygulamanın şemasıyla oluşturur

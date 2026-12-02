@@ -305,7 +305,7 @@ export function kur(o){
     }
     const hazir = (await VT.liste()).filter(q => ids.includes(q.id) && q.tur !== 'pdf' && q.tur !== 'ham');
     const cizimler = [];
-    for (const q of hazir){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({id: q.id, ad: q.ad, d: v.d}); }
+    for (const q of hazir){ const v = await VT.veri(q.id); if (v && v.d) cizimler.push({id: q.id, ad: q.ad, d: v.d, kal: v.kal || 1}); }
     return {cizimler, eksik: tum.length - cizimler.length};
   }
   async function kesifAc(ids, baslik){
@@ -773,3 +773,5 @@ const IKON = {
   a_ok: s('<path d="M5 19L19 5M10 5h9v9"/>'), a_bulut: s('<path d="M7 18a4 4 0 0 1-.5-8A5 5 0 0 1 16 8a4 4 0 0 1 1 8z"/>'), a_sil: s('<path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="M6 12l7 7"/>'),
   a_cizgi: s('<path d="M4 20L20 4"/>'), a_dikdortgen: s('<rect x="3" y="6" width="18" height="12" rx="1"/>'), a_daire: s('<circle cx="12" cy="12" r="8"/>'), a_boyut: s('<path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/>')
 };
+
+export const vtHazir = () => VT.ac(); // yedekten geri yüklemeden önce veritabanını uygulamanın şemasıyla oluşturur

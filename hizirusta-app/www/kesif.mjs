@@ -18,8 +18,8 @@ function metre(d){
 /** Bir ya da birden çok çizimin metrajını çıkarır. */
 export function metraj(cizimler){
   const blok = new Map(), uz = new Map(), al = new Map();
-  for (const {d} of cizimler){
-    const m = metre(d);
+  for (const {d, kal} of cizimler){
+    const m = metre(d) * (+kal > 0 ? +kal : 1); // görüntüleyicide yapılan ölçek düzeltmesi keşfe de uygulanır
     for (const s of d.sayim || []){ const x = blok.get(s.ad) || {ad: s.ad, n: 0, k: new Set()}; x.n += s.n; x.k.add(s.k); blok.set(s.ad, x); }
     for (const c of d.cizgiler){
       if (c.merkez) continue;

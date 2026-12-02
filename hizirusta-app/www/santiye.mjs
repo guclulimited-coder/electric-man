@@ -428,3 +428,5 @@ export async function ozet(s){
 
   return {ilerleme: Math.round(ILR.genel(s)), eksik: K.filter(k => k.tur === 'eksik' && !k.tamam).length, personel: r ? (+r.usta || 0) + (+r.kalfa || 0) + (+r.isci || 0) : '—'};
 }
+
+export const vtHazir = () => VT.ac(); // yedekten geri yüklemeden önce veritabanını uygulamanın şemasıyla oluşturur

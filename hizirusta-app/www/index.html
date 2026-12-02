@@ -679,7 +679,7 @@ function ayarEkrani(){
       try { const Y = await import('./yedek.mjs'), v = await Y.ac(await f.text(), $('#ykS').value);
         perde(`<h2>Yedek geri yüklensin mi?</h2><p class="alt-baslik">${new Date(v.zaman).toLocaleString('tr-TR')} tarihli yedek. Aynı kayıtlar yedektekiyle değiştirilir, yedekte olmayan yeni kayıtların korunur.</p><div class="yanyana"><button class="dugme" id="gyE">Geri yükle</button><button class="dugme ikincil" id="gyV">Vazgeç</button></div>`, (p, kapat) => {
           p.querySelector('#gyV').onclick = kapat;
-          p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { await Y.yaz(v); toast('Yedek geri yüklendi'); setTimeout(() => location.reload(), 600); } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
+          p.querySelector('#gyE').onclick = async () => { kapat(); d.textContent = 'Geri yükleniyor…'; try { const r = await Y.yaz(v, {hazirla: [() => import('./finans.mjs').then(m => m.vtHazir()), () => import('./santiye.mjs').then(m => m.vtHazir()), () => import('./proje.mjs').then(m => m.vtHazir())]}); if (r.atlanan.length){ d.textContent = `Geri yüklendi; şu bölümler yüklenemedi: ${r.atlanan.join(', ')}. Bu yedeği silme.`; toast('Yedek kısmen geri yüklendi'); setTimeout(() => location.reload(), 4000); } else { toast(`Yedek geri yüklendi (${r.kayit} kayıt${r.korunan ? ', ' + r.korunan + ' daha yeni kayıt korundu' : ''})`); setTimeout(() => location.reload(), 1500); } } catch(e){ d.textContent = 'Geri yüklenemedi: ' + (e.message || e); } }; }); }
       catch(e){ d.textContent = e.message || 'Dosya okunamadı'; } };
     i.click(); };
   $('#prT').onclick = () => promoUygula($('#prK').value);
