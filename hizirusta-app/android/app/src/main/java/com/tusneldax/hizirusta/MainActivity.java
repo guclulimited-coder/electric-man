@@ -421,6 +421,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onDestroy() {
         stopMag();
+        try { if (telsiz != null) telsiz.durdur(); } catch (Exception ignored) {} // mikrofon ve yerel ağ bağlantısı açık kalmasın
+        try { if (yerel != null) yerel.kapat(); } catch (Exception ignored) {}
         main.removeCallbacksAndMessages(null);
         if (web != null) web.destroy();
         billing.close();
