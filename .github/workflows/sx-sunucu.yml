@@ -7,7 +7,7 @@ on:
         default: false
         description: 'ACİL: Mühendis önizleme/doğruluk kapısını atla (yalnız depo sahibi, main üzerinde elle)'
   push:
-    branches: [main]
+    branches: [main, sx-onizleme-deneme]
     paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', 'hizirusta-app/www/destek.*', 'hizirusta-app/tests/destek*.test.mjs', '.github/workflows/sx-sunucu.yml']
   pull_request:
     branches: [main]
@@ -59,7 +59,7 @@ jobs:
   # Yalnız depo sahibinin main üzerinde elle seçtiği doğrulanmış acil istisna bu adımı atlar.
   onizleme:
     needs: [sina, yayin_yetkisi]
-    if: ${{ github.ref == 'refs/heads/main' && needs.sina.result == 'success' && needs.yayin_yetkisi.result == 'success' && needs.yayin_yetkisi.outputs.yayin_izinli == 'true' && needs.yayin_yetkisi.outputs.acil_gecis != 'true' }}
+    if: ${{ (github.ref == 'refs/heads/sx-onizleme-deneme' && always() && needs.sina.result == 'success') || (github.ref == 'refs/heads/main' && needs.sina.result == 'success' && needs.yayin_yetkisi.result == 'success' && needs.yayin_yetkisi.outputs.yayin_izinli == 'true' && needs.yayin_yetkisi.outputs.acil_gecis != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
