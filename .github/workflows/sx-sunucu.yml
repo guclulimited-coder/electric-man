@@ -53,16 +53,6 @@ jobs:
           printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48 | tr -d "\n" | wrangler secret put IHALE_ANAHTAR -c wrangler.onizleme.toml >/dev/null
           printf %s "$CANLI" | wrangler secret put CLAUDE_VEKIL -c wrangler.onizleme.toml >/dev/null
           sleep 10; curl -sf "$URL/saglik"; echo
-      - name: Mühendis doğruluk ve güvenlik testi (100 soru, kritikler 3 kez)
-        working-directory: santiyex-sunucu
-        run: |
-          set -o pipefail
-          export IHALE_ANAHTAR=$(printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48)
-          node yz-test.mjs "$ONIZLEME" "$CANLI" 2>&1 | tee yztest.log
-          K=${PIPESTATUS[0]}
-          grep -E '^(KALDI|KRİTİK|SİSTEM)' yztest.log | cut -c1-480 | while IFS= read -r l; do echo "::warning::$l"; done
-          tail -3 yztest.log | while IFS= read -r l; do [ -n "$l" ] && echo "::notice::$l"; done
-          exit $K
       - name: Destek bölümü gerçek modelle (yazılı soru ve fotoğraf)
         run: |
           set -euo pipefail
@@ -80,6 +70,16 @@ jobs:
             echo "$f: HTTP $K"; head -c 600 "$f.cevap"; echo
             python3 -c "import json,sys; c=json.load(open('$f.cevap')); assert c.get('destek') and len(c.get('metin',''))>20, c" || { [ "$f" = d2 ] && grep -q DESTEK_GORSEL "$f.cevap" && echo "::warning::Görsel destek modeli önizlemede kullanılamadı"; } || exit 1
           done
+      - name: Mühendis doğruluk ve güvenlik testi (100 soru, kritikler 3 kez)
+        working-directory: santiyex-sunucu
+        run: |
+          set -o pipefail
+          export IHALE_ANAHTAR=$(printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48)
+          node yz-test.mjs "$ONIZLEME" "$CANLI" 2>&1 | tee yztest.log
+          K=${PIPESTATUS[0]}
+          grep -E '^(KALDI|KRİTİK|SİSTEM)' yztest.log | cut -c1-480 | while IFS= read -r l; do echo "::warning::$l"; done
+          tail -3 yztest.log | while IFS= read -r l; do [ -n "$l" ] && echo "::notice::$l"; done
+          exit $K
       - name: Test raporu
         if: always()
         uses: actions/upload-artifact@v4

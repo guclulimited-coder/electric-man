@@ -252,11 +252,27 @@ export function kur(o){
     for (let i = 1; i <= N; i++){ durum(`Sayfa ${i}/${N} hazırlanıyor`, i / N); const c = await sayfaResmi(pdf, i, 1.6); parca.push(`<img class="sayfa" src="${c.toDataURL('image/jpeg', .9)}">`); }
     return parca.join('');
   }
+  // Dışarıdan gelen belgeden üretilen HTML uygulamaya konmadan temizlenir (mammoth/SheetJS içeriği temizlemez):
+  // yalnız izinli etiket ve öznitelikler kalır; betik, olay öznitelikleri, javascript: bağlantıları, iframe/form vb. atılır.
+  const IZINLI = new Set(['P','BR','B','STRONG','I','EM','U','S','SUB','SUP','H1','H2','H3','H4','H5','H6','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION','COLGROUP','COL','SPAN','DIV','IMG','A','BLOCKQUOTE','PRE','CODE','HR']);
+  const OZNITELIK = new Set(['colspan','rowspan','alt','title','href','src','id']);
+  function htmlTemizle(html){
+    const d = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html');
+    const gez = el => { for (const c of [...el.children]){
+      if (!IZINLI.has(c.tagName)){ if (['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','FORM','INPUT','BUTTON','TEXTAREA','SELECT','LINK','META','BASE','SVG','MATH','TEMPLATE','NOSCRIPT','FRAME','FRAMESET','AUDIO','VIDEO','SOURCE'].includes(c.tagName)) { c.remove(); continue; } gez(c); c.replaceWith(...c.childNodes); continue; }
+      for (const a of [...c.attributes]){ const n = a.name.toLowerCase(), v = a.value.trim();
+        if (!OZNITELIK.has(n)) c.removeAttribute(a.name);
+        else if (n === 'href' && !/^(https?:|mailto:|#)/i.test(v)) c.removeAttribute(a.name);
+        else if (n === 'src' && !/^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i.test(v)) c.removeAttribute(a.name); }
+      if (c.tagName === 'A'){ c.setAttribute('rel', 'noopener noreferrer'); c.setAttribute('target', '_blank'); }
+      gez(c); } };
+    gez(d.body); return d.body.innerHTML;
+  }
   async function dosyaHtml(f, durum){
     const u = uzanti(f.name), veri = await blobBayt(f);
     if (u === 'pdf') return pdfBaskiHtml(veri, durum);
-    if (u === 'docx'){ const m = await MAMMOTH(); return (await m.convertToHtml({arrayBuffer: veri.buffer})).value; }
-    if (['xlsx', 'xls', 'csv', 'ods'].includes(u)){ const X = await XLSX(), wb = X.read(veri, {type: 'array'}); return wb.SheetNames.map(n => `<h3>${kacis(n)}</h3>` + X.utils.sheet_to_html(wb.Sheets[n], {header: '', footer: ''}).replace(/<\/?(html|head|body|meta)[^>]*>/gi, '')).join('<div style="page-break-after:always"></div>'); }
+    if (u === 'docx'){ const m = await MAMMOTH(); return htmlTemizle((await m.convertToHtml({arrayBuffer: veri.buffer})).value); }
+    if (['xlsx', 'xls', 'csv', 'ods'].includes(u)){ const X = await XLSX(), wb = X.read(veri, {type: 'array'}); return wb.SheetNames.map(n => `<h3>${kacis(n)}</h3>` + htmlTemizle(X.utils.sheet_to_html(wb.Sheets[n], {header: '', footer: ''}).replace(/<\/?(html|head|body|meta)[^>]*>/gi, ''))).join('<div style="page-break-after:always"></div>'); }
     if (u === 'txt') return `<pre style="white-space:pre-wrap;font:11pt/1.4 monospace">${kacis(new TextDecoder().decode(veri))}</pre>`;
     if (f.type.startsWith('image/')){ const c = await resimTuval(f); return `<img class="sayfa" src="${c.toDataURL('image/jpeg', .92)}">`; }
     throw hata('Bu dosya türü desteklenmiyor');
