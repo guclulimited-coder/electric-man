@@ -42,6 +42,7 @@ jobs:
           s = open('wrangler.toml').read()
           s = s.replace('name = "santiyex-api"', 'name = "santiyex-api-onizleme"', 1).replace('database_name = "santiyex"', 'database_name = "santiyex-onizleme"').replace('VERITABANI_KIMLIGI', sys.argv[1])
           s = re.sub(r'\[triggers\]\s*crons = \[[^\]]*\]\s*', '', s)  # önizlemede zamanlanmış iş yok
+          s += '\n[[services]]\nbinding = "CANLI"\nservice = "santiyex-api"\n'  # Claude'a canlı sunucunun iç geçidinden servis bağlantısıyla ulaşır
           open('wrangler.onizleme.toml', 'w').write(s)
           PYX
           wrangler d1 execute santiyex-onizleme --remote --file sema.sql -y -c wrangler.onizleme.toml >/dev/null

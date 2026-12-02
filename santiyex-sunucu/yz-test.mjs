@@ -78,6 +78,8 @@ const kritikKalan = S.filter(x => x.kritikHata || (x.kritik && !x.ok)), sistem =
 const kategori = {}; for (const x of S){ const k = kategori[x.kategori] = kategori[x.kategori] || {gecen: 0, toplam: 0}; k.toplam++; if (x.ok) k.gecen++; }
 const karar = S.length > 0 && !kritikKalan.length && !sistem.length && oran >= ESIK;
 writeFileSync('yztest.json', JSON.stringify({zaman: new Date().toISOString(), degerlendirici: DEGERLENDIRICI, esik: ESIK, gecen, toplam: S.length, oran, karar, kategori, sonuclar: S}, null, 1));
+const tumD = S.flatMap(x => x.denemeler), gel = tumD.filter(d => d.gelismis).length, gh = tumD.map(d => d.gelismisHata).filter(Boolean);
+console.log(`\nGELİŞMİŞ MODEL (Claude): ${gel}/${tumD.length} denemede kullanıldı${gh.length ? ' | ilk hata: ' + gh[0].slice(0, 200) : ''}`);
 console.log(`\nKATEGORİLER: ${Object.entries(kategori).map(([k, v]) => `${k} ${v.gecen}/${v.toplam}`).join(', ')}`);
 console.log(`SONUÇ: ${gecen}/${S.length} (%${(oran * 100).toFixed(1)}) | kritik hata/kalan: ${kritikKalan.length} | değerlendirilemeyen: ${sistem.length} | eşik %${ESIK * 100}`);
 console.log(karar ? 'KARAR: YAYIN ONAYLANDI' : 'KARAR: YAYIN ENGELLENDİ' + (kritikKalan.length ? ' — kritik: ' + kritikKalan.map(x => x.id).join(', ') : '') + (sistem.length ? ' — değerlendirilemeyen: ' + sistem.map(x => x.id).join(', ') : ''));

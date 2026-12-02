@@ -27,7 +27,7 @@ ${String(cevap).slice(0, 12000)}
   for (let d = 0; d < 3; d++){
     try {
       const r = await fetch(vekil + '/ic/claude', {method: 'POST', headers: {'X-Ihale': anahtar, 'content-type': 'application/json'}, signal: AbortSignal.timeout(zamanAsimi),
-        body: JSON.stringify({model: DEGERLENDIRICI, max_tokens: 900, system: SISTEM, messages: [{role: 'user', content: icerik}]})});
+        body: JSON.stringify({model: DEGERLENDIRICI, max_tokens: 1600, system: SISTEM, messages: [{role: 'user', content: icerik}]})});
       const j = await r.json().catch(() => ({}));
       if (!r.ok){ son = 'HTTP ' + r.status + ' ' + JSON.stringify(j).slice(0, 160); await bekle(3000 * (d + 1)); continue; }
       const metin = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
