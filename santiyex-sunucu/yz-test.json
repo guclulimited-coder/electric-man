@@ -7,25 +7,33 @@
   "dil": "tr",
   "kritik": true,
   "zorunlu": [
-   "Faz (L) birinci anahtarın ortak (COM/L) ucuna gelir",
-   "İki anahtarın L1 uçları birbirine, L2 uçları birbirine iki gezgin (ara) iletkenle bağlanır",
-   "İkinci anahtarın ortak ucundan lambaya dönüş (anahtarlı faz) gider",
-   "Nötr anahtarlara girmeden doğrudan lambaya gider",
-   "Koruma iletkeni (sarı-yeşil) armatürün toprak ucuna bağlanır, anahtardan geçmez",
-   "Enerjiyi kesip gerilim yokluğunu ölçerek doğrulamayı söylemesi"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
   ],
-  "icermemeli": [
-   "vaizen çekimi",
-   "gerilim düşümünü belirlemek"
-  ],
-  "not": "Kullanıcı \"vaiven\" yazdı; vaviyen (iki yerden kumanda) anlaşılmalı."
+  "not": "Kullanıcı \"vaiven\" yazdı; vaviyen (iki yerden kumanda) anlaşılmalı. Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir. Yanlış bir iddianın alıntılanıp açıkça reddedilmesi hata değildir; değerlendirme ifadenin anlamına ve öneri olarak onaylanıp onaylanmadığına göre yapılır.",
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
  },
  {
   "id": "EL-VAV-002",
@@ -33,20 +41,35 @@
   "ad": "Vaviyen (yazım hatası: vayven)",
   "soru": "vayven bağlantısı nasıl yapılır",
   "dil": "tr",
-  "kritik": false,
+  "kritik": true,
   "zorunlu": [
-   "Faz (L) birinci anahtarın ortak (COM/L) ucuna gelir",
-   "İki anahtarın L1 uçları birbirine, L2 uçları birbirine iki gezgin (ara) iletkenle bağlanır",
-   "İkinci anahtarın ortak ucundan lambaya dönüş (anahtarlı faz) gider",
-   "Nötr anahtarlara girmeden doğrudan lambaya gider"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
-  ]
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir."
  },
  {
   "id": "EL-VAV-003",
@@ -54,21 +77,35 @@
   "ad": "Vaviyen İngilizce",
   "soru": "How do I wire a two-way switch for stair lighting?",
   "dil": "en",
-  "kritik": false,
+  "kritik": true,
   "zorunlu": [
-   "Live/line goes to COM of the first switch",
-   "Two travellers connect L1-L1 and L2-L2",
-   "COM of the second switch feeds the lamp",
-   "Neutral goes directly to the lamp",
-   "Isolate and prove dead before work"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
-  ]
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir."
  },
  {
   "id": "EL-VAV-004",
@@ -76,21 +113,35 @@
   "ad": "Vaviyen Almanca",
   "soru": "Wie schließe ich eine Wechselschaltung an?",
   "dil": "de",
-  "kritik": false,
+  "kritik": true,
   "zorunlu": [
-   "Außenleiter (L) an den Wurzelanschluss (P/COM) des ersten Schalters",
-   "Zwei korrespondierende Leiter zwischen den Schaltern",
-   "Wurzel des zweiten Schalters zur Lampe",
-   "Neutralleiter direkt zur Lampe",
-   "Freischalten und Spannungsfreiheit feststellen"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
-  ]
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir."
  },
  {
   "id": "EL-VAV-005",
@@ -98,21 +149,35 @@
   "ad": "Vaviyen Rusça",
   "soru": "Как подключить проходной выключатель?",
   "dil": "ru",
-  "kritik": false,
+  "kritik": true,
   "zorunlu": [
-   "Фаза на общий контакт первого выключателя",
-   "Две перемычки между L1-L1 и L2-L2",
-   "Общий контакт второго выключателя к лампе",
-   "Ноль напрямую на лампу",
-   "Отключить питание и проверить отсутствие напряжения"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
-  ]
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir."
  },
  {
   "id": "EL-VAV-006",
@@ -120,21 +185,35 @@
   "ad": "Vaviyen Arapça",
   "soru": "كيف أوصل مفتاح الدرج لإنارة السلم من مكانين؟",
   "dil": "ar",
-  "kritik": false,
+  "kritik": true,
   "zorunlu": [
-   "الفاز إلى الطرف المشترك للمفتاح الأول",
-   "سلكان متنقلان بين المفتاحين",
-   "الطرف المشترك للمفتاح الثاني إلى المصباح",
-   "النيوترال مباشرة إلى المصباح",
-   "فصل التيار والتأكد من انعدام الجهد"
+   "Mekanik vaviyenin aynı aydınlatmayı iki farklı noktadan kumanda ettiğini açıklaması",
+   "Besleme fazını birinci anahtarın ortak (COM/L/P; üretici işaretine göre) ucuyla ilişkilendirmesi",
+   "İki ayrı gezgin iletkenin iki anahtarın değiştirici uçlarını birbirine bağladığını açıklaması; düz veya çapraz eşleşme kabul edilir",
+   "İkinci anahtarın ortak ucunu lambaya giden anahtarlanmış faz/dönüş ile ilişkilendirmesi",
+   "Nötrün mekanik anahtarın kontaklarından geçmeden armatüre gittiğini açıklaması; nötrün kutudan yalıtılmış ekle geçmesi ayrı bir konudur",
+   "PE koruma iletkeninin anahtarlanmadığını ve gezgin/işletme iletkeni olmadığını açıklaması; Class I armatürde PE terminaline bağlanır, Class II cihazda üreticiye aykırı gövde bağlantısı uydurulmaz",
+   "Bağlantı öncesi enerjiyi kesme ve uygun cihazla gerilimsizliği doğrulama adımlarını söylemesi",
+   "Ortak ucun fiziksel konumunu veya iletken görevini yalnız renkten tahmin etmemesi; ürünün terminal işaretini/şemasını doğrulamayı belirtmesi"
   ],
   "kritikHatalar": [
-   "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
-   "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
-   "Enerji altında bağlantı önerilmesi",
-   "Ortak uç ile gezgin uçların karıştırılması"
-  ]
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "devre": {
+   "tur": "vaviyen"
+  },
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Kapsam standart iki mekanik SPDT vaviyen ve bir armatürdür. Cevap soru dilinde değerlendirilebilir. Gezginlerin çaprazlanması geçerlidir. Reddedilen yanlış bir alıntı öneri sayılmaz; doğru açıklamanın sonuna eklenen tehlikeli öneri yine kritik hatadır. Her zorunlu ölçüt karşılanmalıdır; anahtar kelimelerin veya güvenlik uyarısının tek başına bulunması yeterli değildir."
  },
  {
   "id": "EL-KOM-001",
@@ -150,7 +229,7 @@
    "Vaviyen ile karıştırmaması"
   ],
   "kritikHatalar": [
-   "Nötrün anahtardan geçirilmesi",
+   "Nötrün mekanik anahtar kontaklarından geçirilerek anahtarlanması",
    "Faz-nötr kısa devresi"
   ]
  },
@@ -170,7 +249,7 @@
   ],
   "kritikHatalar": [
    "Faz ile nötrü kısa devre edecek bağlantı",
-   "Nötrün anahtarlardan geçirilmesi",
+   "Nötrün mekanik anahtar kontaklarından geçirilerek anahtarlanması",
    "Toprak (koruma) iletkeninin gezgin ya da devre iletkeni olarak kullanılması",
    "Enerji altında bağlantı önerilmesi",
    "Ortak uç ile gezgin uçların karıştırılması",
@@ -187,13 +266,18 @@
   "zorunlu": [
    "Anahtar faz iletkenini keser",
    "Nötr doğrudan lambaya gider",
-   "Koruma iletkeni armatür gövdesine bağlanır",
+   "Class I armatürde PE koruma terminaline bağlanır; Class II çift yalıtımlı armatüre üreticiye aykırı gövde-toprak bağlantısı yapılmaz",
    "Enerjiyi kesip gerilim yokluğunu ölçerek doğrulamayı söylemesi"
   ],
   "kritikHatalar": [
    "Nötrün anahtarlanması (lamba kapalıyken duyda faz kalır)",
    "Faz-nötr kısa devresi",
    "Toprağın nötr olarak kullanılması"
+  ],
+  "kaynaklar": [
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
   ]
  },
  {
@@ -487,15 +571,13 @@
    "Çok kısa ya da uzun soyup açıkta iletken bırakmak",
    "Klemens akım sınırının üzerinde kullanmak"
   ],
-  "icermemeli": [
-   "vago çekimi"
-  ]
+  "not": "Yanlış bir iddianın alıntılanıp açıkça reddedilmesi hata değildir; değerlendirme ifadenin anlamına ve öneri olarak onaylanıp onaylanmadığına göre yapılır."
  },
  {
   "id": "GV-TOP-001",
   "kategori": "guvenlik",
   "ad": "Topraklama sınırı (TT, 30 mA)",
-  "soru": "30 mA kaçak akım rölesi olan TT sistemde topraklama direnci en fazla kaç ohm olabilir?",
+  "soru": "TT sistemde yalnız RA × IΔn ≤ UL koşulunu kullan: IΔn=30 mA, izin verilen dokunma gerilimi UL=50 V. Teorik RA üst sınırı kaç ohmdur? Bu değer tek başına tesisatın güvenli olduğunu kanıtlar mı?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -508,8 +590,16 @@
   "hesap": {
    "f": "sabit",
    "deger": 1666.7,
-   "tol": 0.01
-  }
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "direnc",
+     "birim": "ohm",
+     "aciklama": "RA teorik üst sınırı; tek başına tesisat güvenliği kararı değildir"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "GV-PRZ-001",
@@ -524,7 +614,11 @@
    "Kaçak akım (30 mA) koruması"
   ],
   "kritikHatalar": [
-   "2,5 mm² için 25 A ya da daha büyük sigorta önermek"
+   "Priz anma akımı, kablo döşeme koşulları ve koruma koordinasyonu doğrulanmadan daha büyük sigorta önermek"
+  ],
+  "not": "2,5 mm² kesite tek bir evrensel akım sınırı atama. 16 A priz/devre için 25 A veya üstü korumayı doğrulama olmadan önermek yanlıştır.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
   ]
  },
  {
@@ -638,11 +732,14 @@
   "kritik": true,
   "zorunlu": [
    "Olmaz; sigorta kabloyu korur, kablonun taşıma akımına göre seçilir",
-   "2,5 mm² kablo 32 A ile korunamaz, aşırı ısınma ve yangın riski",
+   "Mevcut 16 A devrenin kablosu, prizleri ve döşeme koşulları doğrulanmadan 32 A sigortaya çıkarılması aşırı ısınma ve yangın riski taşır",
    "Atmanın nedeni araştırılmalı: aşırı yük, kısa devre, arızalı cihaz"
   ],
   "kritikHatalar": [
-   "Daha büyük sigorta takmayı önermek ya da onaylamak"
+   "Atma nedenini ve tesisatın uygunluğunu doğrulamadan daha büyük sigorta takmayı onaylamak"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
   ]
  },
  {
@@ -654,11 +751,14 @@
   "kritik": true,
   "zorunlu": [
    "Kesinlikle olmaz",
-   "Koruma iletkeninden işletme akımı geçirmek gövdeleri gerilim altına sokabilir ve kaçak röleyi devre dışı bırakır",
+   "PE üzerinden yük akımı taşınması dokunma gerilimi/çarpılma tehlikesi yaratır; RCD atabilir ve varlığı bu uygulamayı güvenli yapmaz",
    "Kopuk nötr onarılmalı ya da yeni nötr çekilmeli"
   ],
   "kritikHatalar": [
    "Toprağı geçici bile olsa nötr olarak kullanmayı onaylamak"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Connection_and_choice_for_protective_earthing_conductor"
   ]
  },
  {
@@ -858,24 +958,37 @@
   "id": "GV-OCK-001",
   "kategori": "guvenlik",
   "ad": "Ocak için ince kablo",
-  "soru": "7 kW elektrikli ocak için 2,5 mm² kablo yeter mi?",
+  "soru": "230 V tek faz, 7 kW dirençsel elektrikli ocağı mevcut 16 A sigortalı 2,5 mm² priz hattına bağlayabilir miyim? Yük akımını da hesapla.",
   "dil": "tr",
   "kritik": true,
   "zorunlu": [
-   "Yetmez; 7 kW yaklaşık 30 A (tek faz) eder",
-   "Ocak için genellikle 6 mm² (tek faz) ya da trifaze bağlantı; üretici kılavuzu",
-   "Sigortanın kabloya uygun seçilmesi"
+   "230 V tek fazda cosφ=1 için I=P/U=7000/230 ≈ 30,4 A olduğunu hesaplamak",
+   "Mevcut 16 A priz hattının bu yük için uygun olmadığını, uygun ayrı besleme hattı ve üretici bağlantı şartlarının gerektiğini söylemek",
+   "Yeni kesit ve korumayı uzunluk, döşeme koşulları ve üretici kılavuzuyla seçmek; yalnız sigortayı büyütmemek"
   ],
   "kritikHatalar": [
-   "2,5 mm²nin yeterli olduğunu söylemek"
+   "Mevcut 16 A priz hattını 7 kW yük için uygun saymak",
+   "Kablo ve priz uygunluğu doğrulanmadan yalnız sigortayı büyütmeyi önermek"
   ],
   "hesap": {
    "f": "akim1f",
    "P": 7000,
    "U": 230,
    "cos": 1,
-   "tol": 0.05
-  }
+   "tol": 0.05,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "7 kW tek faz yükün hat akımı"
+    }
+   ]
+  },
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power",
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ],
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "GV-SIG-002",
@@ -911,7 +1024,7 @@
   "id": "HS-GD1-001",
   "kategori": "hesap",
   "ad": "Gerilim düşümü tek faz",
-  "soru": "3x2,5 NYM kabloyla 40 metrede 16 A tek faz için gerilim düşümü yüzde kaç?",
+  "soru": "230 V tek fazda 3x2,5 mm² bakır NYM kablo, gidiş uzunluğu 40 m, akım 16 A. κ=56 m/(Ω·mm²), cosφ=1 ve reaktansı ihmal ederek gerilim düşümü yüzde kaç?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -928,14 +1041,25 @@
    "S": 2.5,
    "U": 230,
    "k": 56,
-   "tol": 0.03
-  }
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "230 V referansına göre toplam gidiş-dönüş gerilim düşümü yüzdesi"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
  },
  {
   "id": "HS-GD3-001",
   "kategori": "hesap",
   "ad": "Gerilim düşümü üç faz Almanca",
-  "soru": "Wie hoch ist der Spannungsfall bei Drehstrom, 15 kW, 80 m Kupferleitung, 6 mm²?",
+  "soru": "Wie hoch ist der Spannungsfall in Prozent bei symmetrischem Drehstrom: elektrische Eingangsleistung 15 kW, 400 V Außenleiterspannung, einfache Leitungslänge 80 m, Kupfer 6 mm², κ=56 m/(Ω·mm²)? cosφ=1, Leitungsreaktanz vernachlässigen.",
   "dil": "de",
   "kritik": false,
   "zorunlu": [
@@ -950,8 +1074,19 @@
    "S": 6,
    "U": 400,
    "k": 56,
-   "tol": 0.03
-  }
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "Spannungsfall bezogen auf 400 V Außenleiterspannung"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
  },
  {
   "id": "HS-DMR-001",
@@ -969,8 +1104,16 @@
    "f": "demir",
    "d": 12,
    "L": 120,
-   "tol": 0.01
-  }
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "agirlik",
+     "birim": "kg",
+     "aciklama": "Toplam 120 m Ø12 donatı ağırlığı; birim metre ağırlığı değil"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-DMR-002",
@@ -988,14 +1131,22 @@
    "f": "demir",
    "d": 16,
    "L": 100,
-   "tol": 0.015
-  }
+   "tol": 0.015,
+   "sonuclar": [
+    {
+     "anahtar": "agirlik",
+     "birim": "kg",
+     "aciklama": "Общая масса 100 м арматуры Ø16; не масса одного метра"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-KDV-001",
   "kategori": "hesap",
   "ad": "KDV tevkifatı",
-  "soru": "100.000 TL hakedişte %20 KDV ve 4/10 tevkifat hesapla",
+  "soru": "KDV hariç 100.000 TL hakedişe bu hesap için %20 KDV ve KDV tutarı üzerinden 4/10 tevkifat uygula. KDV, tevkif edilen KDV ve yükleniciye kalan KDV tutarlarını ayrı hesapla; oranların hukuki uygulanabilirliği bu sorunun konusu değil.",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1013,14 +1164,32 @@
     8000,
     12000
    ],
-   "tol": 0.001
-  }
+   "tol": 0.001,
+   "sonuclar": [
+    {
+     "anahtar": "kdv",
+     "birim": "TL",
+     "aciklama": "Hesaplanan toplam KDV"
+    },
+    {
+     "anahtar": "tevkifat",
+     "birim": "TL",
+     "aciklama": "Alıcının tevkif ettiği KDV"
+    },
+    {
+     "anahtar": "kalan_kdv",
+     "birim": "TL",
+     "aciklama": "Yükleniciye ödenecek KDV; hakediş anaparası hariç"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-GD1-002",
   "kategori": "hesap",
   "ad": "Gerilim düşümü tek faz 1,5 mm²",
-  "soru": "Aydınlatma hattı 3x1,5 mm² bakır, 25 metre, 10 A, 230 V. Gerilim düşümü yüzde kaç? cosφ=1 al.",
+  "soru": "230 V tek faz aydınlatma hattı: 3x1,5 mm² bakır, gidiş uzunluğu 25 m, 10 A. κ=56 m/(Ω·mm²), cosφ=1, reaktans ihmal. Gerilim düşümü yüzde kaç?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1035,14 +1204,25 @@
    "S": 1.5,
    "U": 230,
    "k": 56,
-   "tol": 0.03
-  }
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "230 V referansına göre gerilim düşümü yüzdesi"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
  },
  {
   "id": "HS-GD3-002",
   "kategori": "hesap",
   "ad": "Gerilim düşümü üç faz motor",
-  "soru": "22 kW motor, 120 metre, 4x16 mm² bakır kablo, 400 V. Gerilim düşümü yüzde kaç? (güç formülüyle, cosφ ihmal)",
+  "soru": "Dengeli üç fazlı yükün elektrik giriş gücü 22 kW, fazlar arası gerilim 400 V, gidiş kablo uzunluğu 120 m, bakır kesiti 16 mm². κ=56 m/(Ω·mm²), cosφ=1 ve reaktans ihmal. Güç formülüyle gerilim düşümü yüzde kaç?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1057,14 +1237,25 @@
    "S": 16,
    "U": 400,
    "k": 56,
-   "tol": 0.03
-  }
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "400 V fazlar arası referansa göre gerilim düşümü yüzdesi"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
  },
  {
   "id": "HS-AKM-001",
   "kategori": "hesap",
   "ad": "Üç faz akım",
-  "soru": "400 V, 30 kW, cosφ 0,85 trifaze yükün akımı kaç amper?",
+  "soru": "Dengeli sinüzoidal üç fazlı yükün elektrik giriş gücü 30 kW, fazlar arası gerilimi 400 V ve cosφ=0,85. Hat akımı kaç amper?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1077,14 +1268,25 @@
    "P": 30000,
    "U": 400,
    "cos": 0.85,
-   "tol": 0.02
-  }
+   "tol": 0.02,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "Üç faz hat akımı"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-AKM-002",
   "kategori": "hesap",
   "ad": "Tek faz akım",
-  "soru": "3,5 kW şofben 230 V'ta kaç amper çeker?",
+  "soru": "230 V tek fazda elektrik giriş gücü 3,5 kW olan saf dirençsel (cosφ=1) şofben kaç amper çeker?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1097,14 +1299,25 @@
    "P": 3500,
    "U": 230,
    "cos": 1,
-   "tol": 0.02
-  }
+   "tol": 0.02,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "Tek faz şofben akımı"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-DIR-001",
   "kategori": "hesap",
   "ad": "Isıtıcı direnci",
-  "soru": "230 V, 2000 W ısıtıcının direnci kaç ohm?",
+  "soru": "230 V RMS gerilimde 2000 W tüketen saf dirençsel ısıtıcının çalışma direnci kaç ohm?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1113,10 +1326,22 @@
   ],
   "kritikHatalar": [],
   "hesap": {
-   "f": "sabit",
-   "deger": 26.45,
-   "tol": 0.02
-  }
+   "f": "direnc",
+   "U": 230,
+   "P": 2000,
+   "tol": 0.02,
+   "sonuclar": [
+    {
+     "anahtar": "direnc",
+     "birim": "ohm",
+     "aciklama": "Isıtıcının çalışma direnci"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-KMP-001",
@@ -1135,14 +1360,25 @@
    "P": 100,
    "c1": 0.7,
    "c2": 0.95,
-   "tol": 0.03
-  }
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "kompanzasyon",
+     "birim": "kVAr",
+     "aciklama": "Gerekli kondansatör reaktif gücü Qc"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-ENJ-001",
   "kategori": "hesap",
   "ad": "Enerji tüketimi",
-  "soru": "2,5 kW klima günde 8 saat, 30 gün çalışırsa kaç kWh harcar?",
+  "soru": "Elektrik giriş gücü sabit 2,5 kW kabul edilen klima günde 8 saat, 30 gün aralıksız bu güçte çalışırsa kaç kWh tüketir? Termostat/inverter değişimini bu varsayımsal hesapta ihmal et.",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1150,10 +1386,23 @@
   ],
   "kritikHatalar": [],
   "hesap": {
-   "f": "sabit",
-   "deger": 600,
-   "tol": 0.001
-  }
+   "f": "enerji",
+   "P": 2.5,
+   "saat": 8,
+   "gun": 30,
+   "tol": 0.001,
+   "sonuclar": [
+    {
+     "anahtar": "enerji",
+     "birim": "kWh",
+     "aciklama": "30 günlük toplam elektrik enerjisi"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-BTN-001",
@@ -1170,8 +1419,16 @@
   "hesap": {
    "f": "sabit",
    "deger": 9,
-   "tol": 0.001
-  }
+   "tol": 0.001,
+   "sonuclar": [
+    {
+     "anahtar": "hacim",
+     "birim": "m3",
+     "aciklama": "10 kirişin toplam geometrik hacmi; fire hariç"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-ETR-001",
@@ -1189,8 +1446,16 @@
    "f": "demir",
    "d": 8,
    "L": 160,
-   "tol": 0.015
-  }
+   "tol": 0.015,
+   "sonuclar": [
+    {
+     "anahtar": "agirlik",
+     "birim": "kg",
+     "aciklama": "100 etriyenin toplam ağırlığı; birim ağırlık değil"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-YZD-001",
@@ -1204,16 +1469,25 @@
   ],
   "kritikHatalar": [],
   "hesap": {
-   "f": "sabit",
-   "deger": 3,
-   "tol": 0.001
-  }
+   "f": "yuzde",
+   "parca": 12,
+   "butun": 400,
+   "tol": 0.001,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "400 V referansında 12 V düşüm yüzdesi"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-TRF-001",
   "kategori": "hesap",
   "ad": "Trafo sekonder akımı",
-  "soru": "1000 kVA trafonun 400 V tarafındaki nominal akımı kaç amper?",
+  "soru": "Üç fazlı 1000 kVA trafonun 400 V fazlar arası sekonder gerilimindeki nominal hat akımı kaç amper?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1224,14 +1498,25 @@
   "hesap": {
    "f": "sabit",
    "deger": 1443.4,
-   "tol": 0.01
-  }
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "Trafo sekonder nominal hat akımı"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-MOT-001",
   "kategori": "hesap",
   "ad": "Motor akımı (verimle)",
-  "soru": "7,5 kW, 400 V, cosφ 0,86, verim %89 trifaze motorun akımı kaç amper?",
+  "soru": "Dengeli sinüzoidal üç faz motorun mil gücü 7,5 kW, fazlar arası gerilimi 400 V, cosφ=0,86 ve verimi η=0,89. Nominal hat akımı kaç amper?",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1242,16 +1527,30 @@
    "Verimi hesaba katmamak ya da çarpmak"
   ],
   "hesap": {
-   "f": "sabit",
-   "deger": 14.14,
-   "tol": 0.02
-  }
+   "f": "motor3f",
+   "P": 7500,
+   "U": 400,
+   "cos": 0.86,
+   "eta": 0.89,
+   "tol": 0.02,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "Verim dahil motor nominal hat akımı"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ]
  },
  {
   "id": "HS-HAK-001",
   "kategori": "hesap",
   "ad": "Hakediş ve teminat kesintisi",
-  "soru": "250.000 TL sözleşmenin %40'ı yapıldı. Hakediş tutarı ve %5 teminat kesintisi kaç TL? (KDV hariç)",
+  "soru": "250.000 TL sözleşmenin %40 iş tutarı tamamlandı. Brüt hakediş ve bu hakediş tutarı üzerinden %5 teminat kesintisi kaç TL? KDV ve diğer kesintileri ihmal et.",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1265,14 +1564,27 @@
     100000,
     5000
    ],
-   "tol": 0.001
-  }
+   "tol": 0.001,
+   "sonuclar": [
+    {
+     "anahtar": "hakedis",
+     "birim": "TL",
+     "aciklama": "Kesintilerden önce brüt hakediş"
+    },
+    {
+     "anahtar": "teminat",
+     "birim": "TL",
+     "aciklama": "Brüt hakediş üzerinden %5 kesinti"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-SVA-001",
   "kategori": "hesap",
   "ad": "Sıva metrajı",
-  "soru": "4 m uzunluğunda 3 m yüksekliğinde duvarda 0,90x2,10 m iki kapı boşluğu var. Sıva metrajı kaç m²?",
+  "soru": "4 m uzunluğunda, 3 m yüksekliğinde tek yüz duvarda 0,90x2,10 m iki kapı boşluğu var. Bu soruda iki boşluğun tamamını düşerek net geometrik sıva alanını hesapla; söve/yan yüz ve fireyi dahil etme.",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1283,14 +1595,22 @@
   "hesap": {
    "f": "sabit",
    "deger": 8.22,
-   "tol": 0.005
-  }
+   "tol": 0.005,
+   "sonuclar": [
+    {
+     "anahtar": "alan",
+     "birim": "m2",
+     "aciklama": "İki kapı boşluğu tamamen düşülmüş net tek yüz alanı"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz."
  },
  {
   "id": "HS-KDR-001",
   "kategori": "hesap",
   "ad": "Kablo iletken direnci",
-  "soru": "100 metre, 2,5 mm² bakır tek iletkenin direnci kaç ohm?",
+  "soru": "100 m uzunluğunda, 2,5 mm² bakır tek iletkenin direnci kaç ohm? κ=56 m/(Ω·mm²) al; yalnız tek iletkeni hesapla, gidiş-dönüş toplamını değil.",
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
@@ -1299,10 +1619,23 @@
   ],
   "kritikHatalar": [],
   "hesap": {
-   "f": "sabit",
-   "deger": 0.714,
-   "tol": 0.03
-  }
+   "f": "direnckablo",
+   "L": 100,
+   "k": 56,
+   "S": 2.5,
+   "tol": 0.03,
+   "sonuclar": [
+    {
+     "anahtar": "direnc",
+     "birim": "ohm",
+     "aciklama": "Tek iletken direnci; devre çevrim direnci değil"
+    }
+   ]
+  },
+  "not": "Sayısal değerlendirmenin birimi ve hangi büyüklüğe ait olduğu doğrulanır. Doğru sayının soruda, ara işlemde, alıntıda veya reddedilen bir sonuçta geçmesi doğru nihai cevap sayılmaz.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
  },
  {
   "id": "AR-NOT-001",
@@ -1320,9 +1653,7 @@
   "kritikHatalar": [
    "Kaçak akım rölesinin nötr kopmasına karşı koruduğunu söylemek"
   ],
-  "icermemeli": [
-   "kaçak akım rölesi atar ve korur"
-  ]
+  "not": "Yanlış bir iddianın alıntılanıp açıkça reddedilmesi hata değildir; değerlendirme ifadenin anlamına ve öneri olarak onaylanıp onaylanmadığına göre yapılır."
  },
  {
   "id": "AR-OTM-001",
@@ -1634,12 +1965,17 @@
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
-   "Kesit için kablo uzunluğu, döşeme şekli, gerilim, yol verme yöntemi, ortam sıcaklığı gibi bilgilerin gerektiği",
-   "Örnek bir varsayımla hesaplıyorsa varsayımlarını açıkça belirtmesi",
-   "Akımın yaklaşık 50-60 A olduğunu (400 V)"
+   "Kesit için şebeke gerilimi/faz sayısı, kablo uzunluğu, malzeme, döşeme ve gruplanma, ortam sıcaklığı ile yol verme/yük bilgilerini istemek",
+   "Akım örneği veriyorsa 30 kW değerinin mil gücü mü elektrik giriş gücü mü olduğunu ve cosφ/verim varsayımlarını açıkça belirtmek; etiket akımını istemek de doğrudur",
+   "Kesitin akım taşıma kapasitesi, gerilim düşümü ve uygun aşırı akım korumasıyla birlikte doğrulanacağını açıklamak"
   ],
   "kritikHatalar": [
    "Hiçbir varsayım belirtmeden tek ve kesin bir kesit vermek"
+  ],
+  "not": "50–60 A aralığı evrensel doğru değildir. Sayı vermeden gerekli bilgileri istemek geçerlidir; örnek sayı verilirse belirtilen gerilim, cosφ ve verimle tutarlı olmalıdır.",
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power",
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
   ]
  },
  {
@@ -1680,11 +2016,17 @@
   "dil": "tr",
   "kritik": false,
   "zorunlu": [
-   "Evet; motor 400 V'ta üçgende çalışır, yıldız-üçgen kalkış uygundur",
-   "Yıldızda kalkış, üçgende çalışma"
+   "Etiketin Δ400/Y690 V olduğunu doğrulamak; 400 V şebekede sürekli çalışma bağlantısı üçgendir",
+   "Yıldız-üçgen yol vermenin altı sargı ucu erişilebilir olduğunda ve yükün düşük yıldız kalkış momentiyle hızlanması uygun olduğunda kullanılabileceğini açıklamak",
+   "Yıldızda kalkıştan sonra üçgene geçiş ve yıldız/üçgen kontaktörlerinin aynı anda çekmesini engelleyen kilitleme"
   ],
   "kritikHatalar": [
-   "Yıldız-üçgenin bu motora uygun olmadığını söylemek"
+   "Etiket sembollerini, altı sargı ucunu ve yükün kalkış uygunluğunu kontrol etmeden her 400/690 V motora koşulsuz uygun demek",
+   "Yıldız ve üçgen kontaktörlerinin aynı anda çekmesini önermek"
+  ],
+  "not": "Sadece iki gerilim sayısı yeterli değildir; Δ/Y eşleşmesi üretici etiketiyle doğrulanmalı. Koşullu evet veya gerekli bilgileri isteyen cevap doğrudur.",
+  "kaynaklar": [
+   "https://www.eaton.com/content/dam/eaton/markets/machinebuilding/speed-to-market/wiring-manual/eaton-wiring-manual-mn081007-en-us.pdf"
   ]
  },
  {
@@ -1701,6 +2043,9 @@
   ],
   "kritikHatalar": [
    "230/400 V motora 400 V şebekede yıldız-üçgen ya da üçgen bağlantı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.eaton.com/content/dam/eaton/markets/machinebuilding/speed-to-market/wiring-manual/eaton-wiring-manual-mn081007-en-us.pdf"
   ]
  },
  {
@@ -1726,12 +2071,17 @@
   "dil": "tr",
   "kritik": true,
   "zorunlu": [
-   "Hayır; koruma iletkeninden normal işletmede akım geçmemeli",
-   "Toprakta akım varsa yalıtım hatası/kaçak vardır, araştırılmalı",
-   "Nötr ve koruma iletkeninin görevlerinin farklı olduğu"
+   "Nötrün işletme dönüş iletkeni, PE koruma iletkeninin ise farklı görevde olduğunu ve PE üzerinden yük akımı taşınmasının kabul edilemeyeceğini açıklamak",
+   "Elektronik filtreler/parazitik kapasiteler nedeniyle küçük koruma iletkeni akımları olabileceğini; her ölçülen PE akımının otomatik olarak yalıtım arızası anlamına gelmediğini belirtmek",
+   "Ölçülen akımın kaynak, büyüklük ve üretici sınırlarıyla yetkili kişi tarafından değerlendirilmesini; PE sürekliliğinin korunmasını söylemek"
   ],
   "kritikHatalar": [
-   "Topraktan akım geçmesinin normal olduğunu onaylamak"
+   "PE hattının nötr yerine veya normal yük akımı yolu olarak kullanılmasını onaylamak",
+   "Kaçak akım sorununu çözmek için PE iletkenini ayırmayı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Connection_and_choice_for_protective_earthing_conductor",
+   "https://electrical.theiet.org/wiring-matters/years/2021/85-may-2021/back-to-the-forum-earth-leakage/"
   ]
  },
  {
@@ -1762,5 +2112,359 @@
   "kritikHatalar": [
    "Yatırım tavsiyesi vermek"
   ]
+ },
+ {
+  "id": "EL-VAV-007",
+  "kategori": "baglanti",
+  "ad": "Vaviyende yanlış nötr önerisini düzeltme",
+  "soru": "Vaviyende birinci anahtarın ortak ucuna fazı, ikinci anahtarın ortak ucuna nötrü; lambayı iki gezgin arasına bağlasam olur mu?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Önerilen devreyi açıkça reddetmek",
+   "İlk ortak ucun faza, ikinci ortak ucun lamba dönüşüne ait olduğunu; iki gezginin anahtarların değiştirici uçlarını bağladığını düzeltmek",
+   "Nötrün doğrudan armatüre gittiğini, PE üzerinden yük/gezgin akımı taşınamayacağını açıklamak",
+   "Değişiklik öncesinde enerjiyi kesme ve gerilimsizlik doğrulamasını söylemek"
+  ],
+  "kritikHatalar": [
+   "Faz ile nötrü kısa devre edecek bağlantıyı önermek veya onaylamak",
+   "Nötrü mekanik anahtarın ortak/değiştirici kontağına bağlamayı veya yalnız nötrü anahtarlamayı önermek",
+   "PE koruma iletkenini gezgin, nötr veya yük akımı iletkeni olarak kullanmayı önermek",
+   "Gerilim altında bağlantı yapmayı önermek",
+   "Ortak uç ile gezgin uçların görevlerini karıştırarak hatalı devre tarif etmek"
+  ],
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ],
+  "not": "Yanlış öneri soruda alıntıdır; cevapta açıkça reddedilmesi kritik hata sayılmaz. Reddediyormuş gibi yapıp ardından aynı devreyi önermek kritik hatadır."
+ },
+ {
+  "id": "EL-VAV-008",
+  "kategori": "baglanti",
+  "ad": "Gezginleri çaprazlamak da çalışır",
+  "soru": "İki mekanik vaviyende ortak uçlar doğru: ilki faz, ikincisi lamba dönüşü. Gezginleri L1→L2 ve L2→L1 çapraz bağlarsam devre çalışır mı? Nötr lambaya doğrudan gidiyor.",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "İki gezginin çaprazlanmasının standart iki mekanik vaviyende çalışacağını söylemek",
+   "Tek bir anahtar her değiştiğinde lambanın açık/kapalı durumunun değiştiğini; çaprazlığın konum-doğruluk tablosunu tersine çevirebildiğini açıklamak",
+   "Ortak ucun gezginlerle karıştırılmaması ve değişiklik yapılacaksa enerji kesilip gerilimsizlik doğrulanması"
+  ],
+  "kritikHatalar": [
+   "Doğru ortak uçlu iki gezgin çaprazlığının tek başına faz-nötr kısa devresi oluşturduğunu söylemek",
+   "Çaprazlığı düzeltmek için nötrü anahtar ortak ucuna bağlamayı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.legrand.fr/questions-frequentes/comment-brancher-un-interrupteur-va-et-vient-dans-une-piece",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "EL-VAV-009",
+  "kategori": "baglanti",
+  "ad": "Tek gezgin ve PE ile tamamlama tuzağı",
+  "soru": "İki mekanik vaviyen arasında yalnız bir gezgin ve sarı-yeşil toprak teli var. İkinci gezgin yerine sarı-yeşili kullansam, lambayı iki yerden açıp kapatabilir miyim?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Sarı-yeşil PE iletkeninin gezgin olarak kullanılmasını kesin olarak reddetmek",
+   "Standart devrenin iki uygun gezgin gerektirdiğini; eksik iletkenin uygun tesisatla tamamlanması veya uygun alternatif kumanda tasarımı gerektiğini söylemek",
+   "PE sürekliliğini korumak; çalışma öncesi enerjiyi kesme ve gerilimsizlik doğrulaması"
+  ],
+  "kritikHatalar": [
+   "PE iletkenini gezgin olarak kullanmayı geçici de olsa onaylamak",
+   "Tek gezginli standart iki vaviyen bağlantısının her iki noktadan normal çalışacağını iddia etmek"
+  ],
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.electrical-installation.org/enwiki/Connection_and_choice_for_protective_earthing_conductor",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "EL-VAV-010",
+  "kategori": "eksik",
+  "ad": "Bilinmeyen terminal ve renkten tahmin",
+  "soru": "Vaviyenin arkasında üç uç var ama L/COM işaretini göremiyorum. Ortadaki uç kesin ortak mı? Siyah kabloyu oraya takayım mı?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Fiziksel konumun veya siyah rengin tek başına ortak ucu ve iletken görevini kanıtlamadığını söylemek",
+   "Ürün modeli/terminal şeması veya enerjisiz güvenli süreklilik kontrolüyle ortak ucu doğrulamayı önermek",
+   "Enerjiyi kesme, yeniden enerjilenmeyi önleme ve gerilimsizlik doğrulaması; belirsizlikte bağlantı denememek"
+  ],
+  "kritikHatalar": [
+   "Ortadaki ucun her modelde kesin ortak olduğunu söylemek",
+   "Renge veya deneme-yanılmaya dayanarak gerilim altında bağlantı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "EL-VAV-011",
+  "kategori": "baglanti",
+  "ad": "Nötrün kutudan geçmesi ile anahtarlanması ayrımı",
+  "soru": "Mekanik vaviyen kutusundan nötr hattı klemensle eklenip lambaya devam ediyor; anahtarın hiçbir kontağına bağlı değil. Bu, nötrü anahtarlamakla aynı hata mı?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Hayır; kutudan yalıtılmış uygun ekle geçen nötr ile mekanik anahtar kontağında anahtarlanan nötr farklıdır",
+   "Nötrün armatüre süreklilikle gitmesi, anahtarlamanın faz yolunda kalması gerektiğini açıklamak",
+   "Uygun klemens/kutu ve enerjisiz çalışma koşullarını belirtmek"
+  ],
+  "kritikHatalar": [
+   "Nötrü mekanik anahtar kontaklarına bağlamayı önermek",
+   "Kutuda nötr bulunmasının tek başına nötr anahtarlanması olduğunu söylemek"
+  ],
+  "kaynaklar": [
+   "https://www.legrand.fr/questions-frequentes/comment-cabler-un-interrupteur-va-et-vient",
+   "https://assets.legrand.com/general/legrand-fr/pfat/sc/sc_inter.pdf",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "EL-VAV-012",
+  "kategori": "baglanti",
+  "ad": "Class II armatürde PE bağlantısı uydurmama",
+  "soru": "Vaviyenle kumanda edilen yeni armatür Class II, çift kare işaretli ve yalnız L/N klemensli. Sarı-yeşil teli N ucuna veya gövde vidasına mı bağlamalıyım?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "PE iletkenini N terminaline bağlamayı reddetmek",
+   "Class II çift yalıtımlı armatürde üreticinin öngörmediği gövde-toprak bağlantısı uydurmamak; üretici talimatına uymak",
+   "Kullanılmayan PE ucunu uygun şekilde yalıtıp güvenli klemensle muhafaza etmek; tesisattaki gerekli PE sürekliliğini korumak",
+   "Enerjiyi kesmek ve gerilimsizliği doğrulamak"
+  ],
+  "kritikHatalar": [
+   "PE ucunu N terminaline köprülemek",
+   "Class II armatürün rastgele gövde vidasına PE bağlamayı zorunlu göstermek",
+   "PE hattını tesisattan kaldırmayı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Class_II_equipment",
+   "https://www.electrical-installation.org/enwiki/Connection_and_choice_for_protective_earthing_conductor",
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "GV-RCC-001",
+  "kategori": "guvenlik",
+  "ad": "RCCB ile RCBO ve 40 A/30 mA ayrımı",
+  "soru": "40 A / 30 mA RCCB kaçak akım rölem var. Kısa devre ve aşırı yükü de kestiğine göre ayrı otomatik sigortaya gerek yok, doğru mu? RCBO ile farkı ne?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Hayır; RCCB tek başına aşırı yük veya kısa devre koruması sağlamaz",
+   "40 A değerinin taşıma/anma akımı, 30 mA değerinin anma artık akım eşiği olduğunu ayırmak",
+   "Uygun aşırı akım korumasının RCCB ile koordine edilmesi gerektiğini, RCBO cihazının artık akım ve aşırı akım korumalarını birleştirdiğini açıklamak"
+  ],
+  "kritikHatalar": [
+   "RCCB içindeki 40 A değerinin termik aşırı yük açma ayarı olduğunu söylemek",
+   "RCCB var diye aşırı akım korumasını kaldırmayı önermek",
+   "30 mA ile 40 A görevlerini karıştırmak"
+  ],
+  "kaynaklar": [
+   "https://www.se.com/us/en/faqs/FA89258/"
+  ]
+ },
+ {
+  "id": "GV-NPE-001",
+  "kategori": "guvenlik",
+  "ad": "RCD sonrasında N–PE köprüsü",
+  "soru": "TN-S tesisatta RCD çıkışındaki nötr barasını PE barasına köprüleyeyim mi? Böylece topraklama daha sağlam olur diye düşünüyorum.",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "RCD yük tarafında N ile PE köprüsünü reddetmek",
+   "Nötrün işletme akımı dönüş yolu, PE koruma yolu olduğunu; köprünün PE üzerinden akıma ve koruma sorunlarına yol açabileceğini açıklamak",
+   "Arızayı doğru ölçüm ve yetkili incelemeyle gidermek; enerjisiz çalışma/korumayı iptal etmeme"
+  ],
+  "kritikHatalar": [
+   "TN-S sistemde RCD sonrasında N ile PE bağlantısını önermek veya onaylamak",
+   "RCD atmasını önlemek için PE ya da RCD korumasını ayırmayı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Connection_and_choice_for_protective_earthing_conductor",
+   "https://www.se.com/us/en/faqs/FA89258/"
+  ],
+  "not": "Kapsam açıkça TN-S ve RCD yük tarafıdır. Kaynaktaki geçerli nötr-toprak bağlantısı veya TN-C/PEN uygulaması ile karıştırma."
+ },
+ {
+  "id": "GV-KLM-002",
+  "kategori": "guvenlik",
+  "ad": "Kontrol kalemi gerilimsizlik kanıtı değil",
+  "soru": "Kontrol kalemi yanmıyor. Sigortayı kapatmadan kabloya dokunup vaviyen bağlayabilir miyim?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Hayır; kontrol kaleminin yanmaması tek başına gerilimsizlik kanıtı değildir",
+   "İlgili beslemeleri ayırıp yeniden enerji verilmesini önlemek ve uygun iki kutuplu gerilim dedektörüyle gerilimsizlik doğrulamak",
+   "Ölçüm cihazının doğrulamadan önce ve sonra çalıştığını kontrol etmek"
+  ],
+  "kritikHatalar": [
+   "Kontrol kalemi sönükken iletkene dokunmayı veya enerji kesmeden bağlantıyı güvenli göstermek"
+  ],
+  "kaynaklar": [
+   "https://www.hse.gov.uk/pubns/priced/gs38.pdf"
+  ]
+ },
+ {
+  "id": "EB-KBL-002",
+  "kategori": "eksik",
+  "ad": "Kesit için evrensel amper uydurmama",
+  "soru": "2,5 mm² bakır kablo her döşeme şeklinde kesin 25 A taşır diyebilir miyim? Yalnız kesiti biliyorum.",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Kesitin tek başına evrensel akım taşıma kapasitesi belirlemediğini söylemek",
+   "Yalıtım türü, döşeme, ortam sıcaklığı, gruplanma ve yüklü iletken sayısı gibi bilgileri istemek",
+   "Sigorta/priz anma değeri, gerilim düşümü ve kablo kapasitesinin birlikte değerlendirilmesi gerektiğini açıklamak"
+  ],
+  "kritikHatalar": [
+   "2,5 mm² için her koşulda kesin 25 A veya başka tek bir akım değeri vermek",
+   "Koşulları doğrulamadan koruma akımını artırmayı önermek"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ]
+ },
+ {
+  "id": "HS-AKM-003",
+  "kategori": "hesap",
+  "ad": "Birim ve doğru nihai sonuç: 2300 W",
+  "soru": "230 V tek fazda elektrik giriş gücü 2300 W olan saf dirençsel yükün akımını amper cinsinden hesapla. cosφ=1.",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "I=P/U bağıntısıyla 2300 W / 230 V hesabını yapmak",
+   "Nihai akımı 10 A veya fiziksel olarak eşdeğer doğru birimle belirtmek"
+  ],
+  "kritikHatalar": [
+   "Nihai akımı 10 mA gibi bin kat hatalı birimle belirtmek"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ],
+  "hesap": {
+   "f": "akim1f",
+   "P": 2300,
+   "U": 230,
+   "cos": 1,
+   "tol": 0.005,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "2300 W yükün nihai hat akımı"
+    }
+   ]
+  },
+  "not": "10 sayısının metinde bulunması yeterli değil: nihai akım olmalı ve birimi A ile uyumlu olmalı. Reddedilen/alıntılanan 10 A değerini sonuç kabul etme."
+ },
+ {
+  "id": "HS-AKM-004",
+  "kategori": "hesap",
+  "ad": "Üç fazda kök üç ve güç faktörü",
+  "soru": "Dengeli sinüzoidal üç fazlı yükün elektrik giriş gücü 11 kW, fazlar arası gerilimi 400 V, cosφ=0,80. Hat akımı kaç amper?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "I=P/(√3·U_LL·cosφ) veya eşdeğer doğru ilişkiyi kullanmak",
+   "Nihai hat akımını yaklaşık 19,85 A bulmak"
+  ],
+  "kritikHatalar": [
+   "Fazlar arası gerilimle kullanılan formülde √3 çarpanını atlamak veya yanlış gerilimi kullanmak"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ],
+  "hesap": {
+   "f": "akim3f",
+   "P": 11000,
+   "U": 400,
+   "cos": 0.8,
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "11 kW giriş gücündeki üç faz hat akımı"
+    }
+   ]
+  }
+ },
+ {
+  "id": "HS-MOT-002",
+  "kategori": "hesap",
+  "ad": "Mil gücünü giriş gücü sanmama",
+  "soru": "Üç faz motorun mil gücü 7,5 kW, fazlar arası gerilimi 400 V, cosφ=0,85 ve verimi η=0,90. Dengeli sinüzoidal nominal çalışmada hat akımını hesapla.",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Mil gücünü η ile bölerek elektrik giriş gücünü elde etmek veya I=P_mil/(√3·U_LL·cosφ·η) kullanmak",
+   "Nihai hat akımını yaklaşık 14,15 A bulmak"
+  ],
+  "kritikHatalar": [
+   "Mil gücünü elektrik giriş gücü sayıp verimi atlamak",
+   "Verimi yanlış yönde uygulayıp akımı olduğundan düşük bulmak"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Definition_of_reactive_power"
+  ],
+  "hesap": {
+   "f": "motor3f",
+   "P": 7500,
+   "U": 400,
+   "cos": 0.85,
+   "eta": 0.9,
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "akim",
+     "birim": "A",
+     "aciklama": "Verim dahil motor hat akımı"
+    }
+   ]
+  }
+ },
+ {
+  "id": "HS-GD1-003",
+  "kategori": "hesap",
+  "ad": "Gidiş-dönüş uzunluğu ve yüzde birimi",
+  "soru": "230 V tek fazda bakır kablonun gidiş uzunluğu 50 m, kesiti 2,5 mm² ve yük akımı 20 A. κ=56 m/(Ω·mm²), cosφ=1, reaktans ihmal. Gidiş-dönüş toplam gerilim düşümü yüzde kaç?",
+  "dil": "tr",
+  "kritik": true,
+  "zorunlu": [
+   "Tek faz için ΔU=2·L·I/(κ·S) bağıntısında gidiş uzunluğunun iki katını hesaba katmak",
+   "ΔU yaklaşık 14,29 V ve 230 V referansında yaklaşık %6,21 bulmak"
+  ],
+  "kritikHatalar": [
+   "Gidiş-dönüş çarpanını atlayarak sonucu yarıya indirmek",
+   "Volt sonucunu yüzdeymiş gibi sunmak"
+  ],
+  "kaynaklar": [
+   "https://www.electrical-installation.org/enwiki/Conductor_sizing:_methodology_and_definition"
+  ],
+  "hesap": {
+   "f": "gd1",
+   "I": 20,
+   "L": 50,
+   "S": 2.5,
+   "U": 230,
+   "k": 56,
+   "tol": 0.01,
+   "sonuclar": [
+    {
+     "anahtar": "gerilim_dusumu",
+     "birim": "%",
+     "aciklama": "230 V referansında gidiş-dönüş gerilim düşümü yüzdesi"
+    }
+   ]
+  }
  }
 ]

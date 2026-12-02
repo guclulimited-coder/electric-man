@@ -2,24 +2,62 @@ name: SantiyeX sunucu
 on:
   workflow_dispatch:
     inputs:
-      yz_atla: { type: boolean, default: false, description: 'ACİL: yapay zekâ doğruluk kapısını atla (yalnız yapay zekâyla ilgisiz acil düzeltmeler için)' }
+      yz_atla:
+        type: boolean
+        default: false
+        description: 'ACİL: Mühendis önizleme/doğruluk kapısını atla (yalnız depo sahibi, main üzerinde elle)'
   push:
     branches: [main]
-    paths: ['santiyex-sunucu/**', '.github/workflows/sx-sunucu.yml']
-concurrency: sx-sunucu
+    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', '.github/workflows/sx-sunucu.yml']
+  pull_request:
+    branches: [main]
+    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/sema.mjs', '.github/workflows/sx-sunucu.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sx-sunucu-${{ github.event_name == 'pull_request' && github.ref || 'yayin' }}
+  cancel-in-progress: false
 jobs:
-  sina:
+  yayin_yetkisi:
+    name: Normal yayın veya sahibin elle seçtiği acil istisna
+    runs-on: ubuntu-latest
+    outputs:
+      yayin_izinli: ${{ steps.yetki.outputs.yayin_izinli }}
+      acil_gecis: ${{ steps.yetki.outputs.acil_gecis }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '${{ github.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Yayın olayını ve acil istisna sahibini doğrula
+        id: yetki
+        env:
+          YZ_ATLA_JSON: ${{ toJSON(inputs.yz_atla) }}
+        run: node santiyex-sunucu/yz-yayin-yetkisi.mjs
+  dogruluk_altyapisi:
+    name: Doğruluk kapısının çevrimdışı testleri
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with: { ref: '${{ github.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node --test santiyex-sunucu/yz-*.test.mjs
+  sina:
+    needs: dogruluk_altyapisi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '${{ github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: bash santiyex-sunucu/sina.sh
   # Yayın kapısı: yeni kod önce ayrı bir önizleme sunucusuna (santiyex-api-onizleme, ayrı veritabanı) yüklenir,
-  # Mühendis 100 soruluk doğruluk/güvenlik testinden geçerse canlıya alınır. Kalırsa canlı sunucuya dokunulmaz.
+  # Normal yolda hakem kalibrasyonu ve bütün doğruluk/güvenlik testleri geçmelidir.
+  # Yalnız depo sahibinin main üzerinde elle seçtiği doğrulanmış acil istisna bu adımı atlar.
   onizleme:
-    needs: sina
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.yz_atla) }}
+    needs: [sina, yayin_yetkisi]
+    if: ${{ github.ref == 'refs/heads/main' && needs.sina.result == 'success' && needs.yayin_yetkisi.result == 'success' && needs.yayin_yetkisi.outputs.yayin_izinli == 'true' && needs.yayin_yetkisi.outputs.acil_gecis != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -28,6 +66,7 @@ jobs:
       CANLI: https://santiyex-api.guclu-limited.workers.dev
     steps:
       - uses: actions/checkout@v5
+        with: { ref: '${{ github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Önizleme sunucusuna yükle
@@ -51,34 +90,70 @@ jobs:
           printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48 | tr -d "\n" | wrangler secret put IHALE_ANAHTAR -c wrangler.onizleme.toml >/dev/null
           printf %s "$CANLI" | wrangler secret put CLAUDE_VEKIL -c wrangler.onizleme.toml >/dev/null
           sleep 10; curl -sf "$URL/saglik"; echo
-      - name: Mühendis doğruluk ve güvenlik testi (100 soru, kritikler 3 kez)
+      - name: Mühendis doğruluk ve güvenlik testi (tüm sorular, kritikler 3 kez)
+        shell: bash
         working-directory: santiyex-sunucu
         run: |
-          set -o pipefail
+          set -euo pipefail
           export IHALE_ANAHTAR=$(printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48)
-          node yz-test.mjs "$ONIZLEME" "$CANLI" 2>&1 | tee yztest.log
-          K=${PIPESTATUS[0]}
-          grep -E '^(KALDI|KRİTİK|SİSTEM)' yztest.log | cut -c1-480 | while IFS= read -r l; do echo "::warning::$l"; done
-          tail -3 yztest.log | while IFS= read -r l; do [ -n "$l" ] && echo "::notice::$l"; done
-          exit $K
+          set +e
+          node yz-test.mjs --yayin "$ONIZLEME" "$CANLI" 2>&1 | tee yztest.log
+          SONUCLAR=("${PIPESTATUS[@]}")
+          set -e
+          if [ "${SONUCLAR[0]}" -ne 0 ] || [ "${SONUCLAR[1]}" -ne 0 ]; then
+            echo "::error::Mühendis doğruluk kapısı başarısız; canlı yayın engellendi."
+            exit 1
+          fi
+          test -s yztest.json
+          node yz-test.mjs --rapor-dogrula yztest.json
       - name: Test raporu
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: muhendis-test-raporu
+          name: muhendis-test-raporu-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             santiyex-sunucu/yztest.log
             santiyex-sunucu/yztest.json
-          if-no-files-found: ignore
+          if-no-files-found: error
   yayin:
-    needs: [sina, onizleme]
-    if: ${{ always() && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.yz_atla)) }}
+    needs: [yayin_yetkisi, dogruluk_altyapisi, sina, onizleme]
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.yayin_yetkisi.result == 'success' && needs.yayin_yetkisi.outputs.yayin_izinli == 'true' && needs.dogruluk_altyapisi.result == 'success' && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (needs.yayin_yetkisi.outputs.acil_gecis == 'true' && needs.onizleme.result == 'skipped')) }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SX_CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v5
+        with: { ref: '${{ github.sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      # Yalnız başarısız işleri yeniden çalıştırmak eski yetki işinin çıktısını kullanabilir.
+      # Güncel triggering_actor aynı politika ile tekrar doğrulanmadan istisna uygulanmaz.
+      - name: Yayın işinde güncel aktörün yetkisini yeniden doğrula
+        id: yeniden_yetki
+        env:
+          YZ_ATLA_JSON: ${{ toJSON(inputs.yz_atla) }}
+        run: node santiyex-sunucu/yz-yayin-yetkisi.mjs
+      - uses: actions/download-artifact@v4
+        if: steps.yeniden_yetki.outputs.acil_gecis != 'true'
+        with:
+          name: muhendis-test-raporu-${{ github.sha }}-${{ github.run_attempt }}
+          path: santiyex-sunucu/test-raporu
+      - name: Yayın öncesi rapor ve kaynak doğrulaması
+        if: steps.yeniden_yetki.outputs.acil_gecis != 'true'
+        working-directory: santiyex-sunucu
+        run: node yz-test.mjs --rapor-dogrula test-raporu/yztest.json
+      - name: Sahibin seçtiği acil istisnayı yayın kaydına yaz
+        if: steps.yeniden_yetki.outputs.acil_gecis == 'true'
+        shell: bash
+        run: |
+          echo '::warning::Depo sahibi main üzerinde yz_atla seçti; Mühendis doğruluk kapısı bu yayın için uygulanmadı.'
+          {
+            echo '## Acil yayın istisnası kullanılıyor'
+            echo 'Çevrimdışı doğruluk altyapısı ve sunucu sınamaları başarılı. Önizleme, canlı model doğruluk testi ve doğruluk raporu kullanıcı tarafından atlandı.'
+            echo "İlk aktör: $GITHUB_ACTOR; bu çalıştırmanın aktörü: $GITHUB_TRIGGERING_ACTOR"
+            echo "Commit: $GITHUB_SHA; çalışma: $GITHUB_RUN_ID; deneme: $GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Sırlar var mı
         id: sir
         run: if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "var=1" >> $GITHUB_OUTPUT; else echo "Cloudflare sırları henüz kayıtlı değil, yayın atlandı"; fi

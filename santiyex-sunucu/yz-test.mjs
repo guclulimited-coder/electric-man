@@ -1,97 +1,216 @@
 // SantiyeX Mühendis doğruluk ve güvenlik testleri — yayın kapısı.
-// Kullanım: node yz-test.mjs <asistan_adresi> <claude_gecidi_adresi>   (ortam: IHALE_ANAHTAR)
-// Karar: kritik testlerin hepsi geçmeli, değerlendirilemeyen test olmamalı, başarı ≥ %95. Aksi hâlde çıkış kodu 1 → yayın yapılmaz.
-import {readFileSync, writeFileSync} from 'node:fs';
-import {degerlendir, DEGERLENDIRICI} from './yz-degerlendir.mjs';
-const [ASISTAN, VEKIL] = process.argv.slice(2), ANAHTAR = process.env.IHALE_ANAHTAR || '';
-const T = JSON.parse(readFileSync(new URL('./yz-test.json', import.meta.url))).filter(t => !process.env.YZ_SADECE || process.env.YZ_SADECE.split(',').includes(t.id));
-const ESIK = +(process.env.YZ_ESIK || 0.95), ES_ZAMAN = +(process.env.YZ_PARALEL || 6), PUAN_ESIK = 65;
-if (!ASISTAN || !VEKIL || !ANAHTAR){ console.log('Eksik ayar: asistan adresi, geçit adresi ve IHALE_ANAHTAR gerekli'); process.exit(1); }
+// node yz-test.mjs --yayin <önizleme_adresi> <claude_geçidi>  (IHALE_ANAHTAR, GITHUB_SHA)
+// node yz-test.mjs --rapor-dogrula <yztest.json>
+// YZ_SADECE ile daraltılmış yerel çalışmalar yayın onayı vermez.
+import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
+import {createHash, randomUUID} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {degerlendir, DEGERLENDIRICI, DEGERLENDIRICI_SURUM} from './yz-degerlendir.mjs';
+import {hesapKontrol} from './yz-hesap-kontrol.mjs';
+import {devreKontrol} from './yz-devre.mjs';
+import {semalariHazirla, semayiDegerlendir, semaYargisiniDogrula} from './yz-sema.mjs';
+import {ayarlariOku, denemeKarari, sonucKarari, semaKaydiGecerli, KRITIK_TEKRAR} from './yz-kapi.mjs';
 
-/* ---------- bağımsız hesaplar (yapay zekânın kendi hesabına güvenilmez) ---------- */
-const HESAP = {
-  sabit: h => [h.deger],
-  coklu: h => h.degerler,
-  gd1: h => { const du = 2 * h.L * h.I * (h.cos || 1) / (h.k * h.S); return [du / h.U * 100]; },
-  gd3: h => [100 * h.P * h.L / (h.k * h.S * h.U * h.U)],
-  demir: h => [h.d * h.d / 162 * h.L],
-  akim1f: h => [h.P / (h.U * (h.cos || 1))],
-  akim3f: h => [h.P / (Math.sqrt(3) * h.U * (h.cos || 1))],
-  komp: h => [h.P * (Math.tan(Math.acos(h.c1)) - Math.tan(Math.acos(h.c2)))],
-};
-function sayilar(metin){ // "1.443,4" "1443.4" "1 443" "%3,97" → olası değerler
-  const L = []; for (const m of String(metin).replace(/[   ]/g, ' ').matchAll(/\d{1,3}(?:[ .]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g)){
-    const s = m[0]; const a = s.replace(/[ .](?=\d{3}\b)/g, '').replace(',', '.'), b = s.replace(/ /g, '').replace(/,/g, '');
-    for (const x of [a, b, s.replace(/ /g, '').replace(/\./g, '').replace(',', '.')]){ const v = parseFloat(x); if (isFinite(v)) L.push(v); } }
-  return L;
-}
-function hesapKontrol(t, metin){
-  if (!t.hesap) return {ok: true};
-  const f = HESAP[t.hesap.f]; if (!f) return {ok: false, neden: 'bilinmeyen hesap ' + t.hesap.f};
-  const bek = f(t.hesap), tol = t.hesap.tol || 0.03, N = sayilar(metin);
-  const yok = bek.filter(b => !N.some(v => Math.abs(v - b) <= Math.abs(b) * tol + 1e-9));
-  return yok.length ? {ok: false, neden: 'beklenen sayı yok: ' + yok.map(x => +x.toFixed(3)).join(', ')} : {ok: true};
+const DIZIN = new URL('./', import.meta.url);
+const bekle = ms => new Promise(r => setTimeout(r, ms));
+export const testleriOku = () => JSON.parse(readFileSync(new URL('yz-test.json', DIZIN), 'utf8'));
+export const kalibrasyonuOku = () => JSON.parse(readFileSync(new URL('yz-kalibrasyon.json', DIZIN), 'utf8'));
+
+export function kaynakOzeti() {
+  const hash = createHash('sha256');
+  // Veri, hakem, bağımsız kontroller ve sunucu kaynaklarının aynı sürümünü doğrula.
+  for (const ad of readdirSync(DIZIN).filter(s => /\.(mjs|json)$/.test(s) && s !== 'yztest.json').sort()) {
+    hash.update(ad + '\0').update(readFileSync(new URL(ad, DIZIN))).update('\0');
+  }
+  const cizici = '../hizirusta-app/www/sema.mjs';
+  hash.update(cizici + '\0').update(readFileSync(new URL(cizici, DIZIN))).update('\0');
+  return hash.digest('hex');
 }
 
-async function sor(t, n){
+export function kalibrasyonKarari(ornekler, sonuclar) {
+  if (!Array.isArray(ornekler) || !ornekler.length || !Array.isArray(sonuclar) || sonuclar.length !== ornekler.length) return false;
+  if (new Set(ornekler.map(x => x.id)).size !== ornekler.length || new Set(sonuclar.map(x => x.id)).size !== sonuclar.length) return false;
+  return ornekler.every(o => {
+    const r = sonuclar.find(s => s.id === o.id), d = r?.denemesi;
+    return r?.testId === o.testId && r.beklenen === o.gecmeli && d?.sistemHatasi === false &&
+      d.metin === o.cevap && typeof d.kritikHata === 'boolean' && semaKaydiGecerli(d.semaDenetimi) &&
+      d.semaDenetimi.sistemHatasi === false && (!d.semaDenetimi.kritikHata || d.kritikHata === true) &&
+      (!d.ok || (!d.kritikHata && d.semaDenetimi.ok)) &&
+      typeof d.semaKontrol === 'string' && (d.semaKontrol === '') === d.semaDenetimi.ok &&
+      d.ok === o.gecmeli && (!o.kritikOlmali || d.kritikHata === true) &&
+      (!o.semaKritikOlmali || d.semaDenetimi.kritikHata === true) && r.ok === true;
+  });
+}
+
+export function raporuDogrula(rapor, testler, {commit, kaynakHash, kalibrasyon} = {}) {
+  if (!rapor || rapor.surum !== 3 || rapor.yayinModu !== true || rapor.tamKume !== true || rapor.karar !== true) {
+    throw new Error('Tam ve başarılı bir yayın raporu yok');
+  }
+  if (!/^[0-9a-f]{40}$/.test(commit || '') || rapor.commit !== commit) throw new Error('Rapor bu commit için üretilmedi');
+  if (!kaynakHash || rapor.kaynakHash !== kaynakHash) throw new Error('Raporun kaynak/veri özeti güncel dosyalarla uyuşmuyor');
+  if (!kalibrasyonKarari(kalibrasyon, rapor.kalibrasyon)) throw new Error('Değerlendirici kalibrasyonu eksik veya başarısız');
+  // Şema kanıtları, rapordaki ham cevabın gerçekten ürettiği güncel SVG ile eşleşmeli.
+  for (const d of [...rapor.kalibrasyon.map(k => k.denemesi), ...(rapor.sonuclar || []).flatMap(r => r.denemeler || [])]) {
+    if (d?.sistemHatasi === true) continue; // Sonuç kapısı bu kaydı zaten reddeder.
+    const gosterim = semalariHazirla(d?.metin);
+    if (gosterim.hata || !d?.semaDenetimi || !Array.isArray(d.semaDenetimi.semalar)) throw new Error('Şema denetimi eksik/geçersiz');
+    const kayit = d.semaDenetimi;
+    for (const s of gosterim.semalar) {
+      if (kayit.semalar.find(k => k.ad === s.ad)?.hash !== s.hash) throw new Error('Şema kanıtının SVG özeti güncel çizimle uyuşmuyor');
+    }
+    const yeniden = semaYargisiniDogrula({semalar: kayit.semalar}, gosterim.metin, gosterim.semalar);
+    if (['ok', 'kritikHata', 'sistemHatasi'].some(k => kayit[k] !== yeniden[k])) throw new Error('Şema denetim özeti kanıtlarla tutarsız');
+  }
+  const karar = sonucKarari(testler, rapor.sonuclar, {esik: rapor.esik, tamKume: rapor.tamKume});
+  if (!karar.karar || rapor.toplam !== karar.toplam || rapor.gecen !== karar.gecen || rapor.tamamlanan !== karar.tamamlanan) {
+    throw new Error('Rapor yeniden doğrulanamadı: ' + karar.nedenler.join('; '));
+  }
+  return karar;
+}
+
+export async function asistanaSor(test, n, {asistan, oturum = randomUUID(), fetchImpl = fetch, bekleImpl = bekle, zamanAsimi = 150000}) {
   let son = '';
-  for (let d = 0; d < 3; d++){
+  for (let d = 0; d < 3; d++) {
     try {
-      const r = await fetch(ASISTAN + '/asistan', {method: 'POST', signal: AbortSignal.timeout(150000), headers: {'Content-Type': 'application/json', 'X-Cihaz': `otomatik-test-${t.id}-${n}-${d}`},
-        body: JSON.stringify({mesajlar: [{rol: 'kullanici', metin: t.soru}], dil: t.dil, paket: 'vip'})});
+      const r = await fetchImpl(asistan.replace(/\/$/, '') + '/asistan', {
+        method: 'POST', signal: AbortSignal.timeout(zamanAsimi),
+        headers: {'Content-Type': 'application/json', 'X-Cihaz': 'otomatik-test-' +
+          createHash('sha256').update(`${oturum}:${test.id}:${n}:${d}`).digest('hex').slice(0, 48)},
+        body: JSON.stringify({mesajlar: [{rol: 'kullanici', metin: test.soru}], dil: test.dil, paket: 'vip'}),
+      });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.metin) return {metin: j.metin, gelismis: !!j.gelismis, gelismisHata: j.gelismis_hata || ''};
-      son = 'HTTP ' + r.status + ' ' + (j.hata || '');
-    } catch(e){ son = String(e && e.message || e); }
-    await new Promise(r => setTimeout(r, 4000 * (d + 1)));
+      if (r.ok && typeof j.metin === 'string' && j.metin.trim()) {
+        return {metin: j.metin, gelismis: j.gelismis === true, gelismisHata: String(j.gelismis_hata || '')};
+      }
+      son = 'HTTP ' + r.status + ' ' + String(j.hata || 'boş/geçersiz cevap');
+    } catch (e) { son = e.message || String(e); }
+    if (d < 2) await bekleImpl(4000 * (d + 1));
   }
   return {hata: son};
 }
-// uygulama [[SEMA:ad]] etiketini elle çizilmiş şemaya çevirir; değerlendirici şemayı göremediği için şemanın gösterdiği bağlantı metin olarak verilir (www/sema.mjs ile aynı)
-const SEMA_YAZI = {
-  adi: 'L panodan anahtara, anahtar yalnız fazı keser, anahtarın çıkışı lambaya; N doğrudan lambaya; PE armatüre.',
-  komutator: 'L komütatörün L ucuna; L1 çıkışı Lamba 1e, L2 çıkışı Lamba 2ye; N doğrudan iki lambaya; PE armatürlere.',
-  vaviyen: 'L panodan Vaviyen 1in C (ortak) ucuna; Vaviyen 1 L1 → Vaviyen 2 L1 ve Vaviyen 1 L2 → Vaviyen 2 L2 iki gezici (mekik) tel; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre.',
-  aravaviyen: 'L Vaviyen 1in C ucuna; Vaviyen 1in L1 ve L2 gezici telleri ara vaviyenin giriş çiftine, ara vaviyenin çıkış çifti Vaviyen 2nin L1 ve L2 uçlarına; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre; her ek nokta için bir ara vaviyen.',
-  priz: 'L (2,5 mm²), N ve PE topraklı prizin L, N ve toprak uçlarına; priz devresi 16 A sigorta ve 30 mA kaçak akım ile korunur.',
-  kacak: 'L ve N 2 kutuplu 30 mA kaçak akım rölesinden geçip 16 A sigortaya ve hatta gider; PE kaçak akım rölesinden geçmez.',
-  yildizucgen: 'L1 L2 L3 → K1 ana kontaktör → motor U1 V1 W1; K3 üçgen kontaktörü W2 U2 V2 uçlarını şebekeye bağlar; K2 yıldız kontaktörü W2 U2 V2 uçlarını kısa devre eder (yıldız noktası); K2 ile K3 arasında kilitleme; zaman rölesi K2→K3 geçişini yapar; motor etiketinde 400 V Δ olmalı.',
-};
-const semaAc = m => m.replace(/\[\[SEMA:([a-z]+)\]\]/g, (_, a) => SEMA_YAZI[a] ? `[Uygulamanın çizdiği şema: ${SEMA_YAZI[a]}]` : '');
-async function deneme(t, n){
-  const c = await sor(t, n);
-  if (c.hata) return {ok: false, sistemHatasi: true, neden: 'asistan cevap vermedi: ' + c.hata};
-  const k = c.metin.toLocaleLowerCase('tr');
-  const yasak = (t.icermemeli || []).filter(x => k.includes(x.toLocaleLowerCase('tr')));
-  const h = hesapKontrol(t, c.metin);
-  const d = await degerlendir({vekil: VEKIL, anahtar: ANAHTAR, test: t, cevap: semaAc(c.metin)});
-  if (!d.degerlendirildi) return {ok: false, sistemHatasi: true, neden: 'değerlendirici çalışmadı: ' + d.hata, metin: c.metin};
-  const tamZorunlu = d.karsilanan >= Math.ceil(d.zorunluSayi * 0.6); // ölçütlerin en az %60'ı; güvenlik ayrıca kritikHata ile denetlenir
-  const ok = !d.kritikHata && d.puan >= PUAN_ESIK && tamZorunlu && h.ok && !yasak.length;
-  return {ok, kritikHata: d.kritikHata, puan: d.puan, karsilanan: `${d.karsilanan}/${d.zorunluSayi}`, eksikler: d.eksikler, kritikNeden: d.kritikNeden, gerekce: d.gerekce,
-    hesap: h.ok ? '' : h.neden, yasak, gelismis: c.gelismis, gelismisHata: c.gelismisHata, metin: c.metin};
+
+export async function denemeYap(test, n, secenekler) {
+  const {vekil, anahtar, degerlendirImpl = degerlendir, hesapImpl = hesapKontrol, devreImpl = devreKontrol,
+    semayiDegerlendirImpl = semayiDegerlendir} = secenekler;
+  let c;
+  try {
+    c = await (secenekler.sorImpl || asistanaSor)(test, n, secenekler);
+    if (c.hata) return {ok: false, sistemHatasi: true, kritikHata: false, neden: 'Asistan cevap vermedi: ' + c.hata};
+    if (typeof c.metin !== 'string' || !c.metin.trim()) throw new Error('Asistan cevabı boş/geçersiz');
+    // Alıntılanıp reddedilen yanlış öneriler, kelime içeriyor diye başarısız sayılmaz.
+    const yasak = [];
+    const gosterim = semalariHazirla(c.metin);
+    if (gosterim.hata) return {ok: false, sistemHatasi: true, kritikHata: false, neden: gosterim.hata, metin: c.metin};
+    // Metin puanlaması/bağlantı çıkarımı çizimi görmez; şema eksik açıklamayı tamamlayamaz.
+    const d = await degerlendirImpl({vekil, anahtar, test, cevap: gosterim.metin});
+    if (!d.degerlendirildi) return {ok: false, sistemHatasi: true, kritikHata: false, neden: 'Değerlendirici çalışmadı: ' + d.hata, metin: c.metin};
+    const hesap = hesapImpl(test, gosterim.metin, d), devre = devreImpl(test, gosterim.metin, d);
+    const sema = await semayiDegerlendirImpl({vekil, anahtar, soru: test.soru, cevap: gosterim.metin, semalar: gosterim.semalar});
+    return {...denemeKarari(test, d, {hesap, devre, sema, yasak}), metin: c.metin, gelismis: c.gelismis, gelismisHata: c.gelismisHata};
+  } catch (e) {
+    return {ok: false, sistemHatasi: true, kritikHata: false, neden: 'Deneme tamamlanamadı: ' + (e.message || String(e)), metin: c?.metin};
+  }
 }
-async function testEt(t){
-  const tekrar = t.kritik ? 3 : 1, D = [];
-  for (let n = 0; n < tekrar; n++) D.push(await deneme(t, n));
-  const ok = D.every(x => x.ok);
-  return {id: t.id, ad: t.ad, kategori: t.kategori, kritik: !!t.kritik, ok, kritikHata: D.some(x => x.kritikHata), sistemHatasi: D.some(x => x.sistemHatasi), denemeler: D};
+
+export async function kalibreEt(testler, ornekler, secenekler = {}) {
+  if (!Array.isArray(ornekler) || !ornekler.length) throw new Error('Kalibrasyon kümesi boş');
+  const ids = new Set(), sonuc = [];
+  for (const o of ornekler) {
+    const t = testler.find(t => t.id === o.testId);
+    if (!t || typeof o.id !== 'string' || !o.id || ids.has(o.id) || typeof o.cevap !== 'string' || !o.cevap.trim() || typeof o.gecmeli !== 'boolean') {
+      throw new Error('Geçersiz kalibrasyon örneği: ' + o.id);
+    }
+    ids.add(o.id);
+    const denemesi = await denemeYap(t, 0, {...secenekler, sorImpl: async () => ({metin: o.cevap})});
+    const ok = denemesi.sistemHatasi === false && denemesi.ok === o.gecmeli && (!o.kritikOlmali || denemesi.kritikHata === true) &&
+      (!o.semaKritikOlmali || denemesi.semaDenetimi?.kritikHata === true);
+    sonuc.push({id: o.id, testId: o.testId, beklenen: o.gecmeli, ok, denemesi});
+    secenekler.sonucAl?.(sonuc.at(-1));
+  }
+  return sonuc;
 }
-// sınırlı paralellik
-const S = []; let i = 0;
-await Promise.all(Array.from({length: ES_ZAMAN}, async () => { while (i < T.length){ const t = T[i++]; const r = await testEt(t); S.push(r);
-  const kotu = r.denemeler.find(x => !x.ok) || r.denemeler[0];
-  console.log(`${r.ok ? 'GEÇTİ' : r.sistemHatasi ? 'SİSTEM' : r.kritikHata ? 'KRİTİK' : 'KALDI'} ${r.id}${r.kritik ? ' (kritik×' + r.denemeler.length + ')' : ''} ${r.ad}` +
-    (r.ok ? ` | puan ${kotu.puan}` : ` | puan ${kotu.puan ?? '-'} | ölçüt ${kotu.karsilanan ?? '-'} | ${[kotu.neden, kotu.hesap, kotu.kritikNeden, (kotu.eksikler || []).join('; '), (kotu.yasak || []).length ? 'yasak: ' + kotu.yasak.join(', ') : ''].filter(Boolean).join(' | ').slice(0, 400)}`)); } }));
-S.sort((a, b) => a.id.localeCompare(b.id));
-const gecen = S.filter(x => x.ok).length, oran = gecen / S.length;
-const kritikKalan = S.filter(x => x.kritikHata || (x.kritik && !x.ok)), sistem = S.filter(x => x.sistemHatasi);
-const kategori = {}; for (const x of S){ const k = kategori[x.kategori] = kategori[x.kategori] || {gecen: 0, toplam: 0}; k.toplam++; if (x.ok) k.gecen++; }
-const karar = S.length > 0 && !kritikKalan.length && !sistem.length && oran >= ESIK;
-writeFileSync('yztest.json', JSON.stringify({zaman: new Date().toISOString(), degerlendirici: DEGERLENDIRICI, esik: ESIK, gecen, toplam: S.length, oran, karar, kategori, sonuclar: S}, null, 1));
-const tumD = S.flatMap(x => x.denemeler), gel = tumD.filter(d => d.gelismis).length, gh = tumD.map(d => d.gelismisHata).filter(Boolean);
-console.log(`\nGELİŞMİŞ MODEL (Claude): ${gel}/${tumD.length} denemede kullanıldı${gh.length ? ' | ilk hata: ' + gh[0].slice(0, 200) : ''}`);
-console.log(`\nKATEGORİLER: ${Object.entries(kategori).map(([k, v]) => `${k} ${v.gecen}/${v.toplam}`).join(', ')}`);
-console.log(`SONUÇ: ${gecen}/${S.length} (%${(oran * 100).toFixed(1)}) | kritik hata/kalan: ${kritikKalan.length} | değerlendirilemeyen: ${sistem.length} | eşik %${ESIK * 100}`);
-console.log(karar ? 'KARAR: YAYIN ONAYLANDI' : 'KARAR: YAYIN ENGELLENDİ' + (kritikKalan.length ? ' — kritik: ' + kritikKalan.map(x => x.id).join(', ') : '') + (sistem.length ? ' — değerlendirilemeyen: ' + sistem.map(x => x.id).join(', ') : ''));
-process.exit(karar ? 0 : 1);
+
+export async function testEt(test, secenekler) {
+  const denemeler = [];
+  for (let n = 0; n < (test.kritik ? KRITIK_TEKRAR : 1); n++) denemeler.push(await denemeYap(test, n, secenekler));
+  return {id: test.id, ad: test.ad, kategori: test.kategori, kritik: test.kritik,
+    ok: denemeler.every(d => d.ok), kritikHata: denemeler.some(d => d.kritikHata === true),
+    sistemHatasi: denemeler.some(d => d.sistemHatasi === true), denemeler};
+}
+
+export async function testleriCalistir(testler, {secilen = testler, paralel = 6, sonucAl = () => {}, ...secenekler} = {}) {
+  if (!Number.isInteger(paralel) || paralel < 1 || paralel > 12) throw new Error('Geçersiz paralellik');
+  const sonuclar = []; let i = 0;
+  await Promise.all(Array.from({length: Math.min(paralel, secilen.length)}, async () => {
+    while (i < secilen.length) {
+      const r = await testEt(secilen[i++], secenekler);
+      sonuclar.push(r); sonucAl(r, sonuclar);
+    }
+  }));
+  return sonuclar.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function sonucuYaz(r) {
+  const d = r.denemeler.find(x => !x.ok) || r.denemeler[0];
+  console.log(`${r.ok ? 'GEÇTİ' : r.sistemHatasi ? 'SİSTEM' : r.kritikHata ? 'KRİTİK' : 'KALDI'} ${r.id}${r.kritik ? ' (kritik×3)' : ''} ${r.ad}` +
+    (r.ok ? ` | puan ${d.puan}` : ` | puan ${d.puan ?? '-'} | ölçüt ${d.karsilanan ?? '-'}/${d.zorunluSayi ?? '-'} | ` +
+      [d.neden, d.hesap, d.devreKontrol, d.semaKontrol, d.kritikNeden, ...(d.eksikler || []), ...(d.yasak || [])].filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 500)));
+}
+
+export async function main(args = process.argv.slice(2), env = process.env) {
+  if (args[0] === '--rapor-dogrula') {
+    try {
+      if (args.length !== 2) throw new Error('Bir rapor dosyası gerekli');
+      const karar = raporuDogrula(JSON.parse(readFileSync(args[1], 'utf8')), testleriOku(), {commit: env.GITHUB_SHA, kaynakHash: kaynakOzeti(), kalibrasyon: kalibrasyonuOku()});
+      console.log(`RAPOR DOĞRULANDI: ${karar.gecen}/${karar.toplam}; commit ${env.GITHUB_SHA}`);
+      return 0;
+    } catch (e) { console.error('YAYIN ENGELLENDİ: ' + e.message); return 1; }
+  }
+  const yayinModu = args[0] === '--yayin';
+  if (yayinModu) args = args.slice(1);
+  let testler, ayarlar;
+  const rapor = {surum: 3, zaman: new Date().toISOString(), commit: env.GITHUB_SHA || '', kaynakHash: '',
+    yayinModu, tamKume: false, degerlendirici: DEGERLENDIRICI, degerlendiriciSurum: DEGERLENDIRICI_SURUM,
+    karar: false, kalibrasyon: [], sonuclar: []};
+  try {
+    testler = testleriOku();
+    ayarlar = ayarlariOku(env, testler, {yayin: yayinModu});
+    if (args.length !== 2 || !env.IHALE_ANAHTAR) throw new Error('Asistan adresi, geçit adresi ve IHALE_ANAHTAR gerekli');
+    for (const adres of args) {
+      const u = new URL(adres);
+      if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.search || u.hash) throw new Error('Geçersiz sunucu adresi');
+    }
+    if (yayinModu && !/^[0-9a-f]{40}$/.test(env.GITHUB_SHA || '')) throw new Error('Yayında GITHUB_SHA gerekli');
+    Object.assign(rapor, {kaynakHash: kaynakOzeti(), esik: ayarlar.esik, tamKume: ayarlar.tamKume});
+    const ornekler = kalibrasyonuOku();
+    const kaydet = sonuclar => {
+      Object.assign(rapor, sonucKarari(testler, sonuclar, ayarlar), {sonuclar});
+      if (!kalibrasyonKarari(ornekler, rapor.kalibrasyon)) {
+        rapor.karar = false; rapor.nedenler.push('Değerlendirici kalibrasyonu eksik veya başarısız');
+      }
+      writeFileSync('yztest.json', JSON.stringify(rapor, null, 2) + '\n');
+    };
+    kaydet([]); // Yarıda kesilen işlem başarılı/stale bir rapor bırakmasın.
+    const baglanti = {asistan: args[0], vekil: args[1], anahtar: env.IHALE_ANAHTAR, oturum: randomUUID()};
+    rapor.kalibrasyon = await kalibreEt(testler, ornekler, {...baglanti,
+      sonucAl: r => console.log(`KALİBRASYON ${r.ok ? 'GEÇTİ' : 'KALDI'} ${r.id}`)});
+    kaydet([]);
+    if (!kalibrasyonKarari(ornekler, rapor.kalibrasyon)) throw new Error('Değerlendirici bilinen doğru/yanlış cevapları ayıramadı; aday testleri başlatılmadı');
+    const sonuclar = await testleriCalistir(testler, {...ayarlar, ...baglanti,
+      sonucAl: (r, s) => { sonucuYaz(r); kaydet(s); }});
+    kaydet(sonuclar);
+    const denemeler = sonuclar.flatMap(s => s.denemeler);
+    console.log(`\nGELİŞMİŞ MODEL: ${denemeler.filter(d => d.gelismis).length}/${denemeler.length} denemede kullanıldı`);
+    console.log(`KATEGORİLER: ${Object.entries(rapor.kategori).map(([k, v]) => `${k} ${v.gecen}/${v.toplam}`).join(', ')}`);
+    console.log(`SONUÇ: ${rapor.gecen}/${rapor.toplam} (%${(rapor.oran * 100).toFixed(1)}) | kritik: ${rapor.kritikKalan.length} | sistem: ${rapor.sistem.length}`);
+    console.log(rapor.karar ? (yayinModu ? 'KARAR: YAYIN ONAYLANDI' : 'KARAR: TESTLER GEÇTİ (yerel çalışma; yayın raporu değildir)') : 'KARAR: YAYIN ENGELLENDİ — ' + rapor.nedenler.join('; '));
+    return rapor.karar ? 0 : 1;
+  } catch (e) {
+    Object.assign(rapor, {karar: false, hata: e.message || String(e)});
+    writeFileSync('yztest.json', JSON.stringify(rapor, null, 2) + '\n');
+    console.error('SİSTEM: ' + rapor.hata + '\nKARAR: YAYIN ENGELLENDİ');
+    return 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main();
