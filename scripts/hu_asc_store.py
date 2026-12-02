@@ -485,8 +485,8 @@ def paket(pid, ad, sure, tl, seviye):
     step(f'{pid} review screenshot')(shot)()
     def state():
         return api('GET', f'/v1/subscriptions/{SUB}')['data']['attributes'].get('state')
-    step(f'{pid} state')(state)()
-    if os.environ.get('SUBMIT') == '1':
+    durum = step(f'{pid} state')(state)()
+    if os.environ.get('SUBMIT') == '1' and durum != 'APPROVED': # onaylı abonelik yeniden incelemeye gönderilmez
         r = step(f'{pid} submission')(lambda: api('POST', '/v1/subscriptionSubmissions', {'data': {'type': 'subscriptionSubmissions',
             'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}}) or 'ok')()
         if r is None:
@@ -520,11 +520,16 @@ if os.environ.get('SUBMIT') == '1' and SUB_HATA:
 if os.environ.get('SUBMIT') == '1' and not SUB_HATA:
     @step('SUBMIT app version for review')
     def submit():
-        rs = api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+        acik = [x for x in api('GET', f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&limit=20')['data'] if x['attributes'].get('state') == 'READY_FOR_REVIEW']
+        rs = acik[0] if acik else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
             'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})['data']
-        api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
-            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': rs['id']}},
-            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VER}}}}})
+        try:
+            api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+                'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': rs['id']}},
+                'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VER}}}}})
+        except ApiError as x:
+            if not acik: raise
+            note('sürüm zaten inceleme paketinde: ' + str(x)[:160])
         r = api('PATCH', f"/v1/reviewSubmissions/{rs['id']}", {'data': {'type': 'reviewSubmissions', 'id': rs['id'], 'attributes': {'submitted': True}}})['data']
         return 'state ' + str(r['attributes'].get('state'))
     submit()
