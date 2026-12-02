@@ -245,6 +245,16 @@ def age():
     return 'set ' + ','.join(sorted(attrs)) + ' | unknown fields: ' + ','.join(k for k in d['attributes'] if k not in want)
 age()
 
+if os.environ.get('GERI_CEK') == '1': # inceleme bekleyen gönderimi geri çek (yeni derlemeyle yeniden göndermek için)
+    import time as _t
+    for x in api('GET', f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&limit=20')['data']:
+        if x['attributes'].get('state') == 'WAITING_FOR_REVIEW':
+            try:
+                api('PATCH', f"/v1/reviewSubmissions/{x['id']}", {'data': {'type': 'reviewSubmissions', 'id': x['id'], 'attributes': {'canceled': True}}})
+                note('inceleme bekleyen gönderim geri çekildi: ' + x['id'])
+            except Exception as e:
+                note('geri çekilemedi: ' + str(e)[:200])
+    _t.sleep(30)
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')
 ver = next((v for v in vers if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), None)
 YENI_SURUM = os.environ.get('NEW_VERSION', '').strip()

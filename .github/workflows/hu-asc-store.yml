@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       submit: { type: boolean, default: false, description: 'İncelemeye gönder' }
+      geri_cek: { type: boolean, default: false, description: 'İnceleme bekleyen gönderimi geri çek (yeni derlemeyle yeniden göndermek için)' }
       new_version: { type: string, default: '', description: 'Yeni App Store sürümü (örn. 1.0.1); boşsa düzenlenebilir sürüm kullanılır' }
   push:
     branches: [main]
@@ -23,6 +24,7 @@ jobs:
           KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
           SUBMIT: ${{ inputs.submit && '1' || '0' }}
           NEW_VERSION: ${{ inputs.new_version }}
+          GERI_CEK: ${{ inputs.geri_cek && '1' || '0' }}
           ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
         run: |
           set -euo pipefail

@@ -86,6 +86,9 @@ async function sinirla(env, anahtar, [en, sure]){
   await env.DB.prepare('UPDATE sayac SET deger = deger + 1 WHERE anahtar = ?').bind(anahtar).run(); return true;
 }
 
+// Cevabı veren modelin kullanıcıya gösterilen adı
+const modelAdi = m => { m = String(m || ''); const c = m.match(/^claude-(haiku|sonnet|opus)-(\d+)-(\d+)/); if (c) return `Claude ${c[1][0].toUpperCase() + c[1].slice(1)} ${c[2]}.${c[3]}`;
+  if (m.includes('gpt-oss')) return 'GPT-OSS 120B'; if (m.includes('llama-3.3')) return 'Llama 3.3 70B'; if (m.includes('mistral-small')) return 'Mistral Small 3.1'; return m.replace(/^@cf\/[^/]+\//, '').slice(0, 40) || 'Temel model'; };
 const profilAlan = k => ({id: k.id, ad: k.ad, meslek: k.meslek, sehir: k.sehir, firma: k.firma, hakkinda: k.hakkinda, deneyim: k.deneyim, belgeler: k.belgeler, uye: k.olusturma});
 const engelliler = async (env, k) => k ? (await env.DB.prepare('SELECT hedef FROM engel WHERE kid = ?').bind(k.id).all()).results.map(r => r.hedef) : [];
 const yer = n => Array(n).fill('?').join(',');
@@ -533,7 +536,9 @@ export default {
         if (!await sinirla(env, 'asistanip:' + ip, [paket === 'vip' ? 1500 : 400, 86400])) return hata('Bu ağdan bugün çok soru soruldu; yarın tekrar deneyin', 429);
         if (paket === 'ucretsiz' && gunluk >= +A.ucretsiz_gun) return json({hata: `Bugünkü ${A.ucretsiz_gun} ücretsiz soru hakkın doldu. VIP Paket'te ayda ${A.vip_gelismis_ay} gelişmiş soru ve sınırsıza yakın temel soru var.`, sinir: true, kalan: {gun: 0}}, 429);
         if (paket === 'vip' && +A.vip_gun_ust > 0 && gunluk >= +A.vip_gun_ust) return hata('Bugünkü soru sınırına ulaştın; yarın tekrar dene', 429);
-        const gelismis = paket === 'vip' && aylikGel < +A.vip_gelismis_ay && claudeVar(env) && String(A.gelismis_model || '').startsWith('claude');
+        // Kullanıcı modeli seçebilir: 'ucretsiz' seçen VIP'in sorusu temel modelle cevaplanır ve aylık gelişmiş hakkından düşmez.
+        const modelIstek = govde.model === 'ucretsiz' ? 'ucretsiz' : 'gelismis';
+        const gelismis = modelIstek === 'gelismis' && paket === 'vip' && aylikGel < +A.vip_gelismis_ay && claudeVar(env) && String(A.gelismis_model || '').startsWith('claude');
         const gecmis = (Array.isArray(govde.mesajlar) ? govde.mesajlar : []).slice(-8).map(m => ({role: m.rol === 'asistan' ? 'assistant' : 'user', content: metin(m.metin, 2000)})).filter(m => m.content);
         while (gecmis.length && gecmis[0].role !== 'user') gecmis.shift();
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
@@ -646,7 +651,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           await env.DB.batch([art(gun, 'gun'), ...(String(c.model).startsWith('claude') ? [art(ay, 'gelismis')] : []),
             env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, paket, c.model, kayit.konu, kayit.giris, kayit.cikis, Math.round(kayit.maliyet * 10000) / 10000, kayit.ms, kayit.kontrol, kayit.hata)]);
           const kalan = paket === 'ucretsiz' ? {gun: Math.max(0, +A.ucretsiz_gun - gunluk - 1)} : {gelismis_ay: Math.max(0, +A.vip_gelismis_ay - aylikGel - (String(c.model).startsWith('claude') ? 1 : 0))};
-          return json({metin: c.metin || 'Şu an cevap üretemedim; biraz sonra tekrar dene.', kalan, gelismis: String(c.model).startsWith('claude'), ...(gelismis && !String(c.model).startsWith('claude') ? {gelismis_hata: String(kayit.hata || 'bilinmiyor').replace(/sk-[\w-]+/g, '***').slice(0, 160)} : {}), kaynaklar: kartlar.map(K => ({baslik: K.baslik, kaynak: K.kaynak})), ...(hes ? {hesap: hes} : {})});
+          return json({metin: c.metin || 'Şu an cevap üretemedim; biraz sonra tekrar dene.', kalan, gelismis: String(c.model).startsWith('claude'), model: modelAdi(c.model), istenen: modelIstek, ...(gelismis && !String(c.model).startsWith('claude') ? {gelismis_hata: String(kayit.hata || 'bilinmiyor').replace(/sk-[\w-]+/g, '***').slice(0, 160)} : {}), kaynaklar: kartlar.map(K => ({baslik: K.baslik, kaynak: K.kaynak})), ...(hes ? {hesap: hes} : {})});
         } catch(e){
           try { await env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, paket, kayit.model, kayit.konu, kayit.giris, kayit.cikis, kayit.maliyet, kayit.ms, '', String(e.message || e).slice(0, 300)).run(); } catch(_){}
           return hata('Mühendis şu an cevap veremiyor; biraz sonra tekrar dene', 503);
