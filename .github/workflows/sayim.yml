@@ -9,9 +9,11 @@ jobs:
     steps:
       - run: |
           npm i -g wrangler@3 >/dev/null 2>&1
-          q(){ echo "== $1"; npx wrangler d1 execute santiyex --remote --json --command "$2" 2>/dev/null | python3 -c "import json,sys;[print(r) for x in json.load(sys.stdin) for r in x['results']]"; }
+          q(){ echo "== $1"; npx wrangler d1 execute santiyex --remote --json --command "$2" 2>&1 | tee /tmp/o | python3 -c "import json,sys;[print(r) for x in json.load(sys.stdin) for r in x['results']]" || tail -5 /tmp/o; }
           q kullanici "SELECT COUNT(*) toplam, SUM(CASE WHEN son > (strftime('%s','now')-30*86400)*1000 THEN 1 ELSE 0 END) aktif30 FROM kullanici"
-          q kullanici_ay "SELECT strftime('%Y-%m', zaman/1000, 'unixepoch') ay, COUNT(*) n FROM kullanici GROUP BY ay ORDER BY ay"
+          q kullanici_ay "SELECT strftime('%Y-%m', olusturma/1000, 'unixepoch') ay, COUNT(*) n FROM kullanici GROUP BY ay ORDER BY ay"
           q yz_cihaz "SELECT COUNT(DISTINCT kim) kisi, COUNT(*) soru, MIN(datetime(zaman/1000,'unixepoch')) ilk FROM yz_kayit WHERE kim NOT LIKE 'c:otomatik-test%' AND kim NOT LIKE 'c:deneme%'"
           q izle_platform "SELECT platform, COUNT(*) cihaz FROM izle_oturum GROUP BY platform ORDER BY cihaz DESC"
           q izle_model "SELECT platform, model, surum, datetime(son/1000,'unixepoch') son FROM izle_oturum ORDER BY son DESC LIMIT 25"
+          q dil "SELECT dil, COUNT(*) n FROM kullanici GROUP BY dil"
+          q izle_dil "SELECT dil, platform, COUNT(*) n FROM izle_oturum GROUP BY dil, platform"
