@@ -78,7 +78,11 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
         <button class="dugme ikincil" id="iAy" style="padding:8px 10px">⚙ Ayarlar</button></div>
       <div style="height:8px;background:var(--alan);border-radius:4px;overflow:hidden;margin-top:8px"><div style="height:100%;width:${Math.min(100, gn)}%;background:var(--iyi)"></div></div>${uyari}
       <div class="secenekler" style="grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px"><button data-g="tablo" class="${gorunum === 'tablo' ? 'on' : ''}" style="padding:8px 2px;font-size:12px">Takip tablosu</button><button data-g="detay" class="${gorunum === 'detay' ? 'on' : ''}" style="padding:8px 2px;font-size:12px">Detaylı tablo</button><button data-g="kalem" style="padding:8px 2px;font-size:12px">✎ Kalemler</button></div></div>`;
+    const eskiK = ic.querySelector('.ilr-kaydir'), yerK = eskiK ? {x: eskiK.scrollLeft, y: eskiK.scrollTop, g: eskiK.dataset.g} : null, sayfaY = scrollY;
     ic.innerHTML = ust + (gorunum === 'detay' ? detayHtml(s) : tabloHtml(s, B, G));
+    const yeniK = ic.querySelector('.ilr-kaydir'); // işlemden sonra tablo olduğu yerde kalsın, başa kaymasın
+    if (yeniK){ yeniK.dataset.g = gorunum; if (yerK && yerK.g === gorunum){ yeniK.scrollLeft = yerK.x; yeniK.scrollTop = yerK.y; } }
+    if (yerK) scrollTo(scrollX, sayfaY);
     const yenile = g => ekran(s, ic, kaydetS, g || gorunum);
     ic.querySelectorAll('[data-g]').forEach(b => b.onclick = () => b.dataset.g === 'kalem' ? kalemler(s, kaydetS, () => yenile()) : yenile(b.dataset.g));
     ic.querySelector('#iAy').onclick = () => ayarlar(s, kaydetS, () => yenile());
@@ -87,7 +91,9 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
       let sustur = 0; // sürükleyip doldurduktan hemen sonra gelen dokunma hücreyi açmasın
       ic.querySelectorAll('[data-c]').forEach(td => td.onclick = () => { if (Date.now() < sustur) return; hucre(s, td.dataset.c, td.dataset.b, kaydetS, () => yenile()); });
       doldurmaBagla(ic.querySelector('table.ilr-tablo'), s, kaydetS, () => yenile(), () => { sustur = Date.now() + 500; });
-      ic.querySelectorAll('[data-km]').forEach(th => th.onclick = () => kalemDuzenle(s, th.dataset.km, kaydetS, () => yenile()));
+      let thSustur = 0;
+      ic.querySelectorAll('[data-km]').forEach(th => th.onclick = () => { if (Date.now() < thSustur) return; kalemDuzenle(s, th.dataset.km, kaydetS, () => yenile()); });
+      sutunTasiBagla(ic.querySelector('table.ilr-tablo'), s, kaydetS, () => yenile(), () => { thSustur = Date.now() + 500; });
       ic.querySelector('#iEk').onclick = () => kalemDuzenle(s, null, kaydetS, () => yenile());
     }
     ic.querySelector('#iYaz').onclick = () => yazdir(s);
@@ -106,10 +112,10 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
   }
   function tabloHtml(s, B, G){
     const I = hazirla(s);
-    return `<div class="kart"><p class="not" style="margin:0 0 8px">Hücreye dokun: yüzde ya da yapılan daire sayısını gir. Hücreye basılı tutup sürükle: aynı değer sürüklediğin bütün hücrelere dolar. Kalem başlığına dokun: adını ve payını değiştir.</p>
-      <div style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt ilr-tablo" style="border-collapse:separate;border-spacing:3px;font-size:12px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">
+    return `<div class="kart"><p class="not" style="margin:0 0 8px">Hücreye dokun: yüzde ya da yapılan daire sayısını gir. Hücreye basılı tutup sürükle: aynı değer sürüklediğin bütün hücrelere dolar. Kalem başlığına dokun: adını ve payını değiştir. Başlığa basılı tutup sürükle: sütunun yerini değiştir.</p>
+      <div class="ilr-kaydir" style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt ilr-tablo" style="border-collapse:separate;border-spacing:3px;font-size:12px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none">
       <thead>${G.some(g => g.ad) ? `<tr><th style="position:sticky;left:0;background:var(--kart)"></th>${G.map(g => `<th colspan="${g.L.length}" style="background:#e8f0fe;border-radius:6px;padding:4px;font-size:11px">${kacis(g.ad || '—')} <span class="not">${yz(g.L.reduce((t, k) => t + (+k.pay || 0), 0))}</span></th>`).join('')}<th></th></tr>` : ''}
-      <tr><th style="position:sticky;left:0;background:var(--kart);text-align:left">${I.mod === 'blok' ? 'Blok' : 'Kat'}</th>${G.flatMap(g => g.L).map(k => `<th data-km="${k.id}" style="min-width:70px;font-weight:600;vertical-align:bottom;cursor:pointer">${kacis(k.ad)}<div class="not" style="margin:2px 0 0;font-weight:400">pay ${yz(+k.pay || 0)}<br><b>${yz(kalemA(s, k, B))}</b></div></th>`).join('')}<th><button class="dugme ikincil" id="iEk" style="padding:6px 10px">+</button></th></tr></thead>
+      <tr><th style="position:sticky;left:0;background:var(--kart);text-align:left">${I.mod === 'blok' ? 'Blok' : 'Kat'}</th>${G.flatMap(g => g.L).map(k => `<th data-km="${k.id}" style="min-width:70px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:600;vertical-align:bottom;cursor:pointer">${kacis(k.ad)}<div class="not" style="margin:2px 0 0;font-weight:400">pay ${yz(+k.pay || 0)}<br><b>${yz(kalemA(s, k, B))}</b></div></th>`).join('')}<th><button class="dugme ikincil" id="iEk" style="padding:6px 10px">+</button></th></tr></thead>
       <tbody>${B.map(b => `<tr><th style="position:sticky;left:0;background:var(--kart);text-align:left;white-space:nowrap">${kacis(b.ad)}${I.mod === 'blok' && b.daire ? `<div class="not" style="margin:0;font-weight:400">${b.daire} daire</div>` : ''}</th>${G.flatMap(g => g.L).map(k => hucreGor(I, k, b)).join('')}<td></td></tr>`).join('')}</tbody></table></div>
       ${altDugmeler}</div>`;
   }
@@ -127,12 +133,63 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
   function detayHtml(s){
     const {R, B, bedel, top} = satirlar(s), p = x => '%' + yuv(x * 100, 2).toLocaleString('tr-TR');
     return `<div class="kart"><p class="not" style="margin:0 0 8px">${bedel ? 'Götürü bedel ' + tl(bedel) : 'Tutarları görmek için ⚙ Ayarlar\'dan götürü bedeli gir.'}</p>
-      <div style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt" style="font-size:11px;border-collapse:collapse;white-space:nowrap">
+      <div class="ilr-kaydir" style="overflow:auto;-webkit-overflow-scrolling:touch"><table class="pt" style="font-size:11px;border-collapse:collapse;white-space:nowrap">
       <thead><tr style="background:#e8f0fe"><th style="text-align:left">İmalat grubu</th><th style="text-align:left">İmalatın adı</th>${B.map(b => `<th>${kacis(b.ad)}</th>`).join('')}<th>İmalat % (A)</th><th>Bölüm payı (B)</th><th>Grup payı (C)</th><th>Katsayı D=B×C</th>${bedel ? '<th>Birim fiyat E</th><th>İmalat tutarı F=A×E</th>' : ''}<th>Grup ilerleme</th></tr></thead>
       <tbody>${R.map(r => `<tr>${r.ilk ? `<td rowspan="${r.n}" style="background:#f3f7ff;font-weight:600;white-space:normal;min-width:110px">${kacis(r.grup || '—')}</td>` : ''}<td style="white-space:normal;min-width:140px">${kacis(r.k.ad)}</td>${r.B.map(v => `<td style="text-align:center;${v > 0 ? 'background:#fff6c8' : ''}">${v ? p(v) : ''}</td>`).join('')}
         <td style="text-align:right">${p(r.A)}</td><td style="text-align:right">${p(r.bolum)}</td>${r.ilk ? `<td rowspan="${r.n}" style="text-align:right;background:#fff6c8">${p(r.gp)}</td>` : ''}<td style="text-align:right">${yuv(r.kat, 6).toLocaleString('tr-TR')}</td>${bedel ? `<td style="text-align:right">${tl(r.fiyat)}</td><td style="text-align:right">${tl(r.tutar)}</td>` : ''}${r.ilk ? `<td rowspan="${r.n}" style="text-align:right;font-weight:600">${p(r.gA)}</td>` : ''}</tr>`).join('')}
       <tr style="background:#e8f0fe;font-weight:700"><td colspan="${2 + B.length}">Toplam</td><td style="text-align:right">${p(genel(s) / 100)}</td><td></td><td></td><td style="text-align:right">${yuv(R.reduce((t, r) => t + r.kat, 0), 4).toLocaleString('tr-TR')}</td>${bedel ? `<td style="text-align:right">${tl(bedel)}</td><td style="text-align:right">${tl(top)}</td>` : ''}<td></td></tr></tbody></table></div>
       ${altDugmeler}</div>`;
+  }
+
+  /* ---------- parmağın üstünde küçük etiket: hangi kat, hangi kalem ---------- */
+  function etiket(x, y, yazi){
+    let d = document.querySelector('.ilr-etiket');
+    if (!yazi){ if (d){ clearTimeout(d._t); d._t = setTimeout(() => d.remove(), 900); } return; }
+    if (!d){ d = document.createElement('div'); d.className = 'ilr-etiket'; d.style.cssText = 'position:fixed;z-index:80;pointer-events:none;background:#1f2937;color:#fff;border-radius:10px;padding:5px 9px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25);transform:translate(-50%,-100%);max-width:80vw;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(d); }
+    clearTimeout(d._t); d.textContent = yazi;
+    d.style.left = Math.max(70, Math.min(innerWidth - 70, x)) + 'px'; d.style.top = Math.max(40, y - 34) + 'px';
+  }
+  const hucreAdi = (I, td) => { const km = I.kalemler.find(k => k.id === td.dataset.c); return `${td.dataset.b} · ${km ? km.ad : ''}`; };
+
+  /* ---------- kalem başlığına basılı tut + sürükle: sütunun yerini değiştir ---------- */
+  function sutunTasiBagla(tablo, s, kaydetS, sonra, tiklamaSustur){
+    if (!tablo) return;
+    const I = hazirla(s), kap = tablo.closest('.ilr-kaydir');
+    let kaynak = null, hedef = null, zaman = null, aktif = false, x0 = 0, y0 = 0, kay = null;
+    const boya = () => tablo.querySelectorAll('th[data-km]').forEach(th => { th.style.outline = th === kaynak ? '2px dashed #f59e0b' : th === hedef ? '2px solid #f59e0b' : ''; th.style.opacity = th === kaynak ? '.55' : ''; });
+    const kenarKaydir = x => { clearInterval(kay); kay = null; if (!kap) return; const r = kap.getBoundingClientRect(), d = x < r.left + 40 ? -12 : x > r.right - 40 ? 12 : 0; if (d) kay = setInterval(() => { kap.scrollLeft += d; }, 30); };
+    const bitir = async () => {
+      clearTimeout(zaman); clearInterval(kay); kay = null; etiket();
+      if (!aktif){ kaynak = null; return; }
+      aktif = false; tiklamaSustur();
+      const a = kaynak, b = hedef; kaynak = hedef = null; boya();
+      if (!a || !b || a === b) return;
+      const km = I.kalemler.find(k => k.id === a.dataset.km), hk = I.kalemler.find(k => k.id === b.dataset.km); if (!km || !hk) return;
+      const eskiSira = I.kalemler.slice(), eskiGrup = km.grup;
+      const i = I.kalemler.indexOf(km); I.kalemler.splice(i, 1);
+      const j = I.kalemler.indexOf(hk); I.kalemler.splice(i <= j ? j + 1 : j, 0, km); // sağa taşırken hedefin sağına, sola taşırken soluna
+      km.grup = hk.grup;
+      await kaydetS(); sonra();
+      geriAl(`"${km.ad}" taşındı`, async () => { I.kalemler = eskiSira; km.grup = eskiGrup; await kaydetS(); sonra(); });
+    };
+    const basla = (th, x, y) => { kaynak = hedef = th; x0 = x; y0 = y; clearTimeout(zaman);
+      zaman = setTimeout(() => { aktif = true; try { navigator.vibrate && navigator.vibrate(15); } catch(e){} boya(); etiket(x, y, 'Sütunu taşı: ' + th.firstChild.textContent.trim()); }, 400); };
+    const tasi = (x, y, e) => {
+      if (!kaynak) return;
+      if (!aktif){ if (Math.abs(x - x0) > 10 || Math.abs(y - y0) > 10){ clearTimeout(zaman); kaynak = null; } return; }
+      if (e && e.cancelable) e.preventDefault();
+      kenarKaydir(x);
+      const el = document.elementFromPoint(x, y), th = el && el.closest && (el.closest('th[data-km]') || (el.closest('td[data-c]') && tablo.querySelector(`th[data-km="${el.closest('td[data-c]').dataset.c}"]`)));
+      if (th && tablo.contains(th) && th !== hedef){ hedef = th; boya(); }
+      etiket(x, y, hedef && hedef !== kaynak ? '→ ' + hedef.firstChild.textContent.trim() : 'Sütunu taşı: ' + kaynak.firstChild.textContent.trim());
+    };
+    tablo.addEventListener('touchstart', e => { const th = e.target.closest('th[data-km]'); if (th && e.touches.length === 1) basla(th, e.touches[0].clientX, e.touches[0].clientY); }, {passive: true});
+    tablo.addEventListener('touchmove', e => { const t = e.touches[0]; tasi(t.clientX, t.clientY, e); }, {passive: false});
+    tablo.addEventListener('touchend', () => bitir()); tablo.addEventListener('touchcancel', () => { aktif = false; bitir(); });
+    tablo.addEventListener('mousedown', e => { const th = e.target.closest('th[data-km]'); if (th) basla(th, e.clientX, e.clientY); });
+    if (sutunTasiBagla.fare) sutunTasiBagla.fare.abort();
+    const ac = sutunTasiBagla.fare = new AbortController();
+    addEventListener('mousemove', e => tasi(e.clientX, e.clientY, e), {signal: ac.signal}); addEventListener('mouseup', () => bitir(), {signal: ac.signal});
   }
 
   /* ---------- basılı tut + sürükle: Excel'deki gibi doldurma ---------- */
@@ -148,8 +205,10 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
       secili = hucreler.filter(td => { const p = yer(td); return p.r >= r1 && p.r <= r2 && p.k >= k1 && p.k <= k2; });
       secili.forEach(td => { td.style.outline = '2px solid var(--ana, #f59e0b)'; td.style.boxShadow = 'inset 0 0 0 999px rgba(245,158,11,.18)'; });
     };
+    let sx = 0, sy = 0;
+    const yazEtiket = () => { if (!bas) return etiket(); const n = secili.length; etiket(sx, sy, n > 1 ? `${bas.dataset.b} → ${son.dataset.b} · ${n} hücre` : hucreAdi(I, son || bas)); };
     const bitir = async () => {
-      clearTimeout(zaman); zaman = null;
+      clearTimeout(zaman); zaman = null; etiket();
       if (!aktif){ bas = null; return; }
       aktif = false; tiklamaSustur();
       const v = +I.deger[bas.dataset.c + '|' + bas.dataset.b] || 0, eski = {};
@@ -160,14 +219,16 @@ export function kur({perde, toast, kacis, baski, kaydet, wp, tarihYaz, excelYap,
       await kaydetS(); sonra();
       geriAl(`${L.length} hücre ${v ? (v >= 100 ? '✓ tamamlandı' : '%' + yuv(v, 1) + ' dolduruldu') : 'temizlendi'}`, async () => { for (const [h, x] of Object.entries(eski)){ if (x) I.deger[h] = x; else delete I.deger[h]; } await kaydetS(); sonra(); });
     };
-    const basla = (td, x, y) => { bas = son = td; x0 = x; y0 = y; clearTimeout(zaman);
-      zaman = setTimeout(() => { aktif = true; try { navigator.vibrate && navigator.vibrate(15); } catch(e){} isaretle(); }, 350); };
+    const basla = (td, x, y) => { bas = son = td; x0 = sx = x; y0 = sy = y; clearTimeout(zaman); etiket(x, y, hucreAdi(I, td));
+      zaman = setTimeout(() => { aktif = true; try { navigator.vibrate && navigator.vibrate(15); } catch(e){} isaretle(); yazEtiket(); }, 350); };
     const tasi = (x, y, e) => {
       if (!bas) return;
-      if (!aktif){ if (Math.abs(x - x0) > 10 || Math.abs(y - y0) > 10){ clearTimeout(zaman); bas = null; } return; } // basılı tutmadan kaydırırsa normal kaydırma
+      if (!aktif){ if (Math.abs(x - x0) > 10 || Math.abs(y - y0) > 10){ clearTimeout(zaman); bas = null; etiket(); } return; } // basılı tutmadan kaydırırsa normal kaydırma
       if (e && e.cancelable) e.preventDefault();
+      sx = x; sy = y;
       const el = document.elementFromPoint(x, y), td = el && el.closest && el.closest('td[data-c]');
       if (td && tablo.contains(td) && td !== son){ son = td; isaretle(); }
+      yazEtiket();
     };
     tablo.addEventListener('touchstart', e => { const td = e.target.closest('td[data-c]'); if (td && e.touches.length === 1) basla(td, e.touches[0].clientX, e.touches[0].clientY); }, {passive: true});
     tablo.addEventListener('touchmove', e => { const t = e.touches[0]; tasi(t.clientX, t.clientY, e); }, {passive: false});
