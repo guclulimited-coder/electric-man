@@ -36,13 +36,13 @@ export const SEMA = {
     cizgi('M60 112 H80 V40 H470 V105', R.N) + cizgi('M60 142 H70 V218 H486 V118', R.PE, 2, 1) + lamba(455, 120, 'Lamba'), 240, ACIK + ' · Her ek nokta için bir ara vaviyen'),
   priz: () => kap(kaynak(14, 60) +
     `<rect x="330" y="70" width="110" height="110" rx="18" fill="#fff" stroke="${R.K}" stroke-width="2"/><circle cx="385" cy="125" r="34" fill="#f8fafc" stroke="${R.K}" stroke-width="1.5"/><circle cx="370" cy="125" r="5" fill="${R.K}"/><circle cx="400" cy="125" r="5" fill="${R.K}"/><rect x="380" y="88" width="10" height="7" fill="${R.PE}"/><rect x="380" y="155" width="10" height="7" fill="${R.PE}"/>` +
-    cizgi('M60 82 H250 V125 H365') + cizgi('M60 112 H230 V140 H404 V130', R.N) + cizgi('M60 142 H210 V200 H470 V91 H390', R.PE, 2, 1) +
+    cizgi('M60 82 H250 V100 H404 V120') + cizgi('M60 112 H230 V150 H370 V130', R.N) + yazi(356, 129, 'N', R.N, 10, 'end') + yazi(414, 129, 'L', R.L, 10, 'start') + yazi(385, 196, 'önden bakınca: L sağ, N sol', R.K, 9) + cizgi('M60 142 H210 V200 H470 V91 H390', R.PE, 2, 1) +
     yazi(150, 76, 'L (2,5 mm²)', R.L, 10) + yazi(150, 106, 'N', R.N, 10) + yazi(150, 136, 'PE', R.PE, 10) + yazi(385, 60, 'Topraklı priz', R.K, 10) + yazi(260, 222, 'priz devresi: 16 A sigorta + 30 mA kaçak akım', R.K, 10), 240, ACIK),
   kacak: () => kap(kaynak(14, 60) +
     `<rect x="130" y="60" width="80" height="100" rx="6" fill="#eef6ff" stroke="${R.K}" stroke-width="1.8"/>${yazi(170, 52, 'Kaçak akım', R.K, 10)}${yazi(170, 105, '30 mA', R.K, 12)}${yazi(170, 122, '2 kutup', R.K, 9)}` +
     `<rect x="270" y="60" width="46" height="60" rx="6" fill="#fff" stroke="${R.K}" stroke-width="1.8"/>${yazi(293, 52, 'Sigorta', R.K, 10)}${yazi(293, 95, '16 A', R.K, 11)}` +
     cizgi('M60 82 H130 M210 82 H270 M316 82 H470') + cizgi('M60 112 H130 M210 112 H250 V145 H470', R.N) + cizgi('M60 142 H110 V200 H470', R.PE, 2, 1) +
-    yazi(480, 86, 'L', R.L, 11, 'start') + yazi(480, 149, 'N', R.N, 11, 'start') + yazi(480, 204, 'PE', R.PE, 11, 'start') + yazi(300, 225, 'PE kaçak akım rölesinden geçmez', R.K, 10), 240, ACIK),
+    yazi(480, 86, 'L', R.L, 11, 'start') + yazi(480, 149, 'N', R.N, 11, 'start') + yazi(480, 204, 'PE', R.PE, 11, 'start') + yazi(300, 225, 'PE kaçak akım rölesinden geçmez', R.K, 10), 240, ACIK + ' · Sıra: sayaç → ana sigorta → kaçak akım rölesi → hat sigortası → hat'),
   yildizucgen: () => kap(
     yazi(40, 30, 'L1 L2 L3', R.L, 11, 'start') + cizgi('M40 40 H500 M40 52 H500 M40 64 H500', R.L, 1.8) +
     `<rect x="70" y="90" width="80" height="44" rx="6" fill="#fff" stroke="${R.K}" stroke-width="1.8"/>${yazi(110, 117, 'K1 ana', R.K, 11)}` +

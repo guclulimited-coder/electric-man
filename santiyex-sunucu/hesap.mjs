@@ -64,7 +64,10 @@ export const HESAPLAR = {
     return {formul: 'V = a·b·h·adet', girdiler: {uzunluk_m: a, genislik_m: b, yukseklik_m: h, adet: n}, sonuc: {hacim_m3: y(V, 3), fireli_m3: y(V * (1 + fire / 100), 3)}};
   },
   kdv_tevkifat(g){
-    const T = sayi(g.tutar), oran = sayi(g.kdv) ?? 20, pay = sayi(g.tevkifat_pay) ?? 4, payda = sayi(g.tevkifat_payda) ?? 10;
+    const T = sayi(g.tutar); let oran = sayi(String(g.kdv ?? '').replace('%', '')) ?? 20, pay = sayi(g.tevkifat_pay) ?? 4, payda = sayi(g.tevkifat_payda) ?? 10;
+    if (oran > 0 && oran < 1) oran *= 100; // 0,20 gibi kesir verilmişse yüzdeye çevir (0,2 → %20)
+    { const m = String(g.tevkifat ?? g.tevkifat_pay ?? '').match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/); if (m){ pay = +m[1]; payda = +m[2]; } }
+    if (pay > 0 && pay < 1 && g.tevkifat_payda == null){ pay *= 10; payda = 10; } // 0,4 → 4/10
     if (!T) return {eksik: 'KDV hariç tutar'};
     const kdv = T * oran / 100, tev = kdv * pay / payda;
     return {formul: 'KDV = tutar·oran; tevkifat = KDV·pay/payda', girdiler: {tutar: T, kdv_orani: oran, tevkifat: `${pay}/${payda}`}, sonuc: {kdv: y(kdv), tevkif_edilen: y(tev), saticiya_odenen_kdv: y(kdv - tev), fatura_toplami: y(T + kdv), odenecek: y(T + kdv - tev)}};

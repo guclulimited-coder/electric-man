@@ -53,8 +53,8 @@ const SEMA_YAZI = {
   komutator: 'L komütatörün L ucuna; L1 çıkışı Lamba 1e, L2 çıkışı Lamba 2ye; N doğrudan iki lambaya; PE armatürlere.',
   vaviyen: 'L panodan Vaviyen 1in C (ortak) ucuna; Vaviyen 1 L1 → Vaviyen 2 L1 ve Vaviyen 1 L2 → Vaviyen 2 L2 iki gezici (mekik) tel; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre.',
   aravaviyen: 'L Vaviyen 1in C ucuna; Vaviyen 1in L1 ve L2 gezici telleri ara vaviyenin giriş çiftine, ara vaviyenin çıkış çifti Vaviyen 2nin L1 ve L2 uçlarına; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre; her ek nokta için bir ara vaviyen.',
-  priz: 'L (2,5 mm²), N ve PE topraklı prizin L, N ve toprak uçlarına; priz devresi 16 A sigorta ve 30 mA kaçak akım ile korunur.',
-  kacak: 'L ve N 2 kutuplu 30 mA kaçak akım rölesinden geçip 16 A sigortaya ve hatta gider; PE kaçak akım rölesinden geçmez.',
+  priz: 'L (2,5 mm²) önden bakınca sağ deliğe, N sol deliğe, PE topraklama tırnaklarına; priz devresi 16 A sigorta ve 30 mA kaçak akım ile korunur.',
+  kacak: 'Sıra: sayaç → ana sigorta → kaçak akım rölesi → hat sigortası → hat. L ve N 2 kutuplu 30 mA kaçak akım rölesinden geçip 16 A hat sigortasına ve hatta gider; PE kaçak akım rölesinden geçmez.',
   yildizucgen: 'L1 L2 L3 → K1 ana kontaktör → motor U1 V1 W1; K3 üçgen kontaktörü W2 U2 V2 uçlarını şebekeye bağlar; K2 yıldız kontaktörü W2 U2 V2 uçlarını kısa devre eder (yıldız noktası); K2 ile K3 arasında kilitleme; zaman rölesi K2→K3 geçişini yapar; motor etiketinde 400 V Δ olmalı.',
 };
 const semaAc = m => m.replace(/\[\[SEMA:([a-z]+)\]\]/g, (_, a) => SEMA_YAZI[a] ? `[Uygulamanın çizdiği şema: ${SEMA_YAZI[a]}]` : '');
