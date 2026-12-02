@@ -270,6 +270,77 @@ export default {
         return hata('YOL', 404);
       }
 
+      /* ---------- ortak şantiye: iş takibi tablosu ekiple canlı (2 Aralık 2026) ---------- */
+      if (yol === '/ortak' || yol.startsWith('/ortak/')){
+        if (!k) return hata('Giriş gerekli', 401);
+        const P = yol.split('/').filter(Boolean), kod = metin(P[1], 20).toUpperCase();
+        const jsonAl = (x, en) => { const t = JSON.stringify(x ?? null); return t.length <= en ? t : null; };
+        const uyeMi = async () => !!(await env.DB.prepare('SELECT 1 FROM ortak_uye WHERE kod = ? AND kid = ?').bind(kod, k.id).first());
+        const tam = async (o, surum) => {
+          if (+surum === o.surum) return {surum: o.surum};
+          const g = await env.DB.prepare('SELECT t, k, h, e, y, olay FROM ortak_gecmis WHERE kod = ? ORDER BY rowid DESC LIMIT 3000').bind(kod).all();
+          const f = await env.DB.prepare('SELECT h, id, t, k FROM ortak_foto WHERE kod = ?').bind(kod).all();
+          const u = await env.DB.prepare('SELECT u.kid, u.ad, u.son FROM ortak_uye u WHERE u.kod = ? ORDER BY u.zaman').bind(kod).all();
+          return {kod, surum: o.surum, sahip: o.sahip === k.id, yapi: JSON.parse(o.yapi), deger: JSON.parse(o.deger), gecmis: g.results.reverse(), foto: f.results, uyeler: u.results};
+        };
+        if (P.length === 1 && M === 'POST'){ // yeni ortak şantiye
+          if (!await sinirla(env, 'ortak:' + k.id, [20, 86400])) return hata('Bugün çok fazla paylaşım açtın', 429);
+          const yapi = jsonAl(govde.yapi, 200000), deger = jsonAl(govde.deger || {}, 400000); if (!yapi || !deger) return hata('Tablo çok büyük');
+          const H = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          let yeniKod = '';
+          for (let i = 0; i < 6 && !yeniKod; i++){ const b = new Uint8Array(7); crypto.getRandomValues(b); const aday = 'SXT-' + [...b].map(x => H[x % H.length]).join('');
+            try { await env.DB.batch([env.DB.prepare('INSERT INTO ortak (kod, sahip, yapi, deger, surum, guncel, zaman) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(aday, k.id, yapi, deger, simdi(), simdi()),
+              env.DB.prepare('INSERT INTO ortak_uye (kod, kid, ad, son, zaman) VALUES (?, ?, ?, ?, ?)').bind(aday, k.id, metin(govde.ad, 60), simdi(), simdi())]); yeniKod = aday; } catch(e){} }
+          if (yeniKod){
+            const G = (Array.isArray(govde.gecmis) ? govde.gecmis.slice(-3000) : []).filter(g => g && g.h); // paylaşmadan önceki geçmiş de ekibe gider
+            for (let i = 0; i < G.length; i += 100) await env.DB.batch(G.slice(i, i + 100).map(g => env.DB.prepare('INSERT INTO ortak_gecmis (kod, t, k, h, e, y, olay) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(yeniKod, Math.min(simdi(), +g.t || simdi()), metin(g.k, 60), metin(g.h, 200), +g.e || 0, +g.y || 0, metin(g.olay, 60))));
+            return json({kod: yeniKod, surum: 1});
+          }
+          throw new Error('Kod üretilemedi');
+        }
+        const o = kod && await env.DB.prepare('SELECT * FROM ortak WHERE kod = ?').bind(kod).first();
+        if (!o) return hata('Bu kodla paylaşılan şantiye yok', 404);
+        if (P[2] === 'katil' && M === 'POST'){
+          if (!await sinirla(env, 'ortakKatil:' + k.id, [30, 3600])) return hata('Çok fazla deneme; biraz sonra tekrar dene', 429);
+          const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM ortak_uye WHERE kod = ?').bind(kod).first(); if (n.n >= 50 && !await uyeMi()) return hata('Bu şantiyede en çok 50 kişi olabilir');
+          await env.DB.prepare('INSERT INTO ortak_uye (kod, kid, ad, son, zaman) VALUES (?, ?, ?, ?, ?) ON CONFLICT(kod, kid) DO UPDATE SET ad = excluded.ad, son = excluded.son').bind(kod, k.id, metin(govde.ad, 60), simdi(), simdi()).run();
+          return json(await tam(o, -1));
+        }
+        if (!await uyeMi()) return hata('Bu şantiyenin ekibinde değilsin', 403);
+        if (P.length === 2 && M === 'GET'){
+          await env.DB.prepare('UPDATE ortak_uye SET son = ? WHERE kod = ? AND kid = ? AND son < ?').bind(simdi(), kod, k.id, simdi() - 60e3).run();
+          return json(await tam(o, q.get('surum')));
+        }
+        if (P[2] === 'foto' && P[3] && M === 'GET'){
+          const f = await env.DB.prepare('SELECT u FROM ortak_foto WHERE kod = ? AND id = ?').bind(kod, metin(P[3], 40)).first();
+          return f ? json({u: f.u}) : hata('Fotoğraf yok', 404);
+        }
+        if (P[2] === 'ops' && M === 'POST'){ // değişiklikler: {ops: [{tip: 'd', h, v, t, k} | {tip: 'f', h, id, u, t, k} | {tip: 'fs', h, id}], yapi?}; geçmiş sunucuda yazılır
+          if (!await sinirla(env, 'ortakOps:' + k.id, [600, 3600])) return hata('Çok fazla değişiklik; biraz sonra tekrar dene', 429);
+          const ops = Array.isArray(govde.ops) ? govde.ops.slice(0, 500) : [], deger = JSON.parse(o.deger), Q = [];
+          for (const x of ops){
+            const h = metin(x.h, 200); if (!h) continue;
+            const t = Math.min(simdi(), +x.t || simdi()), kim = metin(x.k, 60), gec = (e, y, olay) => Q.push(env.DB.prepare('INSERT INTO ortak_gecmis (kod, t, k, h, e, y, olay) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(kod, t, kim, h, e, y, olay));
+            if (x.tip === 'd'){ const v = Math.max(0, Math.min(100, +x.v || 0)), e = +deger[h] || 0; if (v === e) continue; if (v) deger[h] = v; else delete deger[h]; gec(e, v, ''); }
+            else if (x.tip === 'f'){ const u = foto(x.u); if (u){ Q.push(env.DB.prepare('INSERT OR IGNORE INTO ortak_foto (kod, h, id, u, t, k) VALUES (?, ?, ?, ?, ?, ?)').bind(kod, h, metin(x.id, 40), u, t, kim)); gec(0, 0, 'fotoğraf eklendi'); } }
+            else if (x.tip === 'fs'){ Q.push(env.DB.prepare('DELETE FROM ortak_foto WHERE kod = ? AND id = ?').bind(kod, metin(x.id, 40))); gec(0, 0, 'fotoğraf silindi'); }
+          }
+          let yapi = o.yapi; if (govde.yapi){ yapi = jsonAl(govde.yapi, 200000); if (!yapi) return hata('Tablo çok büyük'); }
+          const dj = jsonAl(deger, 400000); if (!dj) return hata('Tablo çok büyük');
+          const r = await env.DB.prepare('UPDATE ortak SET deger = ?, yapi = ?, surum = surum + 1, guncel = ? WHERE kod = ? AND surum = ?').bind(dj, yapi, simdi(), kod, o.surum).run();
+          if (!r.meta || !r.meta.changes) return hata('CAKISMA', 409); // aynı anda başka biri yazdı: istemci tazeleyip tekrar gönderir
+          if (Q.length) await env.DB.batch(Q);
+          await env.DB.prepare('DELETE FROM ortak_gecmis WHERE kod = ? AND rowid NOT IN (SELECT rowid FROM ortak_gecmis WHERE kod = ? ORDER BY rowid DESC LIMIT 5000)').bind(kod, kod).run();
+          return json({surum: o.surum + 1});
+        }
+        if (P.length === 2 && M === 'DELETE'){ // ekipten çık; sahip çıkarsa paylaşım kapanır
+          if (o.sahip === k.id) await env.DB.batch(['ortak_uye', 'ortak_gecmis', 'ortak_foto', 'ortak'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE kod = ?`).bind(kod)));
+          else await env.DB.prepare('DELETE FROM ortak_uye WHERE kod = ? AND kid = ?').bind(kod, k.id).run();
+          return json({ok: true});
+        }
+        return hata('YOL', 404);
+      }
+
       /* ---------- promosyon kodu (1 ay VIP vb.) ---------- */
       if (yol === '/promosyon' && M === 'POST'){
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';

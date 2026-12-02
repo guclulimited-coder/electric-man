@@ -34,10 +34,10 @@ const TUTANAK = {
   isg: 'İş güvenliği günlük kontrol listesi', topraklama: 'Topraklama ölçüm tutanağı', yalitim: 'Yalıtım direnci ölçüm tutanağı', kar: 'Kaçak akım rölesi test tutanağı', teslim: 'Teslim tutanağı', bitim: 'İş bitim (tamamlama) tutanağı'
 };
 
-export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hakedisAktar}){
+export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hakedisAktar, api}){
   const $ = s => ekran.querySelector(s);
   const resim = (f, en = 1280) => new Promise((ok, no) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { const k = Math.min(1, en / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .72)); }; i.onerror = () => { URL.revokeObjectURL(u); no(); }; i.src = u; });
-  const fotoSec = (cok = true, cek = false) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = cok; if (cek) i.setAttribute('capture', 'environment'); i.onchange = async () => { const r = []; for (const f of i.files) try { r.push(await resim(f)); } catch(e){} ok(r); }; i.click(); });
+  const fotoSec = (cok = true, cek = false, en = 1280) => new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = cok; if (cek) i.setAttribute('capture', 'environment'); i.onchange = async () => { const r = []; for (const f of i.files) try { r.push(await resim(f, en)); } catch(e){} ok(r); }; i.click(); });
   const wp = metin => open('https://wa.me/?text=' + encodeURIComponent(metin), '_blank');
 
   /* ---------- yazdırma: firma başlıklı belge ---------- */
@@ -58,11 +58,12 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
     let L = []; try { L = await VT.santiyeler(); } catch(e){}
     L.sort((a, b) => (b.son || 0) - (a.son || 0));
     ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Şantiyelerim</h2><p class="alt-baslik">İş takibi, günlük rapor, eksikler, malzeme ve tutanaklar.</p>
-      ${L.map(s => `<div class="kart" data-s="${s.id}" style="cursor:pointer;margin:0 0 8px;padding:12px"><b>${kacis(s.ad)}</b><div class="not" style="margin:2px 0 6px">${kacis(s.adres || '')}</div>
+      ${L.map(s => `<div class="kart" data-s="${s.id}" style="cursor:pointer;margin:0 0 8px;padding:12px"><b>${kacis(s.ad)}</b>${s.ortak ? ' <span class="not">👥 ekip</span>' : ''}<div class="not" style="margin:2px 0 6px">${kacis(s.adres || '')}</div>
         <div style="height:8px;background:var(--alan);border-radius:4px;overflow:hidden"><div style="height:100%;width:${ilerleme(s)}%;background:var(--iyi)"></div></div><div class="not" style="margin-top:4px">%${ilerleme(s)} tamamlandı</div></div>`).join('') || '<p class="not">Henüz şantiye yok.</p>'}
-      <div class="yanyana"><button class="dugme" id="sYeni">+ Yeni şantiye</button></div></div>`;
+      <div class="yanyana"><button class="dugme" id="sYeni">+ Yeni şantiye</button>${api ? '<button class="dugme ikincil" id="sKat">👥 Kodla katıl</button>' : ''}</div></div>`;
     $('.geri').onclick = geri;
     $('#sYeni').onclick = () => ayarlar(null);
+    if ($('#sKat')) $('#sKat').onclick = () => ORT.katil();
     ekran.querySelectorAll('[data-s]').forEach(k => k.onclick = () => detay(k.dataset.s));
   }
 
@@ -82,7 +83,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
         s.adres = p.querySelector('#aAdr').value.trim(); s.isveren = p.querySelector('#aIs').value.trim();
         s.bloklar = p.querySelector('#aBl').value.split(',').map(x => x.trim()); if (!s.bloklar.filter(Boolean).length) s.bloklar = [''];
         s.kat = Math.max(1, Math.min(80, parseInt(p.querySelector('#aKat').value) || 1));
-        s.son = Date.now(); await VT.santiyeKoy(s); kapat(); toast('Kaydedildi'); detay(s.id);
+        s.son = Date.now(); if (s.ortak){ ILR.hazirla(s)._yapi = true; } await VT.santiyeKoy(s); if (s.ortak) ORT.gonder(s); kapat(); toast('Kaydedildi'); detay(s.id);
       };
       if (!yeni) p.querySelector('#aSil').onclick = () => perde(`<h2>Şantiye silinsin mi?</h2><p class="alt-baslik">"${kacis(s.ad)}" ve bütün raporları, eksikleri, tutanakları silinir. Geri alınamaz.</p><div class="yanyana"><button class="dugme" id="eS" style="background:var(--kotu)">Sil</button><button class="dugme ikincil" id="eV">Vazgeç</button></div>`, (q, k2) => {
         q.querySelector('#eV').onclick = k2; q.querySelector('#eS').onclick = async () => { await VT.santiyeSil(s.id); k2(); kapat(); toast('Silindi'); liste(); }; });
@@ -110,9 +111,106 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
   }
 
   /* ---------- 1. İlerleme: blok ve kat bazında iş takibi ---------- */
-  const IL = ILR.kur({perde, toast, kacis, baski: (s, b, g, i) => baski(s, b, g, i), kaydet: paylas, wp, tarihYaz, excelYap, excelOku, hakedisAktar: x => hakedisAktar(x)});
+  /* ---------- ekiple ortak iş takibi: paylaşım kodu, sunucu üzerinden birkaç saniyede eşitleme ---------- */
+  const benimAd = () => depo.al('ilrAd', '') || (depo.al('firma', {}).ad || '');
+  const yapiAl = s => { const I = ILR.hazirla(s); return {ad: s.ad, adres: s.adres || '', isveren: s.isveren || '', bloklar: s.bloklar, kat: s.kat, katAd: s.katAd || null, kalemler: I.kalemler, mod: I.mod, daire: I.daire, bedel: I.bedel}; };
+  const ORT = {
+    kilit: {}, sayac: null,
+    async cek(s){ // sunucudaki son hâli al, yerelde gönderilmemiş değişiklikleri üstüne koy
+      const r = await api('/ortak/' + s.ortak.kod + '?surum=' + (s.ortak.surum || 0)); if (!r.yapi) return false;
+      const I = ILR.hazirla(s), bek = I._ops || [];
+      if (!I._yapi){ const y = r.yapi; Object.assign(s, {ad: y.ad, adres: y.adres, isveren: y.isveren, bloklar: y.bloklar, kat: y.kat}); if (y.katAd) s.katAd = y.katAd; else delete s.katAd;
+        Object.assign(I, {kalemler: y.kalemler, mod: y.mod, daire: y.daire || {}, bedel: y.bedel || 0}); }
+      I.deger = r.deger || {}; for (const o of bek) if (o.tip === 'd'){ if (o.v) I.deger[o.h] = o.v; else delete I.deger[o.h]; }
+      I.gecmis = (r.gecmis || []).map(g => ({t: g.t, k: g.k, h: g.h, e: g.e, y: g.y, ...(g.olay ? {olay: g.olay} : {})}));
+      const eski = I.foto || {}, yeni = {}, varId = new Set();
+      for (const L of Object.values(eski)) for (const f of L) varId.add(f.id);
+      const bekF = bek.filter(o => o.tip === 'f'), silF = new Set(bek.filter(o => o.tip === 'fs').map(o => o.id));
+      let getir = 0;
+      for (const m of r.foto || []){ if (silF.has(m.id)) continue; let f = Object.values(eski).flat().find(x => x.id === m.id);
+        if (!f && getir < 12){ getir++; try { const g = await api(`/ortak/${s.ortak.kod}/foto/${m.id}`); f = {id: m.id, u: g.u, t: m.t, k: m.k}; } catch(e){} }
+        if (f) (yeni[m.h] = yeni[m.h] || []).push(f); }
+      for (const o of bekF) if (!(yeni[o.h] || []).some(x => x.id === o.id)) (yeni[o.h] = yeni[o.h] || []).push({id: o.id, u: o.u, t: o.t, k: o.k});
+      I.foto = yeni; s.ortak.uyeler = r.uyeler || []; s.ortak.surum = getir >= 12 ? -1 : r.surum; // eksik fotoğraf kaldıysa bir sonraki turda yine al
+      await VT.santiyeKoy(s); return true;
+    },
+    async gonder(s, ikinci){
+      if (!s.ortak || this.kilit[s.id]) return; this.kilit[s.id] = true;
+      try {
+        const I = ILR.hazirla(s);
+        while ((I._ops || []).length || I._yapi){
+          const L = I._ops || [], fi = L.findIndex(o => o.tip === 'f');
+          const paket = fi === 0 ? [L[0]] : L.slice(0, fi < 0 ? 300 : fi).slice(0, 300); // fotoğraflar tek tek gider
+          const yapiVar = !!I._yapi;
+          let r;
+          try { r = await api(`/ortak/${s.ortak.kod}/ops`, {yontem: 'POST', govde: {ops: paket, yapi: yapiVar ? yapiAl(s) : undefined}}); }
+          catch(e){ if (/CAKISMA/.test(e.message) && !ikinci){ s.ortak.surum = -1; await this.cek(s); this.kilit[s.id] = false; return this.gonder(s, true); } throw e; }
+          I._ops = (I._ops || []).filter(o => !paket.includes(o)); if (yapiVar) I._yapi = false;
+          s.ortak.surum = r.surum; await VT.santiyeKoy(s);
+        }
+      } catch(e){ /* çevrim dışı: kuyruk telefonda kalır, sonra gider */ }
+      finally { this.kilit[s.id] = false; }
+    },
+    izle(s, ic, yenile){
+      clearInterval(this.sayac); if (!s.ortak) return;
+      if (!ic._ortakDinle){ ic._ortakDinle = true; const d = () => { ic._sonDokunma = Date.now(); }; ic.addEventListener('touchstart', d, {passive: true}); ic.addEventListener('mousedown', d); }
+      const tur = async () => {
+        if (!ic.isConnected){ clearInterval(this.sayac); return; }
+        if (document.hidden || this.kilit[s.id]) return;
+        await this.gonder(s);
+        try { const d = await this.cek(s); if (d && Date.now() - (ic._sonDokunma || 0) > 3000 && !document.querySelector('.perde') && !document.querySelector('.ilr-etiket')) yenile(); } catch(e){}
+      };
+      this.sayac = setInterval(tur, 6000);
+    },
+    ekran(s, kaydetS, sonra){
+      if (!s.ortak) return perde(`<h2>Ekiple paylaş</h2><p class="alt-baslik">İş takibi tablosu için bir paylaşım kodu oluşur. Kodu verdiğin ekip arkadaşları aynı tabloyu görür ve işaretler; değişiklikler birkaç saniyede herkese gider.</p>
+        <p class="not">Paylaşılan: kalemler, katlar, işaretler, fotoğraflar ve geçmiş. Günlük rapor, eksik ve malzeme listeleri senin telefonunda kalır.</p>
+        <label>Adın (ekip görecek)</label><input id="oA" value="${kacis(benimAd())}" placeholder="Örn. Ömer">
+        <div class="yanyana"><button class="dugme tam" id="oK">Paylaşım kodu oluştur</button></div>`, (p, kapat) => {
+        p.querySelector('#oK').onclick = async e => { const ad = p.querySelector('#oA').value.trim(); if (!ad) return toast('Adını yaz'); depo.koy('ilrAd', ad); e.target.disabled = true;
+          try { const I = ILR.hazirla(s), r = await api('/ortak', {yontem: 'POST', govde: {ad, yapi: yapiAl(s), deger: I.deger, gecmis: (I.gecmis || []).slice(-3000)}});
+            s.ortak = {kod: r.kod, surum: r.surum}; I._ops = []; I._yapi = false;
+            for (const [h, L] of Object.entries(I.foto || {})) for (const f of L) I._ops.push({tip: 'f', h, ...f});
+            await VT.santiyeKoy(s); kapat(); sonra(); this.gonder(s); this.ekran(s, kaydetS, sonra);
+          } catch(x){ e.target.disabled = false; toast(x.message); } }; });
+      const U = s.ortak.uyeler || [];
+      perde(`<h2>Ekip: ${kacis(s.ortak.kod)}</h2><p class="alt-baslik">Bu kodu ekip arkadaşına gönder. SantiyeX → Şantiyelerim → "Kodla katıl" ile aynı tabloya girer.</p>
+        <div style="font-size:28px;font-weight:800;letter-spacing:2px;text-align:center;padding:12px;background:var(--alan);border-radius:12px;user-select:all">${kacis(s.ortak.kod)}</div>
+        <div class="yanyana"><button class="dugme" id="oW">WhatsApp ile gönder</button><button class="dugme ikincil" id="oC">Kopyala</button></div>
+        <label style="margin-top:12px">Ekip (${U.length})</label><div class="not" style="line-height:1.7">${U.map(u => `${kacis(u.ad || 'İsimsiz')}${u.son ? ' · son ' + new Date(u.son).toLocaleString('tr-TR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : ''}`).join('<br>') || '—'}</div>
+        <div class="yanyana" style="margin-top:12px"><button class="dugme ikincil" id="oX" style="color:var(--kotu)">Ekipten çık</button></div>`, (p, kapat) => {
+        p.querySelector('#oW').onclick = () => wp(`"${s.ad}" şantiyesinin iş takibi tablosuna katıl.\nSantiyeX → Şantiyelerim → Kodla katıl\nKod: ${s.ortak.kod}\n\nUygulama: https://tusneldax.com/hizirusta/`);
+        p.querySelector('#oC').onclick = async () => { try { await navigator.clipboard.writeText(s.ortak.kod); toast('Kopyalandı'); } catch(e){ toast(s.ortak.kod); } };
+        p.querySelector('#oX').onclick = () => perde(`<h2>Ekipten çıkılsın mı?</h2><p class="alt-baslik">Tablo telefonunda kalır ama artık eşitlenmez.${'' } Paylaşımı açan sensen paylaşım herkes için kapanır.</p><div class="yanyana"><button class="dugme" id="eE" style="background:var(--kotu)">Çık</button><button class="dugme ikincil" id="eH">Vazgeç</button></div>`, (q, k2) => {
+          q.querySelector('#eH').onclick = k2;
+          q.querySelector('#eE').onclick = async () => { try { await api('/ortak/' + s.ortak.kod, {yontem: 'DELETE'}); } catch(e){} delete s.ortak; await VT.santiyeKoy(s); k2(); kapat(); sonra(); toast('Ekipten çıkıldı'); }; });
+      });
+    },
+    katil(){
+      perde(`<h2>Kodla katıl</h2><p class="alt-baslik">Ekip arkadaşının gönderdiği paylaşım kodunu yaz.</p>
+        <label>Kod</label><input id="kK" placeholder="SXT-XXXXXXX" style="text-transform:uppercase">
+        <label>Adın (ekip görecek)</label><input id="kA" value="${kacis(benimAd())}">
+        <div class="yanyana"><button class="dugme tam" id="kG">Katıl</button></div>`, (p, kapat) => {
+        p.querySelector('#kG').onclick = async e => {
+          const kod = p.querySelector('#kK').value.trim().toUpperCase().replace(/\s/g, ''), ad = p.querySelector('#kA').value.trim();
+          if (!kod) return toast('Kodu yaz'); if (!ad) return toast('Adını yaz'); depo.koy('ilrAd', ad); e.target.disabled = true;
+          try {
+            const L = await VT.santiyeler(), var_ = L.find(x => x.ortak && x.ortak.kod === kod); if (var_){ kapat(); return detay(var_.id); }
+            const r = await api(`/ortak/${kod}/katil`, {yontem: 'POST', govde: {ad}}), y = r.yapi;
+            const s = {id: yeniId(), ad: y.ad, adres: y.adres || '', isveren: y.isveren || '', bas: bugun(), bloklar: y.bloklar, kat: y.kat, isler: [], ilerleme: {}, son: Date.now(), ortak: {kod, surum: -1}};
+            if (y.katAd) s.katAd = y.katAd;
+            s.ilr = {surum: 2, mod: y.mod, kalemler: y.kalemler, deger: {}, bedel: y.bedel || 0, daire: y.daire || {}};
+            await VT.santiyeKoy(s); await this.cek(s).catch(() => {}); kapat(); toast('Ekibe katıldın'); detay(s.id);
+          } catch(x){ e.target.disabled = false; toast(x.message); }
+        };
+      });
+    }
+  };
+  const bildirimKur = window.EMNative && window.EMNative.call ? (id, x) => { try { window.EMNative.call(x ? {action: 'bildirim', id, ...x} : {action: 'bildirimSil', id}).catch(() => {}); } catch(e){} } : null;
+  const IL = ILR.kur({perde, toast, kacis, baski: (s, b, g, i) => baski(s, b, g, i), kaydet: paylas, wp, tarihYaz, excelYap, excelOku, hakedisAktar: x => hakedisAktar(x),
+    fotoSec: (cok, cek) => fotoSec(cok, cek, 960), kim: benimAd, bildirimKur, ortak: api ? {izle: (s, ic, y) => ORT.izle(s, ic, y), ekran: (s, k, y) => ORT.ekran(s, k, y)} : null});
   function ilerlemeEkrani(s, K, ic){
-    IL.ekran(s, ic, async () => { s.son = Date.now(); await VT.santiyeKoy(s); });
+    IL.ekran(s, ic, async yalnizGorunum => { s.son = Date.now(); await VT.santiyeKoy(s); if (s.ortak && !yalnizGorunum) ORT.gonder(s); });
   }
 
   /* ---------- 2. Günlük rapor ---------- */
