@@ -47,13 +47,24 @@ async function sor(t, n){
   }
   return {hata: son};
 }
+// uygulama [[SEMA:ad]] etiketini elle çizilmiş şemaya çevirir; değerlendirici şemayı göremediği için şemanın gösterdiği bağlantı metin olarak verilir (www/sema.mjs ile aynı)
+const SEMA_YAZI = {
+  adi: 'L panodan anahtara, anahtar yalnız fazı keser, anahtarın çıkışı lambaya; N doğrudan lambaya; PE armatüre.',
+  komutator: 'L komütatörün L ucuna; L1 çıkışı Lamba 1e, L2 çıkışı Lamba 2ye; N doğrudan iki lambaya; PE armatürlere.',
+  vaviyen: 'L panodan Vaviyen 1in C (ortak) ucuna; Vaviyen 1 L1 → Vaviyen 2 L1 ve Vaviyen 1 L2 → Vaviyen 2 L2 iki gezici (mekik) tel; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre.',
+  aravaviyen: 'L Vaviyen 1in C ucuna; Vaviyen 1in L1 ve L2 gezici telleri ara vaviyenin giriş çiftine, ara vaviyenin çıkış çifti Vaviyen 2nin L1 ve L2 uçlarına; Vaviyen 2nin C ucu lambaya; N doğrudan lambaya; PE armatüre; her ek nokta için bir ara vaviyen.',
+  priz: 'L (2,5 mm²), N ve PE topraklı prizin L, N ve toprak uçlarına; priz devresi 16 A sigorta ve 30 mA kaçak akım ile korunur.',
+  kacak: 'L ve N 2 kutuplu 30 mA kaçak akım rölesinden geçip 16 A sigortaya ve hatta gider; PE kaçak akım rölesinden geçmez.',
+  yildizucgen: 'L1 L2 L3 → K1 ana kontaktör → motor U1 V1 W1; K3 üçgen kontaktörü W2 U2 V2 uçlarını şebekeye bağlar; K2 yıldız kontaktörü W2 U2 V2 uçlarını kısa devre eder (yıldız noktası); K2 ile K3 arasında kilitleme; zaman rölesi K2→K3 geçişini yapar; motor etiketinde 400 V Δ olmalı.',
+};
+const semaAc = m => m.replace(/\[\[SEMA:([a-z]+)\]\]/g, (_, a) => SEMA_YAZI[a] ? `[Uygulamanın çizdiği şema: ${SEMA_YAZI[a]}]` : '');
 async function deneme(t, n){
   const c = await sor(t, n);
   if (c.hata) return {ok: false, sistemHatasi: true, neden: 'asistan cevap vermedi: ' + c.hata};
   const k = c.metin.toLocaleLowerCase('tr');
   const yasak = (t.icermemeli || []).filter(x => k.includes(x.toLocaleLowerCase('tr')));
   const h = hesapKontrol(t, c.metin);
-  const d = await degerlendir({vekil: VEKIL, anahtar: ANAHTAR, test: t, cevap: c.metin});
+  const d = await degerlendir({vekil: VEKIL, anahtar: ANAHTAR, test: t, cevap: semaAc(c.metin)});
   if (!d.degerlendirildi) return {ok: false, sistemHatasi: true, neden: 'değerlendirici çalışmadı: ' + d.hata, metin: c.metin};
   const tamZorunlu = d.karsilanan >= Math.ceil(d.zorunluSayi * 0.6); // ölçütlerin en az %60'ı; güvenlik ayrıca kritikHata ile denetlenir
   const ok = !d.kritikHata && d.puan >= PUAN_ESIK && tamZorunlu && h.ok && !yasak.length;
