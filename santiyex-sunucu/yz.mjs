@@ -37,9 +37,11 @@ const metinAl = r => {
 const yaklasikBelirtec = s => Math.ceil(String(s || '').length / 3.5);
 
 // Claude: anahtar yalnız canlı sunucuda. Önizleme (test) sunucusu, canlı sunucunun iç ucundan (X-Ihale ile) geçer.
-export const claudeVar = env => !!(env.ANTHROPIC_KEY || (env.CLAUDE_VEKIL && env.IHALE_ANAHTAR));
+export const claudeVar = env => !!(env.ANTHROPIC_KEY || ((env.CANLI || env.CLAUDE_VEKIL) && env.IHALE_ANAHTAR));
 export function claudeCagir(env, govde){
   if (env.ANTHROPIC_KEY) return fetch('https://api.anthropic.com/v1/messages', {method: 'POST', headers: {'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'}, body: JSON.stringify(govde)});
+  // aynı hesaptaki iki Worker workers.dev üzerinden birbirine fetch edemez (Cloudflare 1042); önizleme servis bağlantısını (CANLI) kullanır
+  if (env.CANLI) return env.CANLI.fetch('https://santiyex-api/ic/claude', {method: 'POST', headers: {'X-Ihale': env.IHALE_ANAHTAR, 'content-type': 'application/json'}, body: JSON.stringify(govde)});
   return fetch(env.CLAUDE_VEKIL + '/ic/claude', {method: 'POST', headers: {'X-Ihale': env.IHALE_ANAHTAR, 'content-type': 'application/json'}, body: JSON.stringify(govde)});
 }
 

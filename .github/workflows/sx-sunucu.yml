@@ -1,6 +1,8 @@
 name: SantiyeX sunucu
 on:
   workflow_dispatch:
+    inputs:
+      yz_atla: { type: boolean, default: false, description: 'ACİL: yapay zekâ doğruluk kapısını atla (yalnız yapay zekâyla ilgisiz acil düzeltmeler için)' }
   push:
     branches: [main]
     paths: ['santiyex-sunucu/**', '.github/workflows/sx-sunucu.yml']
@@ -13,8 +15,64 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: bash santiyex-sunucu/sina.sh
-  yayin:
+  # Yayın kapısı: yeni kod önce ayrı bir önizleme sunucusuna (santiyex-api-onizleme, ayrı veritabanı) yüklenir,
+  # Mühendis 100 soruluk doğruluk/güvenlik testinden geçerse canlıya alınır. Kalırsa canlı sunucuya dokunulmaz.
+  onizleme:
     needs: sina
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.yz_atla) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SX_CLOUDFLARE_ACCOUNT_ID }}
+      CANLI: https://santiyex-api.guclu-limited.workers.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Önizleme sunucusuna yükle
+        working-directory: santiyex-sunucu
+        run: |
+          set -euo pipefail
+          npm i -g wrangler@3 >/dev/null 2>&1
+          ID=$(wrangler d1 list --json | python3 -c "import json,sys;print(next((d['uuid'] for d in json.load(sys.stdin) if d['name']=='santiyex-onizleme'),''))")
+          if [ -z "$ID" ]; then wrangler d1 create santiyex-onizleme >/dev/null; ID=$(wrangler d1 list --json | python3 -c "import json,sys;print(next(d['uuid'] for d in json.load(sys.stdin) if d['name']=='santiyex-onizleme'))"); fi
+          python3 - "$ID" <<'PYX'
+          import re, sys
+          s = open('wrangler.toml').read()
+          s = s.replace('name = "santiyex-api"', 'name = "santiyex-api-onizleme"', 1).replace('database_name = "santiyex"', 'database_name = "santiyex-onizleme"').replace('VERITABANI_KIMLIGI', sys.argv[1])
+          s = re.sub(r'\[triggers\]\s*crons = \[[^\]]*\]\s*', '', s)  # önizlemede zamanlanmış iş yok
+          s += '\n[[services]]\nbinding = "CANLI"\nservice = "santiyex-api"\n'  # Claude'a canlı sunucunun iç geçidinden servis bağlantısıyla ulaşır
+          open('wrangler.onizleme.toml', 'w').write(s)
+          PYX
+          wrangler d1 execute santiyex-onizleme --remote --file sema.sql -y -c wrangler.onizleme.toml >/dev/null
+          wrangler deploy -c wrangler.onizleme.toml 2>&1 | tee onizleme.log
+          URL=$(grep -o 'https://[a-z0-9.-]*workers.dev' onizleme.log | head -1); echo "ONIZLEME=$URL" >> $GITHUB_ENV
+          printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48 | tr -d "\n" | wrangler secret put IHALE_ANAHTAR -c wrangler.onizleme.toml >/dev/null
+          printf %s "$CANLI" | wrangler secret put CLAUDE_VEKIL -c wrangler.onizleme.toml >/dev/null
+          sleep 10; curl -sf "$URL/saglik"; echo
+      - name: Mühendis doğruluk ve güvenlik testi (100 soru, kritikler 3 kez)
+        working-directory: santiyex-sunucu
+        run: |
+          set -o pipefail
+          export IHALE_ANAHTAR=$(printf %s "ihale:$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48)
+          node yz-test.mjs "$ONIZLEME" "$CANLI" 2>&1 | tee yztest.log
+          K=${PIPESTATUS[0]}
+          grep -E '^(KALDI|KRİTİK|SİSTEM)' yztest.log | cut -c1-480 | while IFS= read -r l; do echo "::warning::$l"; done
+          tail -3 yztest.log | while IFS= read -r l; do [ -n "$l" ] && echo "::notice::$l"; done
+          exit $K
+      - name: Test raporu
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muhendis-test-raporu
+          path: |
+            santiyex-sunucu/yztest.log
+            santiyex-sunucu/yztest.json
+          if-no-files-found: ignore
+  yayin:
+    needs: [sina, onizleme]
+    if: ${{ always() && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.yz_atla)) }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}
@@ -45,7 +103,4 @@ jobs:
           echo "Mühendis görsel denemesi:"; curl -s -m 120 -X POST -H 'Content-Type: application/json' "$URL/asistan" -d '{"mesajlar":[{"rol":"kullanici","metin":"Bu etikette ne yaziyor? Kisa cevap."}],"gorsel":"data:image/jpeg;base64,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","dil":"tr"}' | head -c 500; echo
           echo "Keşif okuma denemesi:"; curl -s -m 120 -X POST -H 'Content-Type: application/json' "$URL/kesif-oku" -d '{"metin":"1 NYM 3x2,5 mm2 kablo 450 m\n2 Sıva altı topraklı priz 120 adet\n3 LED armatür 60x60 40 W 85 adet\nTOPLAM"}' | head -c 600; echo
           echo "::notice::$(node telsiz-test.mjs "$URL" 2>&1 | tr '\n' ' ')"
-          echo "Mühendis doğruluk testleri (5 dil):"
-          node yz-test.mjs "$URL" > yztest.log 2>&1 && D=0 || D=$?
-          while IFS= read -r l; do echo "::notice::$l"; done < <(cut -c1-480 yztest.log)
-          if [ "$D" != 0 ]; then echo "::error::Mühendis doğruluk testleri %80 altında"; fi
+          # Mühendis doğruluk testleri artık yayından ÖNCE, önizleme sunucusunda çalışır (onizleme işi).

@@ -30,9 +30,10 @@ export const HESAPLAR = {
   },
   akim(g){
     const faz = +g.faz === 3 ? 3 : 1, U = sayi(g.U) || (faz === 3 ? 400 : 230), cos = sayi(g.cosfi) || 1, P = sayi(g.P);
+    let v = sayi(g.verim); if (v > 1) v /= 100; v = v > 0 && v <= 1 ? v : 1; // motor etiketindeki güç mil gücüdür: şebekeden çekilen = P/η
     if (!P) return {eksik: 'güç (W)'};
-    const I = faz === 3 ? P / (Math.sqrt(3) * U * cos) : P / (U * cos);
-    return {formul: faz === 3 ? 'I = P/(√3·U·cosφ)' : 'I = P/(U·cosφ)', girdiler: {faz, U, P, cosfi: cos}, sonuc: {akim_A: y(I, 2)}};
+    const I = (faz === 3 ? P / (Math.sqrt(3) * U * cos) : P / (U * cos)) / v;
+    return {formul: (faz === 3 ? 'I = P/(√3·U·cosφ' : 'I = P/(U·cosφ') + (v < 1 ? '·η)' : ')'), girdiler: {faz, U, P, cosfi: cos, ...(v < 1 ? {verim: v} : {})}, sonuc: {akim_A: y(I, 2)}};
   },
   guc(g){
     const faz = +g.faz === 3 ? 3 : 1, U = sayi(g.U) || (faz === 3 ? 400 : 230), cos = sayi(g.cosfi) || 1, I = sayi(g.I);
