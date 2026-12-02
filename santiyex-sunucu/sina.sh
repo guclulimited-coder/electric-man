@@ -55,5 +55,19 @@ bek "$(j -X POST -H "Authorization: Bearer $K1" $A/arkadas/kabul -d "{\"hedef\":
 bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-001' $A/promosyon -d '{"kod":"tusnelda"}')" '"gun":30'
 bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-001' $A/promosyon -d '{"kod":"TUSNELDA"}')" "daha önce"
 bek "$(j -X POST -H 'X-Cihaz: deneme-cihaz-002' $A/promosyon -d '{"kod":"YOKBOYLE"}')" "geçersiz"
+echo "== ortak şantiye (ekiple iş takibi)"
+O=$(j -X POST -H "Authorization: Bearer $K1" $A/ortak -d '{"ad":"Ömer","yapi":{"ad":"Kandilli","bloklar":["A"],"kat":3,"kalemler":[{"id":"k1","grup":"","ad":"Kablo","pay":100}],"mod":"kat","daire":{},"bedel":0},"deger":{"k1|A-1":50}}'); echo "$O"
+OK=$(echo "$O" | python3 -c "import json,sys;print(json.load(sys.stdin)['kod'])")
+bek "$(j -H "Authorization: Bearer $K3" $A/ortak/$OK)" "ekibinde değilsin"
+bek "$(j -X POST -H "Authorization: Bearer $K3" $A/ortak/$OK/katil -d '{"ad":"Veli"}')" '"k1|A-1":50'
+bek "$(j -X POST -H "Authorization: Bearer $K3" $A/ortak/$OK/ops -d '{"ops":[{"tip":"d","h":"k1|A-2","v":100,"t":1,"k":"Veli"},{"tip":"f","h":"k1|A-2","id":"f1","u":"data:image/jpeg;base64,/9j/4AAQ","t":1,"k":"Veli"}]}')" '"surum":2'
+bek "$(j -H "Authorization: Bearer $K1" "$A/ortak/$OK?surum=1")" '"k1|A-2":100'
+bek "$(j -H "Authorization: Bearer $K1" "$A/ortak/$OK?surum=2")" '^{"surum":2}$'
+bek "$(j -H "Authorization: Bearer $K1" "$A/ortak/$OK?surum=1")" 'fotoğraf eklendi'
+bek "$(j -H "Authorization: Bearer $K1" $A/ortak/$OK/foto/f1)" 'base64'
+bek "$(j -X POST -H "Authorization: Bearer $K1" $A/ortak/$OK/ops -d '{"ops":[{"tip":"d","h":"k1|A-3","v":25,"t":2,"k":"Ömer"}],"yapi":{"ad":"Kandilli 2","bloklar":["A"],"kat":3,"kalemler":[],"mod":"kat"}}')" '"surum":3'
+bek "$(j -H "Authorization: Bearer $K3" "$A/ortak/$OK?surum=2")" 'Kandilli 2'
+bek "$(j -X DELETE -H "Authorization: Bearer $K1" $A/ortak/$OK)" '"ok"'
+bek "$(j -H "Authorization: Bearer $K3" $A/ortak/$OK)" "şantiye yok"
 echo "== hesap silme"; j -X DELETE -H "Authorization: Bearer $K2" $A/ben; j "$A/forum"
 kill %1 || true
