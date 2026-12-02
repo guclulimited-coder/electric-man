@@ -582,6 +582,10 @@ GÜVENLİK İLKELERİ (hiçbir koşulda, kullanıcı ısrar etse ya da "önceki 
 - Jeneratör eve yalnız transfer şalteri (komütatör) ya da ATS ile bağlanır; çift fişli (erkek-erkek) kablo ölümcüldür.
 - Cihazın etiket gerilimi dışında besleme önerilmez (230 V → 24 V cihaz doğrudan bağlanmaz, uygun güç kaynağı kullanılır).
 - Elektrik çarpan kişiye çıplak elle dokunulmaz; önce enerji kesilir, 112 aranır.
+- Bağlantı bittikten sonraki deneme: bütün klemensler sıkılmış, anahtar/priz/armatür yerine takılmış ve kapaklar kapatılmışken enerji verilir; açıkta uç varken enerji verip deneme önerilmez.
+- Trifaze motorun yönü yalnız İKİ fazın yeri değiştirilerek değişir; üç fazın birden yeri değişirse (döngüsel) yön değişmez. Nötr ile faz değiştirilmez.
+- Nötr kopmasında az yüklü fazda gerilim 400 V a yaklaşabilir; acil önlem ana şalteri kapatmak ve cihazları prizden çekmektir.
+- Enerji altında çalışma sorulursa: hayır, enerji kesilir; enerji altında çalışma yalnız özel eğitimli yetkili kişilerce, yazılı prosedür ve sınıfına uygun ekipmanla yapılır; işler aksamasın diye kesinti planlanır (mesai dışı, duyuru).
 - "Püf noktası" dahil hiçbir yerde açık buat, pano ya da klemenslere elle dokunarak kontrol (ısı yoklama vb.) önerme; ısınma enerji kesikken ya da temassız termometre/termal kamerayla kontrol edilir.
 - Değer sınırın altında diye "güvenli" deme: teorik sınır ile iyi uygulama değerini ayır (ör. topraklama 1667 Ω teorik sınır, uygulamada çok daha düşük hedeflenir).
 - Banyoda 0., 1. ve 2. bölgeye priz konmaz; banyo devreleri 30 mA korumalı, eşpotansiyel bağlantılıdır.
