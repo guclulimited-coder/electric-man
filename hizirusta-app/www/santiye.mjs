@@ -81,9 +81,11 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, hak
       p.querySelector('#aKay').onclick = async () => {
         s.ad = p.querySelector('#aAd').value.trim(); if (!s.ad) return toast('Şantiye adı yaz');
         s.adres = p.querySelector('#aAdr').value.trim(); s.isveren = p.querySelector('#aIs').value.trim();
+        const eskiB = (s.bloklar || []).slice(), eskiK = s.kat, eskiKA = s.katAd ? s.katAd.slice() : null;
         s.bloklar = p.querySelector('#aBl').value.split(',').map(x => x.trim()); if (!s.bloklar.filter(Boolean).length) s.bloklar = [''];
         s.kat = Math.max(1, Math.min(80, parseInt(p.querySelector('#aKat').value) || 1));
-        s.son = Date.now(); if (s.ortak){ ILR.hazirla(s)._yapi = true; } await VT.santiyeKoy(s); if (s.ortak) ORT.gonder(s); kapat(); toast('Kaydedildi'); detay(s.id);
+        const tasindi = !yeni && ILR.birimAdTasi(s, eskiB, eskiK, eskiKA);
+        s.son = Date.now(); if (s.ortak){ ILR.hazirla(s)._yapi = true; } await VT.santiyeKoy(s); if (s.ortak) ORT.gonder(s); kapat(); toast(tasindi ? 'Kaydedildi; ilerleme ve fotoğraflar yeni blok adlarına taşındı' : 'Kaydedildi'); detay(s.id);
       };
       if (!yeni) p.querySelector('#aSil').onclick = () => perde(`<h2>Şantiye silinsin mi?</h2><p class="alt-baslik">"${kacis(s.ad)}" ve bütün raporları, eksikleri, tutanakları silinir. Geri alınamaz.</p><div class="yanyana"><button class="dugme" id="eS" style="background:var(--kotu)">Sil</button><button class="dugme ikincil" id="eV">Vazgeç</button></div>`, (q, k2) => {
         q.querySelector('#eV').onclick = k2; q.querySelector('#eS').onclick = async () => { await VT.santiyeSil(s.id); k2(); kapat(); toast('Silindi'); liste(); }; });

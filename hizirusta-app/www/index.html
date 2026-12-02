@@ -143,7 +143,7 @@ const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 
 const kacis = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const depo = {
   al(k, v){ try { const x = localStorage.getItem('ec-' + k); return x === null ? v : JSON.parse(x); } catch(e){ return v; } },
-  koy(k, v){ try { localStorage.setItem('ec-' + k, JSON.stringify(v)); } catch(e){} }
+  koy(k, v){ try { localStorage.setItem('ec-' + k, JSON.stringify(v)); return true; } catch(e){ return false; } } // false: yer yok ya da yazılamadı
 };
 function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._z); t._z = setTimeout(() => t.classList.remove('on'), 2200); }
 
@@ -331,25 +331,25 @@ function teklifEkrani(t){
     <div class="toplam" id="toplam"></div>
     <label>Not</label><textarea id="not" rows="2">${kacis(taslak.not)}</textarea>
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button><button class="dugme ikincil" id="yazdir">Belge / PDF</button><button class="dugme ikincil" id="wp">WhatsApp</button><button class="dugme ikincil" id="yeni">Yeni teklif</button></div></div>`;
-  $('#listeyeDon').onclick = () => { kaydet(); teklifListesi(); };
+  $('#listeyeDon').onclick = () => { clearTimeout(otoZ); if (!kaydet()) toast(KAYIT_HATA); teklifListesi(); };
   const fg = $('#firmaGit'); if (fg) fg.onclick = e => { e.preventDefault(); git('ayar'); };
   kalemCiz();
-  ['musteri', 'tel', 'adres', 'tarih', 'not'].forEach(k => $('#' + k).oninput = e => { taslak[k] = e.target.value; });
-  $('#iskonto').oninput = e => { taslak.iskonto = +e.target.value || 0; toplamCiz(); };
-  $('#kdv').onchange = e => { taslak.kdv = +e.target.value; toplamCiz(); };
+  ['musteri', 'tel', 'adres', 'tarih', 'not'].forEach(k => $('#' + k).oninput = e => { taslak[k] = e.target.value; otoKaydet(); });
+  $('#iskonto').oninput = e => { taslak.iskonto = +e.target.value || 0; toplamCiz(); otoKaydet(); };
+  $('#kdv').onchange = e => { taslak.kdv = +e.target.value; toplamCiz(); otoKaydet(); };
   $('#bfEkle').onclick = async () => { const bf = await import('./bf.mjs'); if (!document.getElementById('bfStil')){ const st = document.createElement('style'); st.id = 'bfStil'; st.textContent = bf.STIL; document.head.appendChild(st); }
     bf.pencere(x => { const bos = taslak.kalemler.findIndex(k => !k.ad && !k.fiyat); const k = {ad: x.poz + ' ' + x.ad, miktar: 1, birim: bf.birimCevir(x.birim), fiyat: String(x.fiyat)}; if (bos >= 0) taslak.kalemler[bos] = k; else taslak.kalemler.push(k); kalemCiz(); toplamCiz(); toast('Poz eklendi; miktarı girin'); }); };
   $('#ekle').onclick = () => { taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); ekran.querySelectorAll('.kalem input[data-k="ad"]').forEach((x, i, a) => i === a.length - 1 && x.focus()); };
-  $('#kaydet').onclick = () => { kaydet(); toast('Teklif kaydedildi'); Reklam.islem(); };
+  $('#kaydet').onclick = () => { clearTimeout(otoZ); if (!kaydet()) return toast(KAYIT_HATA); toast('Teklif kaydedildi'); Reklam.islem(); };
   $('#yazdir').onclick = () => { kaydet(); belgeHazirla(); setTimeout(() => yazdir('Teklif-' + taslak.no), 50); };
   $('#wp').onclick = () => { kaydet(); whatsapp(); };
-  $('#yeni').onclick = () => { kaydet(); teklifEkrani(yeniTeklif()); };
+  $('#yeni').onclick = () => { clearTimeout(otoZ); if (!kaydet()) return toast(KAYIT_HATA); teklifEkrani(yeniTeklif()); };
 }
 function kalemCiz(){
   $('#kalemler').innerHTML = taslak.kalemler.map((k, i) => `<div class="kalem" data-i="${i}"><input data-k="ad" list="malzemeler" placeholder="Malzeme veya iş" value="${kacis(k.ad)}"><input data-k="miktar" type="number" inputmode="decimal" value="${kacis(k.miktar)}"><select data-k="birim">${(BIRIMLER.includes(k.birim) ? BIRIMLER : [k.birim, ...BIRIMLER]).map(b => `<option ${b === k.birim ? 'selected' : ''}>${b}</option>`).join('')}</select><input data-k="fiyat" type="number" inputmode="decimal" placeholder="₺" value="${kacis(k.fiyat)}"><button aria-label="Sil">×</button></div>`).join('');
   $('#kalemler').querySelectorAll('.kalem').forEach(r => {
     const i = +r.dataset.i;
-    r.querySelectorAll('input,select').forEach(inp => inp.oninput = () => { const k = taslak.kalemler[i]; k[inp.dataset.k] = inp.value; if (inp.dataset.k === 'ad'){ const m = MALZEME.find(m => m[0] === inp.value); if (m){ k.birim = m[1]; r.querySelector('select').value = m[1]; } } toplamCiz(); });
+    r.querySelectorAll('input,select').forEach(inp => inp.oninput = () => { const k = taslak.kalemler[i]; k[inp.dataset.k] = inp.value; if (inp.dataset.k === 'ad'){ const m = MALZEME.find(m => m[0] === inp.value); if (m){ k.birim = m[1]; r.querySelector('select').value = m[1]; } } toplamCiz(); otoKaydet(); });
     r.querySelector('button').onclick = () => { taslak.kalemler.splice(i, 1); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); };
   });
   toplamCiz();
@@ -358,12 +358,18 @@ function toplamCiz(){
   const t = H.teklifToplam(taslak.kalemler, taslak);
   $('#toplam').innerHTML = `<span>Ara toplam</span><span>${tl(t.ara)}</span>${t.iskonto ? `<span>İskonto</span><span>−${tl(t.iskonto)}</span>` : ''}<span>KDV %${taslak.kdv}</span><span>${tl(t.kdv)}</span><span class="son">Genel toplam</span><span class="son">${tl(t.toplam)}</span>`;
 }
+// Teklifi kaydeder; yazma gerçekten başarılıysa true döner (yer kalmadıysa "kaydedildi" denmez).
 function kaydet(){
   const isler = depo.al('isler', []); const i = isler.findIndex(x => x.id === taslak.id);
-  taslak.kalemler = taslak.kalemler.filter(k => k.ad || k.fiyat); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''});
-  if (i < 0){ isler.unshift(taslak); depo.koy('sonNo', taslak.no); } else isler[i] = taslak;
-  depo.koy('isler', isler);
+  const kayit = {...taslak, kalemler: taslak.kalemler.filter(k => k.ad || k.fiyat)}; if (!kayit.kalemler.length) kayit.kalemler = [{ad: '', miktar: 1, birim: 'adet', fiyat: ''}];
+  if (i < 0) isler.unshift(kayit); else isler[i] = kayit;
+  const ok = depo.koy('isler', isler); if (ok && i < 0) depo.koy('sonNo', taslak.no);
+  return ok;
 }
+// yazılan teklif kaybolmasın: değişiklikten kısa süre sonra kendiliğinden kaydedilir
+let otoZ = null;
+function otoKaydet(){ clearTimeout(otoZ); otoZ = setTimeout(() => { if (taslak && (taslak.musteri || taslak.kalemler.some(k => k.ad || k.fiyat)) && !kaydet()) toast('Teklif telefona kaydedilemedi; yer açıp tekrar dene'); }, 800); }
+const KAYIT_HATA = 'Kaydedilemedi: telefonda yer kalmamış olabilir. Eski dosyaları silip tekrar dene ya da teklifi PDF olarak paylaş.';
 function belgeHazirla(){
   const f = depo.al('firma', {}), t = H.teklifToplam(taslak.kalemler, taslak);
   $('#belge').innerHTML = `<div class="bas"><div>${f.logo ? `<img src="${f.logo}" alt="">` : ''}<h2 style="margin:6px 0 0">${kacis(f.ad || 'Elektrik Tesisatı')}</h2><div>${kacis(f.tel || '')} ${kacis(f.adres || '')}</div>${f.vergi ? `<div>Vergi: ${kacis(f.vergi)}</div>` : ''}</div>

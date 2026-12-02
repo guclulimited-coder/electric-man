@@ -140,9 +140,13 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
     });
   }
   // hakediş hesabı: kümülatif imalat − önceki = bu dönem; kesintiler bu dönem tutarından
+  // Onaylanmış (son olmayan) hakedişler kaydedildikleri andaki birim fiyatlarla sabit kalır; sözleşme fiyatı sonradan değişse de eski dönem tutarı değişmez.
+  const hkFiyat = (h, k) => { const f = h && h.fiyat && h.fiyat[k.ad]; return f !== undefined && f !== null && isFinite(f) ? +f : +k.fiyat || 0; };
+  function fiyatSabitle(s){ const son = s.hakedisler.length - 1, simdi = Object.fromEntries(s.kalemler.map(k => [k.ad, +k.fiyat || 0]));
+    s.hakedisler.forEach((h, i) => { if (!h.fiyat || i === son) h.fiyat = {...simdi, ...(i === son ? {} : h.fiyat)}; }); }
   function hkHesap(s, n){
     const h = s.hakedisler[n], once = n ? s.hakedisler[n - 1] : null;
-    const kum = s.kalemler.reduce((t, k, i) => t + (+h.miktar[i] || 0) * k.fiyat, 0), onceki = once ? s.kalemler.reduce((t, k, i) => t + (+once.miktar[i] || 0) * k.fiyat, 0) : 0;
+    const kum = s.kalemler.reduce((t, k, i) => t + (+h.miktar[i] || 0) * hkFiyat(h, k), 0), onceki = once ? s.kalemler.reduce((t, k, i) => t + (+once.miktar[i] || 0) * hkFiyat(once, k), 0) : 0;
     const donem = kum - onceki, kdv = donem * s.kdv / 100, tev = kdv * kesir(TEVKIFAT[s.tevkifat][0]), stop = donem * s.stopaj / 100, tem = donem * s.teminat / 100;
     const avansKalan = Math.max(0, (s.avans || 0) - s.hakedisler.slice(0, n).reduce((t, x) => t + (x.avansMahsup || 0), 0)), avans = Math.min(avansKalan, h.avansMahsup ?? 0);
     const katilim = donem * (+s.katilim || 0) / 100, diger = (h.kesintiler || []).reduce((t, x) => t + (+x.tutar || 0), 0);
@@ -176,7 +180,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
       const goster = () => { oku(); const r = hkHesap(s, n); p.querySelector('#hS').innerHTML = `<div class="alt-baslik">Ödenecek tutar</div><div class="buyuk">${tl(r.odenecek)}</div>` + dl([['Toplam imalat (kümülatif)', tl(r.kum)], ['Önceki hakedişler', '− ' + tl(r.onceki)], ['Bu dönem imalat', tl(r.donem), 1], [`KDV %${s.kdv}`, tl(r.kdv)], ['KDV tevkifatı', '− ' + tl(r.tev)], [`Stopaj %${s.stopaj}`, '− ' + tl(r.stop)], [`Teminat %${s.teminat}`, '− ' + tl(r.tem)], ['Avans mahsubu', '− ' + tl(r.avans)], ...(s.katilim ? [[`Şantiye katılım payı %${s.katilim}`, '− ' + tl(r.katilim)]] : []), ...(h.kesintiler || []).filter(x => x.tutar).map(x => [x.ad || 'Kesinti', '− ' + tl(x.tutar)])]); };
       ksCiz();
       p.querySelectorAll('input').forEach(x => x.oninput = goster); goster();
-      const kaydet = async () => { oku(); await VT.koy('sozlesme', s); };
+      const kaydet = async () => { oku(); fiyatSabitle(s); await VT.koy('sozlesme', s); };
       p.querySelector('#hK').onclick = async () => { await kaydet(); kapat(); toast('Hakediş kaydedildi'); Reklam.islem(); sozDetay(s); };
       p.querySelector('#hRap').onclick = async () => { await kaydet(); kapat(); sozDetay(s); hkYaz(s, n); };
       const sl = p.querySelector('#hSil'); if (sl) sl.onclick = async () => { s.hakedisler.splice(n, 1); await VT.koy('sozlesme', s); kapat(); sozDetay(s); };
@@ -187,7 +191,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
     const h = s.hakedisler[n], once = n ? s.hakedisler[n - 1] : null, r = hkHesap(s, n);
     baski(`${n + 1}. Hakediş`, `${kacis(s.ad)}<br>${kacis(s.isveren || '')}<br>Tarih: ${tarihYaz(h.tarih)}`,
       `<h3>Yeşil defter (metraj özeti)</h3><table><thead><tr><th>#</th><th>Kalem</th><th>Birim</th><th class="s">Sözleşme</th><th class="s">Önceki</th><th class="s">Bu dönem</th><th class="s">Toplam</th><th class="s">Birim fiyat</th><th class="s">Toplam tutar</th></tr></thead><tbody>
-      ${s.kalemler.map((k, i) => { const t = +h.miktar[i] || 0, o = once ? +once.miktar[i] || 0 : 0; return `<tr><td>${i + 1}</td><td>${kacis(k.ad)}</td><td>${kacis(k.birim)}</td><td class="s">${k.miktar}</td><td class="s">${o}</td><td class="s">${R2(t - o)}</td><td class="s">${t}</td><td class="s">${tl(k.fiyat)}</td><td class="s">${tl(t * k.fiyat)}</td></tr>`; }).join('')}</tbody></table>
+      ${s.kalemler.map((k, i) => { const t = +h.miktar[i] || 0, o = once ? +once.miktar[i] || 0 : 0; return `<tr><td>${i + 1}</td><td>${kacis(k.ad)}</td><td>${kacis(k.birim)}</td><td class="s">${k.miktar}</td><td class="s">${o}</td><td class="s">${R2(t - o)}</td><td class="s">${t}</td><td class="s">${tl(hkFiyat(h, k))}</td><td class="s">${tl(t * hkFiyat(h, k))}</td></tr>`; }).join('')}</tbody></table>
       <h3>Hakediş icmali</h3><table style="width:60%;margin-left:auto"><tbody>${[['Toplam imalat tutarı', r.kum], ['Önceki hakedişler toplamı', -r.onceki], ['Bu hakediş tutarı', r.donem], [`KDV (%${s.kdv})`, r.kdv], ['KDV tevkifatı', -r.tev], [`Gelir/kurumlar vergisi stopajı (%${s.stopaj})`, -r.stop], [`Teminat kesintisi (%${s.teminat})`, -r.tem], ['Avans mahsubu', -r.avans], ...(s.katilim ? [[`Şantiye katılım payı (%${s.katilim})`, -r.katilim]] : []), ...(h.kesintiler || []).filter(x => x.tutar).map(x => [x.ad || 'Kesinti', -x.tutar])].map(([a, x]) => `<tr><td>${a}</td><td class="s">${tl(x)}</td></tr>`).join('')}<tr><th>Ödenecek tutar</th><th class="s">${tl(r.odenecek)}</th></tr></tbody></table>`,
       ['Yüklenici', 'Kontrol mühendisi', 'İşveren onayı']);
   }
@@ -325,7 +329,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
     const ay = bugun().slice(0, 7), son = s.hakedisler[s.hakedisler.length - 1];
     let n; if (son && (son.tarih || '').slice(0, 7) === ay){ son.miktar = miktar.slice(); n = s.hakedisler.length - 1; }
     else { s.hakedisler.push({tarih: bugun(), miktar: miktar.slice(), avansMahsup: 0, kesintiler: []}); n = s.hakedisler.length - 1; }
-    await VT.koy('sozlesme', s); sozDetay(s); hkForm(s, n); toast(`${n + 1}. hakediş ilerlemeden dolduruldu`);
+    fiyatSabitle(s); await VT.koy('sozlesme', s); sozDetay(s); hkForm(s, n); toast(`${n + 1}. hakediş ilerlemeden dolduruldu`);
   }
   return {hakedisAktar, ana, ac: id => { const a = ARAC.find(x => x[0] === id); if (a[4] && !Paket.aktif) return kilit(a[2]); ({kdv, maas, hakedis, cari, cek, karzarar, sozlesme})[id](); }};
 }
