@@ -1,5 +1,5 @@
 "CFBundleDisplayName" = "SantiyeX";
-"NSCameraUsageDescription" = "Used to take photos when scanning documents. Photos are processed only on your phone.";
-"NSPhotoLibraryUsageDescription" = "Used to pick document photos from your gallery. Photos are processed only on your phone.";
+"NSCameraUsageDescription" = "Used to take photos for document scanning and support. Photos you choose to send to AI are transmitted to the server to generate a reply.";
+"NSPhotoLibraryUsageDescription" = "Used to select photos for documents, Engineer and Support. Photos you choose to send to AI are transmitted to the server to generate a reply.";
 "NSUserTrackingUsageDescription" = "Used to show ads based on your interests and keep the app's core features free.";
 "NSLocationWhenInUseUsageDescription" = "Used in location timesheets to confirm the worker is on site. Location is stored only on your phone.";

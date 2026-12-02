@@ -4,9 +4,9 @@ on:
     inputs:
       yz_atla: { type: boolean, default: false, description: 'ACİL: yapay zekâ doğruluk kapısını atla (yalnız yapay zekâyla ilgisiz acil düzeltmeler için)' }
   push:
-    branches: [main]
-    paths: ['santiyex-sunucu/**', '.github/workflows/sx-sunucu.yml']
-concurrency: sx-sunucu
+    branches: [main, 'onizleme/**']  # onizleme/ dalları yalnız önizleme sunucusunda sınanır, canlıya çıkmaz
+    paths: ['santiyex-sunucu/**', 'hizirusta-app/www/destek.*', 'hizirusta-app/tests/destek*.test.mjs', '.github/workflows/sx-sunucu.yml']
+concurrency: sx-sunucu-${{ github.ref }}
 jobs:
   sina:
     runs-on: ubuntu-latest
@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: bash santiyex-sunucu/sina.sh
+      - name: Destek bölümü testleri
+        run: node --test santiyex-sunucu/destek*.test.mjs hizirusta-app/tests/destek*.test.mjs
   # Yayın kapısı: yeni kod önce ayrı bir önizleme sunucusuna (santiyex-api-onizleme, ayrı veritabanı) yüklenir,
   # Mühendis 100 soruluk doğruluk/güvenlik testinden geçerse canlıya alınır. Kalırsa canlı sunucuya dokunulmaz.
   onizleme:
@@ -61,6 +63,23 @@ jobs:
           grep -E '^(KALDI|KRİTİK|SİSTEM)' yztest.log | cut -c1-480 | while IFS= read -r l; do echo "::warning::$l"; done
           tail -3 yztest.log | while IFS= read -r l; do [ -n "$l" ] && echo "::notice::$l"; done
           exit $K
+      - name: Destek bölümü gerçek modelle (yazılı soru ve fotoğraf)
+        run: |
+          set -euo pipefail
+          python3 - <<'PYX'
+          import base64, json, struct, zlib
+          def parca(t, v): return struct.pack('>I', len(v)) + t + v + struct.pack('>I', zlib.crc32(t + v) & 0xffffffff)
+          w, h = 64, 32
+          ham = b''.join(b'\x00' + bytes([255, 255, 255] * w) for _ in range(h))
+          png = b'\x89PNG\r\n\x1a\n' + parca(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + parca(b'IDAT', zlib.compress(ham)) + parca(b'IEND', b'')
+          json.dump({'dil': 'tr', 'mesajlar': [{'rol': 'kullanici', 'metin': 'Teklifimi PDF olarak nasıl paylaşırım?'}]}, open('d1.json', 'w'))
+          json.dump({'dil': 'tr', 'gorsel': 'data:image/png;base64,' + base64.b64encode(png).decode(), 'mesajlar': [{'rol': 'kullanici', 'metin': 'Bu ekranda ne görüyorsun?'}]}, open('d2.json', 'w'))
+          PYX
+          for f in d1 d2; do
+            K=$(curl -s -o "$f.cevap" -w '%{http_code}' -X POST "$ONIZLEME/destek" -H 'Content-Type: application/json' -H "X-Cihaz: ci-$GITHUB_RUN_ID-$f" --data-binary @"$f.json")
+            echo "$f: HTTP $K"; head -c 600 "$f.cevap"; echo
+            python3 -c "import json,sys; c=json.load(open('$f.cevap')); assert c.get('destek') and len(c.get('metin',''))>20, c" || { [ "$f" = d2 ] && grep -q DESTEK_GORSEL "$f.cevap" && echo "::warning::Görsel destek modeli önizlemede kullanılamadı"; } || exit 1
+          done
       - name: Test raporu
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,7 +91,7 @@ jobs:
           if-no-files-found: ignore
   yayin:
     needs: [sina, onizleme]
-    if: ${{ always() && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.yz_atla)) }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.yz_atla)) }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}

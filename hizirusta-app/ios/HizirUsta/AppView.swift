@@ -27,7 +27,7 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
         guard file.path.hasPrefix(root.standardizedFileURL.path + "/"), let data = try? Data(contentsOf: file) else {
             task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!); task.didFinish(); return
         }
-        let types = ["html": "text/html; charset=utf-8", "mjs": "text/javascript; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json", "wasm": "application/wasm", "png": "image/png", "svg": "image/svg+xml"]
+        let types = ["html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "mjs": "text/javascript; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json", "wasm": "application/wasm", "png": "image/png", "svg": "image/svg+xml"]
         let headers = ["Content-Type": types[file.pathExtension.lowercased()] ?? "application/octet-stream", "Content-Length": String(data.count), "Cache-Control": "no-cache"]
         task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!)
         task.didReceive(data); task.didFinish()

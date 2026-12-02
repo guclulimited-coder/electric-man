@@ -1,0 +1,69 @@
+.sx-destek{--ds-blue:#1673e6;--ds-amber:#ff9f1c;min-width:0;padding-bottom:8px}
+.sx-destek button{touch-action:manipulation}
+.sx-destek button:disabled{opacity:.48;cursor:default;box-shadow:none}
+.sx-destek button:focus-visible{outline:3px solid var(--ds-blue);outline-offset:3px}
+.sx-destek svg{width:22px;height:22px;flex:none}
+.sx-destek .ds-ust{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sx-destek .ds-ust .geri{padding:9px 0;margin:0;min-height:44px}
+.sx-destek .ds-icon-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid var(--cizgi);border-radius:12px;background:var(--kart);color:var(--soluk);padding:9px}
+.sx-destek .ds-baslik{padding:18px;background:linear-gradient(155deg,#fff 60%,#fff5e6)}
+.sx-destek .ds-baslik-satir{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.sx-destek .ds-amblem{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:#fff0d8;color:#b96000;flex:none}
+.sx-destek .ds-amblem svg{width:27px;height:27px}
+.sx-destek .ds-kucuk{margin:0 0 1px;font-size:11px;letter-spacing:.02em;color:var(--soluk)}
+.sx-destek .ds-baslik h2{font-size:21px;line-height:1.2;margin:0}
+.sx-destek .ds-ai{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;color:#1b5f9d;background:#eef6ff;border:1px solid #dceafb;border-radius:99px;padding:5px 8px;font-size:10px;font-weight:650;white-space:nowrap}
+.sx-destek .ds-ai i{width:5px;height:5px;border-radius:50%;background:#4387bd}
+.sx-destek .ds-baslik h3{font-size:16px;margin:18px 0 5px;letter-spacing:-.015em}
+.sx-destek .ds-baslik .alt-baslik{line-height:1.55;margin-bottom:14px}
+.sx-destek .ds-konular{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sx-destek .ds-konu{display:flex;align-items:center;gap:8px;min-height:46px;padding:9px 10px;text-align:start;border:1px solid var(--cizgi);border-radius:11px;background:#fff;color:var(--yazi);font:600 12px/1.3 system-ui,-apple-system,sans-serif}
+.sx-destek .ds-konu svg{width:19px;height:19px;color:#b47520}
+.sx-destek .ds-sohbet{display:flex;flex-direction:column;gap:12px;margin:16px 0;min-width:0}
+.sx-destek .ds-sohbet>:last-child{scroll-margin-block-end:calc(80px + env(safe-area-inset-bottom))}
+.sx-destek .ds-bos{text-align:center;padding:26px 18px 30px;color:var(--soluk)}
+.sx-destek .ds-bos>span{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border:1px dashed #dccbb4;background:#fffaf4;border-radius:16px;color:#ae8450;margin-bottom:10px}
+.sx-destek .ds-bos h3{margin:0 0 6px;color:var(--yazi);font-size:15px;line-height:1.45}
+.sx-destek .ds-bos p{font-size:13px;margin:0;line-height:1.55}
+.sx-destek .ds-mesaj{border:1px solid var(--cizgi);border-radius:16px;padding:13px 14px;min-width:0;max-width:94%;box-shadow:0 2px 6px rgba(38,40,48,.025)}
+.sx-destek .ds-cevap{background:#fff;align-self:flex-start;border-start-start-radius:5px}
+.sx-destek .ds-kendi{background:#fff0d8;border-color:#f7d9aa;align-self:flex-end;border-start-end-radius:5px}
+.sx-destek .ds-rol{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.015em;color:#9b641f}
+.sx-destek .ds-cevap .ds-rol{color:var(--ds-blue)}
+.sx-destek .ds-metin{font-size:14px;line-height:1.65;overflow-wrap:anywhere;word-break:normal}
+.sx-destek .ds-metin p:first-child{margin-top:0!important}
+.sx-destek .ds-metin p:last-child{margin-bottom:0!important}
+.sx-destek .ds-mesaj-foto{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:8px;object-fit:contain;background:#fff}
+.sx-destek .ds-yaziyor{display:flex;gap:5px;padding:10px 14px;align-self:flex-start}
+.sx-destek .ds-yaziyor i{height:6px;width:6px;border-radius:50%;background:#b6bcc6;animation:ds-nabiz 1.2s ease-in-out infinite}
+.sx-destek .ds-yaziyor i:nth-child(2){animation-delay:.15s}.sx-destek .ds-yaziyor i:nth-child(3){animation-delay:.3s}
+/* Yazma alanı normal akışta kalır; uzun mesajları ve dar ekran metnini örtmez. */
+.sx-destek .ds-yaz{margin-bottom:8px;padding:10px;border-color:#f4cd91;box-shadow:0 5px 20px rgba(69,49,21,.09);background:#fff}
+.sx-destek .ds-yaz textarea{min-height:84px;max-height:210px;resize:vertical;border:0;background:#fff;line-height:1.5;padding:9px 8px;font-size:16px}
+.sx-destek .ds-yaz textarea:focus{outline:0;box-shadow:inset 0 -2px 0 #f5c274;border-radius:6px}
+.sx-destek .ds-yaz-alt{display:flex;align-items:center;gap:6px;margin-top:3px}
+.sx-destek .ds-ekle{display:inline-flex;align-items:center;gap:6px;padding:9px 8px;border:0;border-radius:9px;background:#f8f9fb;color:var(--soluk);min-height:44px;font:600 12px system-ui,-apple-system,sans-serif}
+.sx-destek .ds-ekle svg{width:20px;height:20px}
+.sx-destek .ds-sayac{margin-inline-start:auto;font-size:10px;color:var(--soluk);white-space:nowrap}
+.sx-destek .ds-gonder{min-height:44px;padding:10px 12px;font-size:13px;flex:none}
+.sx-destek .ds-gonder svg{width:17px;height:17px}
+.sx-destek .ds-gizlilik{font-size:10px;line-height:1.45;color:var(--soluk);margin:8px 7px 1px}
+.sx-destek .ds-ek{display:flex;align-items:center;gap:10px;padding:8px;border-radius:11px;background:#f8f9fb;margin-bottom:4px}
+.sx-destek .ds-ek>img{width:58px;height:58px;object-fit:cover;border:1px solid #e3e6ec;border-radius:8px;flex:none}
+.sx-destek .ds-ek>div{flex:1;min-width:0}
+.sx-destek .ds-ek b{display:block;font-size:12px;font-weight:650}
+.sx-destek .ds-ek p{font-size:11px;line-height:1.4;margin:3px 0 0;color:var(--soluk)}
+.sx-destek .ds-ek .ds-icon-btn{border:0;background:transparent}
+.sx-destek .ds-hata{background:#fff5ef;border:1px solid #f1c5b4;border-radius:12px;padding:12px 13px;margin:8px 0 12px;color:#8c3824}
+.sx-destek .ds-hata p{font-size:13px;line-height:1.5;margin:0 0 3px;font-weight:600}
+.sx-destek .ds-hata>span{font-size:11px;display:block}
+.sx-destek .ds-hata button{font-size:12px;padding:8px 10px;margin-top:8px;min-height:40px;box-shadow:none;border-color:#edc4b5}
+.sx-destek .ds-durum-satir{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:25px}
+.sx-destek .ds-durum{font-size:11px;line-height:1.45;color:var(--soluk);margin:0}
+.sx-destek .ds-iptal{background:none;border:0;font:600 11px system-ui;color:var(--ds-blue);padding:8px 0;flex:none;min-height:40px}
+.sx-destek .ds-saklama{margin:7px 0 0;font-size:10px;line-height:1.55;color:var(--soluk)}
+.sx-destek .ds-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sx-destek [hidden]{display:none!important}
+@keyframes ds-nabiz{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media(max-width:370px){.sx-destek .ds-baslik{padding:14px}.sx-destek .ds-ai{font-size:9px;padding:4px 6px}.sx-destek .ds-ekle{padding:9px 6px;font-size:11px}.sx-destek .ds-gonder{padding:10px}.sx-destek .ds-sayac{font-size:9px}.sx-destek .ds-konu{font-size:11px;padding:8px;gap:6px}}
+@media(prefers-reduced-motion:reduce){.sx-destek .ds-yaziyor i{animation:none}}
