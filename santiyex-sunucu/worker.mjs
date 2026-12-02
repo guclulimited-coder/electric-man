@@ -120,7 +120,7 @@ export default {
       if (yol === '/ic/claude' && M === 'POST'){ // önizleme sunucusu ve yayın öncesi doğruluk testleri için Claude geçidi (yalnız sistem anahtarıyla)
         if (!env.IHALE_ANAHTAR || req.headers.get('X-Ihale') !== env.IHALE_ANAHTAR) return hata('Yetki yok', 403);
         if (!env.ANTHROPIC_KEY) return hata('ANAHTAR_YOK', 503);
-        if (!await sinirla(env, 'icClaude', [4000, 86400])) return hata('Günlük test sınırı doldu', 429);
+        if (!await sinirla(env, 'icClaude', [12000, 86400])) return hata('Günlük test sınırı doldu', 429);
         const g = {model: String(govde.model || ''), max_tokens: Math.min(4000, +govde.max_tokens || 1400), system: govde.system, messages: govde.messages};
         if (!/^claude-/.test(g.model) || !Array.isArray(g.messages)) return hata('Geçersiz istek');
         const r = await claudeCagir(env, g);
