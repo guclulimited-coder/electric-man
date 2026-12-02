@@ -135,6 +135,20 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             public WebResourceResponse shouldInterceptRequest(@NonNull WebView view, @NonNull WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
+            // Ekran motoru (WebView) çökerse ya da sistem bellek için kapatırsa uygulama kapanmasın: kayıt bırak, ekranı yeniden kur.
+            // Kayıtlar telefonda (localStorage/IndexedDB) durduğu için kaydedilmiş iş korunur. Kısa sürede tekrar olursa döngüye girmez.
+            @Override @android.annotation.TargetApi(26)
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                boolean coktu = detail != null && detail.didCrash();
+                cokmeYaz(new RuntimeException(coktu ? "WebView ekran motoru çöktü" : "WebView ekran motoru bellek için sistem tarafından kapatıldı"), "webview");
+                try { ((android.view.ViewGroup) view.getParent()).removeView(view); } catch (Exception ignored) {}
+                try { view.destroy(); } catch (Exception ignored) {}
+                long simdi = System.currentTimeMillis(), son = getSharedPreferences("hu", MODE_PRIVATE).getLong("ekranYeniden", 0);
+                getSharedPreferences("hu", MODE_PRIVATE).edit().putLong("ekranYeniden", simdi).apply();
+                if (simdi - son < 20_000) { finish(); return true; } // art arda çöküyorsa döngüye girme
+                main.post(MainActivity.this::recreate);
+                return true;
+            }
             @Override
             public boolean shouldOverrideUrlLoading(@NonNull WebView view, @NonNull WebResourceRequest request) {
                 Uri u = request.getUrl();
@@ -263,8 +277,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 case "telsizTon": { final String t = m.optString("tur"); gpost(proxy, rid, () -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.ton(t); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "telsizHoparlor": { final boolean ac = m.optBoolean("ac", true); gpost(proxy, rid, () -> { if (telsiz == null) telsiz = new TelsizSes(this, web); telsiz.hoparlorAyarla(ac); }); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "cokme": { java.io.File f = new java.io.File(getFilesDir(), "son_cokme.json"); String v = null;
-                    try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); f.delete(); } } catch (Exception ignored) {}
+                    try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); } } catch (Exception ignored) {} // sunucu aldıktan sonra "cokmeSil" ile silinir
                     reply(proxy, rid, null, v == null ? jsonOf("var", false) : new JSONObject(v).put("var", true)); return; }
+                case "cokmeSil": { new java.io.File(getFilesDir(), "son_cokme.json").delete(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
                     o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }
                 case "adtest": { boolean on = ads.toggleTestPhone(); reply(proxy, rid, null, new JSONObject().put("on", on)); return; }
@@ -336,17 +351,27 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             String mi = m.optString("mime");
             String mime = java.util.Arrays.asList("application/pdf", "image/jpeg", "image/png", "application/zip", "text/csv", "text/plain",
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").contains(mi) ? mi : "image/jpeg";
-            byte[] data = Base64.decode(m.optString("base64"), Base64.DEFAULT);
-            if (data.length == 0 || data.length > 60_000_000) { reply(proxy, rid, "INVALID_FILE", null); return; }
-            File dir = new File(getCacheDir(), "paylas"); dir.mkdirs();
-            File[] old = dir.listFiles(); if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete();
-            File f = new File(dir, name);
-            try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
-            Uri u = FileProvider.getUriForFile(this, getPackageName() + ".dosyalar", f);
-            Intent send = m.optBoolean("view") ? new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    : new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            main.post(() -> { try { startActivity(Intent.createChooser(send, name)); } catch (Exception ignored) { } });
-            reply(proxy, rid, null, jsonOf("ok", true));
+            final String b64 = m.optString("base64"); final boolean goster = m.optBoolean("view");
+            // boyut, belleğe açmadan önce denetlenir (base64 uzunluğu × 3/4); çözme ve diske yazma ekran iş parçacığında yapılmaz
+            long tahmini = (long) b64.length() * 3 / 4;
+            if (b64.isEmpty() || tahmini > 60_000_000L) { reply(proxy, rid, tahmini > 60_000_000L ? "FILE_TOO_LARGE" : "INVALID_FILE", null); return; }
+            final String fName = name;
+            new Thread(() -> {
+                try {
+                    byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                    if (data.length == 0) { reply(proxy, rid, "INVALID_FILE", null); return; }
+                    File dir = new File(getCacheDir(), "paylas"); dir.mkdirs();
+                    File[] old = dir.listFiles(); if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) f.delete();
+                    File f = new File(dir, fName);
+                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
+                    Uri u = FileProvider.getUriForFile(this, getPackageName() + ".dosyalar", f);
+                    Intent send = goster ? new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            : new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    main.post(() -> { try { startActivity(Intent.createChooser(send, fName)); } catch (Exception ignored) { } });
+                    reply(proxy, rid, null, jsonOf("ok", true));
+                } catch (OutOfMemoryError e) { reply(proxy, rid, "FILE_TOO_LARGE", null); }
+                catch (Exception e) { reply(proxy, rid, "SHARE_FAILED", null); }
+            }, "paylas").start();
         } catch (Exception e) { reply(proxy, rid, "SHARE_FAILED", null); }
     }
 

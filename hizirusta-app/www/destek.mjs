@@ -177,7 +177,7 @@ const IKON = {
 };
 const ikon = ad => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[ad] || ''}</svg>`;
 
-export function kur({ekran, toast = () => {}, kacis = varsayilanKacis, depo, geri = () => {}, baglam = () => ({}), perde}) {
+export function kur({ekran, toast = () => {}, kacis = varsayilanKacis, depo, geri = () => {}, baglam = () => ({}), perde, hataRaporu = null}) {
   let etkin = false, nesil = 0, istekNo = 0, fotoNo = 0;
   let taslak = '', foto = null, fotoIsleniyor = false, bekliyor = false, bekleyen = null;
   let hata = '', hataTuru = '', durum = M.hazir, kontrol = null, zaman = null, kok = null, onayPerdesi = null;
@@ -223,6 +223,7 @@ export function kur({ekran, toast = () => {}, kacis = varsayilanKacis, depo, ger
         <div class="ds-yaz-alt"><button type="button" class="ds-ekle" id="dsFoto">${ikon('foto')}<span>${M.fotoEkle}</span></button>
           <input type="file" id="dsDosya" accept="image/*" hidden><span class="ds-sayac" id="dsSayac" translate="no"></span>
           <button type="submit" class="dugme ds-gonder" id="dsGonder">${ikon('gonder')}<span>${M.gonder}</span></button></div>
+        ${typeof hataRaporu === 'function' ? `<label class="ds-hr" style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13px"><input type="checkbox" id="dsHr" style="width:auto"> Hata raporunu ekle (telefon modeli, sürüm, son hata)</label><pre id="dsHrOn" hidden style="white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:#f1f5f9;border-radius:8px;padding:8px;margin:6px 0 0;max-height:160px;overflow:auto"></pre>` : ''}
         <p class="ds-gizlilik" id="dsGizlilik">${M.fotoGizlilik}</p>
       </form>
       <div class="ds-durum-satir"><p class="ds-durum" id="dsDurum" role="status" aria-live="polite" aria-atomic="true"></p><button type="button" class="ds-iptal" id="dsIptal" hidden>${M.iptal}</button></div>
@@ -237,6 +238,8 @@ export function kur({ekran, toast = () => {}, kacis = varsayilanKacis, depo, ger
     $('#dsFoto').onclick = () => { if (!bekliyor && !fotoIsleniyor) $('#dsDosya').click(); };
     $('#dsDosya').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) fotoEkle(f); };
     $('#dsTekrar').onclick = () => gonder();
+    const hr = $('#dsHr'); if (hr) hr.onchange = async () => { const on = $('#dsHrOn'); if (!hr.checked){ on.hidden = true; on.textContent = ''; return; }
+      on.hidden = false; on.textContent = '…'; try { on.textContent = String(await hataRaporu() || 'Kayıtlı hata yok').slice(0, 700); } catch { on.textContent = 'Hata raporu okunamadı'; } };
     $('#dsTemizle').onclick = temizleSor;
     $('#dsIptal').onclick = () => { istegiDurdur(); hata = M.durduruldu; hataTuru = 'istek'; durum = M.hazir; yenile(); };
     kok.querySelectorAll('[data-ds-konu]').forEach(b => b.onclick = () => {
@@ -324,7 +327,9 @@ export function kur({ekran, toast = () => {}, kacis = varsayilanKacis, depo, ger
     taslagiOku(); let veri;
     try {
       let minimal = {}; try { minimal = typeof baglam === 'function' ? baglam() : {}; } catch {}
-      veri = destekIstegi({gecmis, metin: taslak.trim() || (foto ? t(M.resimSorusu) : ''),
+      const hrMetin = $('#dsHr')?.checked ? ($('#dsHrOn')?.textContent || '').trim() : ''; // kullanıcının önizlemede gördüğü metin aynen eklenir
+      const ana = taslak.trim() || (foto ? t(M.resimSorusu) : '');
+      veri = destekIstegi({gecmis, metin: hrMetin && ana ? (ana + '\n\n[Hata raporu]\n' + hrMetin).slice(0, DESTEK_MESAJ_SINIRI) : ana,
         gorsel: foto?.veri, dil: (document.documentElement.lang || 'tr').slice(0, 2), baglam: minimal});
     } catch (e) { hata = e.message; hataTuru = 'girdi'; yenile(); return; }
     const epoch = nesil, no = ++istekNo, c = new AbortController(); kontrol = c;

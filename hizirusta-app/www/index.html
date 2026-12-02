@@ -586,7 +586,14 @@ if (window.EMNative?.call) window.EMNative.call({action: 'uygulama'}).then(u => 
 let destekNereden = '', destekKaydirma = 0, destekOdak = null;
 const destekDepo = {al: (k, v) => depo.al(k, v), koy: (k, v) => localStorage.setItem('ec-' + k, JSON.stringify(v))};
 const DST = DSTK.kur({ekran: destekYuzeyi, toast, kacis, depo: destekDepo, perde, geri: destekKapat,
-  baglam: () => ({...destekCihaz, ekran: destekNereden})});
+  baglam: () => ({...destekCihaz, ekran: destekNereden}),
+  // "Hata raporunu ekle": gönderilmeden önce kullanıcıya gösterilir; kişisel içerik yok (model, sistem, sürüm, ekran, son hatalar)
+  hataRaporu: async () => { let u = {}; try { if (window.EMNative?.call) u = await window.EMNative.call({action: 'uygulama'}) || {}; } catch(e){}
+    let c = null; try { if (window.EMNative?.call) c = await window.EMNative.call({action: 'cokme'}); } catch(e){}
+    const sonH = (window.__sonHatalar || []).slice(-3).map(h => '- ' + h).join('\n');
+    return [`Cihaz: ${u.model || navigator.platform || '-'} · ${u.sistem || ''}`.trim(), `Uygulama sürümü: ${u.surum || destekCihaz.surum || '-'}`, `Ekran: ${destekNereden || '-'}`,
+      c && c.var ? `Son çökme: ${new Date(c.zaman || Date.now()).toLocaleString('tr-TR')} · ${String(c.mesaj || '').slice(0, 160)}` : 'Son çökme: yok',
+      sonH ? 'Son hatalar:\n' + sonH : ''].filter(Boolean).join('\n'); }});
 function destekAc(){
   if (!destekYuzeyi.hidden){ destekYuzeyi.querySelector('textarea')?.focus(); return; }
   // Başlıkta kullanıcı/proje adı bulunabilir; yalnız sabit menü adı paylaşılır.
