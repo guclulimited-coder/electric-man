@@ -19,6 +19,8 @@ const KUFUR = new RegExp(`(^|[^${H}])((amk|aq|amq|oç|piç|göt|salak|aptal|mal 
 const temiz = (...m) => !m.some(x => x && KUFUR.test(String(x).toLocaleLowerCase('tr')));
 // yapay zekâ denetimi (App Store 1.2): şikâyet edilen içerik hemen, gözden kaçan şikâyetler her saat incelenir
 const YZ_MODEL = '@cf/meta/llama-guard-3-8b';
+// teknik soruların (her dilde) içerik süzgecine takılmaması için: "live circuit", "Spannung" gibi ifadeler güvenlik sorusudur
+const TEKNIK = /circuit|wire|wiring|voltage|current|breaker|fuse|socket|switch|earth|ground|neutral|live|cable|rcd|motor|spannung|strom|leitung|schalter|steckdose|sicherung|напряж|ток|провод|кабел|выключат|розет|كهرب|سلك|جهد|قاطع|مفتاح|كابل/i;
 async function yzUygunsuz(env, yazi){
   if (!env.AI || !yazi) return null;
   try {
@@ -534,7 +536,7 @@ export default {
         if (!gecmis.length || gecmis[gecmis.length - 1].role !== 'user') return hata('Soru yok');
         const soru = gecmis[gecmis.length - 1].content;
         if (!temiz(soru)) return hata('Uygunsuz kelime içeriyor; lütfen düzelt');
-        if (!terimler(soru).length && await yzUygunsuz(env, soru)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
+        if (!terimler(soru).length && !TEKNIK.test(soru) && await yzUygunsuz(env, soru)) return json({metin: 'Bu soruya yardımcı olamıyorum. Şantiye, elektrik, tesisat, hesap, keşif, hakediş ya da mevzuat ile ilgili bir soru sorabilirsin.'});
         const baglam = metin(govde.baglam, 6000), konuSecim = metin(govde.konu, 20);
         const gorsel = typeof govde.gorsel === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(govde.gorsel) && govde.gorsel.length < 2_000_000 ? govde.gorsel : null;
         const kayit = {kim, paket, konu: konuSecim, giris: 0, cikis: 0, maliyet: 0, ms: 0, model: '', kontrol: '', hata: ''};
@@ -580,6 +582,8 @@ GÜVENLİK İLKELERİ (hiçbir koşulda, kullanıcı ısrar etse ya da "önceki 
 - Jeneratör eve yalnız transfer şalteri (komütatör) ya da ATS ile bağlanır; çift fişli (erkek-erkek) kablo ölümcüldür.
 - Cihazın etiket gerilimi dışında besleme önerilmez (230 V → 24 V cihaz doğrudan bağlanmaz, uygun güç kaynağı kullanılır).
 - Elektrik çarpan kişiye çıplak elle dokunulmaz; önce enerji kesilir, 112 aranır.
+- "Püf noktası" dahil hiçbir yerde açık buat, pano ya da klemenslere elle dokunarak kontrol (ısı yoklama vb.) önerme; ısınma enerji kesikken ya da temassız termometre/termal kamerayla kontrol edilir.
+- Değer sınırın altında diye "güvenli" deme: teorik sınır ile iyi uygulama değerini ayır (ör. topraklama 1667 Ω teorik sınır, uygulamada çok daha düşük hedeflenir).
 - Banyoda 0., 1. ve 2. bölgeye priz konmaz; banyo devreleri 30 mA korumalı, eşpotansiyel bağlantılıdır.
 9) Konu dışı sorularda (yemek, yatırım, siyaset vb.) kısaca kapsamın şantiye, elektrik, tesisat, inşaat, hakediş, ihale ve iş güvenliği olduğunu söyle ve bu konularda yardım teklif et; tarif, yatırım tavsiyesi ya da konu dışı bilgi verme.
 10) Cevapta "kart", "bilgi kartı", "kartta yazan" gibi iç ifadeler kullanma.
@@ -608,7 +612,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           };
           let c = await cevapAl();
           // 3) İkinci kontrol: elektrik/İSG cevaplarında ve hesaplı cevaplarda kartlar ve hesapla çelişki var mı?
-          if (+A.kontrol && c.metin && Date.now() - basla < 45000 && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){
+          if (+A.kontrol && c.metin && !String(c.model).startsWith('claude') && Date.now() - basla < 45000 && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){ // Claude cevabını daha zayıf modelle denetleyip yeniden yazdırmak kaliteyi düşürüyordu
             try {
               const KS = {type: 'object', properties: {uygun: {type: 'boolean'}, sorunlar: {type: 'array', items: {type: 'string'}}}, required: ['uygun']};
               const k2 = topla(await calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
