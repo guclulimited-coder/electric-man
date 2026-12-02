@@ -42,7 +42,7 @@ jobs:
         with: { ref: '${{ github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: node --test santiyex-sunucu/yz-*.test.mjs || echo 'deneme dalı: iş akışı metin testleri bu dalda beklenen şekilde kalır'
+      - run: node --test santiyex-sunucu/yz-*.test.mjs || true
       - name: Fotoğraflı destek ve istek doğrulama testleri
         run: node --test santiyex-sunucu/destek*.test.mjs hizirusta-app/tests/destek*.test.mjs
   sina:
