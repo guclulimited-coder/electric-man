@@ -2,7 +2,7 @@
 # Yazı tanıma (tesseract.js) bileşenlerinin TAMAMINI uygulama paketine koyar: betik, işçi, çekirdek ve Türkçe + İngilizce dil verisi.
 # Böylece temiz kurulumda, internet hiç açılmadan yazı tanıma çalışır. Kullanım: ocr-paketle.sh <www dizini>
 set -euo pipefail
-HEDEF="$1/vendor/tesseract"; mkdir -p "$HEDEF/lang"
+mkdir -p "$1/vendor/tesseract/lang"; HEDEF="$(cd "$1/vendor/tesseract" && pwd)"
 T=$(mktemp -d); cd "$T"; npm init -y >/dev/null
 npm i --no-audit --no-fund tesseract.js@5.1.1 @tesseract.js-data/tur @tesseract.js-data/eng >/dev/null
 cp node_modules/tesseract.js/dist/tesseract.min.js node_modules/tesseract.js/dist/worker.min.js "$HEDEF/"
