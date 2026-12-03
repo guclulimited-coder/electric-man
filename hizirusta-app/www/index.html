@@ -392,19 +392,42 @@ function whatsapp(){
 }
 
 /* ---------- Teklif listesi ---------- */
-const DURUMLAR = ['Teklif verildi', 'Onaylandı', 'İş bitti', 'Ödendi', 'İptal'];
+const DURUMLAR = ['Teklif verildi', 'Onaylandı', 'İş bitti', 'Kısmen ödendi', 'Ödendi', 'İptal'];
+// tahsilat: tekliften alınan ödemeler tek tek kaydedilir; kalan bakiye buradan hesaplanır
+const alinan = x => (x.tahsilatlar || []).reduce((t, o) => t + (+o.tutar || 0), 0);
+const kalanTutar = x => Math.max(0, Math.round((H.teklifToplam(x.kalemler, x).toplam - alinan(x)) * 100) / 100);
+const ACIK_DURUM = ['Onaylandı', 'İş bitti', 'Kısmen ödendi'];
 function teklifListesi(){
   if (!Paket.aktif) return kilitEkrani('Teklif hazırlama');
   const isler = depo.al('isler', []);
-  const acik = isler.filter(x => x.durum === 'Onaylandı' || x.durum === 'İş bitti').reduce((s, x) => s + H.teklifToplam(x.kalemler, x).toplam, 0);
+  const acik = isler.filter(x => ACIK_DURUM.includes(x.durum)).reduce((s, x) => s + kalanTutar(x), 0);
   ekran.innerHTML = `<div class="kart"><h2>Teklifler</h2><p class="alt-baslik">${isler.length} teklif · onaylanan işlerden tahsil edilecek ${tl(acik)}</p><button class="dugme tam" id="yeniT">+ Yeni teklif</button><label>Müşteri ara</label><input id="ara"><div class="liste" id="liste"></div></div>`;
   $('#yeniT').onclick = () => teklifEkrani(yeniTeklif());
   const ciz = q => { const l = isler.filter(x => !q || (x.musteri || '').toLocaleLowerCase('tr').includes(q));
-    $('#liste').innerHTML = l.length ? l.map(x => `<div class="is" data-id="${x.id}"><div><b>${kacis(x.musteri || 'Adsız müşteri')}</b><div class="not" style="margin:2px 0 0">No ${x.no} · ${new Date(x.tarih).toLocaleDateString('tr-TR')} · ${tl(H.teklifToplam(x.kalemler, x).toplam)}</div></div><select class="durum" data-d="${x.id}">${DURUMLAR.map(d => `<option ${d === x.durum ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`).join('') : '<div class="bos">Henüz teklif yok.</div>';
-    $('#liste').querySelectorAll('.is').forEach(r => r.onclick = e => { if (e.target.tagName === 'SELECT') return; teklifEkrani(isler.find(x => x.id === r.dataset.id)); });
+    $('#liste').innerHTML = l.length ? l.map(x => `<div class="is" data-id="${x.id}"><div><b>${kacis(x.musteri || 'Adsız müşteri')}</b><div class="not" style="margin:2px 0 0">No ${x.no} · ${new Date(x.tarih).toLocaleDateString('tr-TR')} · ${tl(H.teklifToplam(x.kalemler, x).toplam)}${alinan(x) > 0 && x.durum !== 'Ödendi' ? ` · <b>kalan ${tl(kalanTutar(x))}</b>` : ''}</div></div>${ACIK_DURUM.includes(x.durum) || alinan(x) > 0 ? `<button class="dugme ikincil" data-th="${x.id}" style="padding:6px 9px;font-size:12px;white-space:nowrap">₺ Tahsilat</button>` : ''}<select class="durum" data-d="${x.id}">${DURUMLAR.map(d => `<option ${d === x.durum ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`).join('') : '<div class="bos">Henüz teklif yok.</div>';
+    $('#liste').querySelectorAll('.is').forEach(r => r.onclick = e => { if (e.target.tagName === 'SELECT' || e.target.closest('[data-th]')) return; teklifEkrani(isler.find(x => x.id === r.dataset.id)); });
+    $('#liste').querySelectorAll('[data-th]').forEach(b => b.onclick = () => tahsilatPerde(isler.find(x => x.id === b.dataset.th), isler, () => ciz($('#ara').value.toLocaleLowerCase('tr'))));
     $('#liste').querySelectorAll('select').forEach(s => s.onchange = () => { isler.find(x => x.id === s.dataset.d).durum = s.value; depo.koy('isler', isler); toast('Durum güncellendi'); });
   };
   $('#ara').oninput = e => ciz(e.target.value.toLocaleLowerCase('tr')); ciz('');
+}
+
+// Tahsilat perdesi: alınan ödemeyi ekle/sil; durum kendiliğinden "Kısmen ödendi" ya da "Ödendi" olur
+function tahsilatPerde(x, isler, bitti){
+  const toplam = H.teklifToplam(x.kalemler, x).toplam;
+  const ciz2 = (p, kapat) => {
+    const L = x.tahsilatlar || [];
+    p.querySelector('.ic').innerHTML = `<h2>Tahsilat</h2><p class="alt-baslik" translate="no">${kacis(x.musteri || 'Adsız müşteri')} · No ${x.no}</p>
+      <table style="width:100%;font-size:14px"><tr><td>Teklif tutarı</td><td style="text-align:right"><b>${tl(toplam)}</b></td></tr><tr><td>Alınan</td><td style="text-align:right">${tl(alinan(x))}</td></tr><tr><td><b>Kalan</b></td><td style="text-align:right"><b>${tl(kalanTutar(x))}</b></td></tr></table>
+      ${L.length ? `<div style="margin-top:8px">${L.map((o, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--cizgi)"><span style="flex:1">${new Date(o.t).toLocaleDateString('tr-TR')}${o.not ? ' · ' + kacis(o.not) : ''}</span><b>${tl(o.tutar)}</b><button class="dugme ikincil" data-ts="${i}" style="padding:3px 8px">✕</button></div>`).join('')}</div>` : ''}
+      ${kalanTutar(x) > 0 ? `<label>Alınan tutar (₺)</label><input id="thT" type="number" inputmode="decimal" placeholder="${kalanTutar(x)}"><label>Not (isteğe bağlı)</label><input id="thN" placeholder="Nakit, havale, çek…"><div class="yanyana"><button class="dugme" id="thE">Tahsilatı ekle</button><button class="dugme ikincil" id="thH">Kalanın hepsi alındı</button></div>` : '<p class="iyi" style="margin-top:10px">Tamamı tahsil edildi.</p>'}`;
+    const kaydet = () => { const a = alinan(x); x.durum = a <= 0 ? (x.durum === 'Kısmen ödendi' || x.durum === 'Ödendi' ? 'Onaylandı' : x.durum) : kalanTutar(x) <= 0 ? 'Ödendi' : 'Kısmen ödendi';
+      if (!depo.koy('isler', isler)) toast(KAYIT_HATA); ciz2(p, kapat); bitti(); };
+    const ekle = t => { if (!(t > 0)) return toast('Tutar yaz'); x.tahsilatlar = [...(x.tahsilatlar || []), {t: Date.now(), tutar: Math.round(Math.min(t, kalanTutar(x)) * 100) / 100, not: (p.querySelector('#thN') || {}).value || ''}]; kaydet(); };
+    const e = p.querySelector('#thE'); if (e){ e.onclick = () => ekle(parseFloat(String(p.querySelector('#thT').value).replace(',', '.'))); p.querySelector('#thH').onclick = () => ekle(kalanTutar(x)); }
+    p.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => { x.tahsilatlar.splice(+b.dataset.ts, 1); kaydet(); });
+  };
+  perde('<div class="ic"></div>', ciz2);
 }
 
 /* ---------- Puantaj ---------- */
