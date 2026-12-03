@@ -2,7 +2,7 @@
 # HızırUsta emülatör denemesi: uygulamayı kurar, açar, sekmeleri gezer, ekran görüntüsü ve hata kaydı toplar.
 set -x
 OUT=hu-test; mkdir -p $OUT
-adb install -r hizirusta-app/android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r "${HU_APK:-hizirusta-app/android/app/build/outputs/apk/debug/app-debug.apk}"
 adb logcat -c
 adb shell am start -n com.tusneldax.hizirusta/.MainActivity
 sleep 25

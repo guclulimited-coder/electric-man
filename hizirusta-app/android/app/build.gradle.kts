@@ -33,8 +33,19 @@ android {
             buildConfigField("String", "AD_REWARDED", "\"ca-app-pub-3940256099942544/5224354917\"")
             buildConfigField("String", "UNITY_GAME_ID", "\"" + env("EM_UNITY_GAME_ID_ANDROID") + "\"")
         }
+        // Küçültülmüş sürümün emülatörde denenmesi için: debug imzalı, deneme reklamlı, mağaza sürümüyle aynı küçültme
+        create("kucuk") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            matchingFallbacks += listOf("release")
+        }
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (env("EM_KEYSTORE_FILE").isNotEmpty()) signingConfig = signingConfigs.getByName("upload")
             manifestPlaceholders["admobAppId"] = env("HU_ADMOB_APP_ANDROID", testApp)
             buildConfigField("String", "AD_APP_OPEN", "\"" + env("HU_AD_APP_OPEN_ANDROID") + "\"")

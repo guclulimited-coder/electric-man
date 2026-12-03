@@ -5,6 +5,9 @@ on:
       betik:
         description: 'Deneme betiği (.github/scripts altında)'
         default: 'hizirusta-test.sh'
+      tur:
+        description: 'Derleme türü: debug ya da kucuk (mağaza sürümüyle aynı küçültme)'
+        default: 'debug'
   push:
     branches: [main]
     paths: ['.github/scripts/hizirusta-test.sh']
@@ -31,8 +34,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - name: Debug APK
-        run: gradle -p hizirusta-app/android assembleDebug --no-daemon -q
+      - name: Deneme APK
+        env:
+          TUR: ${{ github.event.inputs.tur || 'debug' }}
+        run: |
+          if [ "$TUR" = kucuk ]; then gradle -p hizirusta-app/android assembleKucuk --no-daemon -q; ls -la hizirusta-app/android/app/build/outputs/apk/kucuk/; echo "HU_APK=hizirusta-app/android/app/build/outputs/apk/kucuk/app-kucuk.apk" >> "$GITHUB_ENV"
+          else gradle -p hizirusta-app/android assembleDebug --no-daemon -q; fi
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
