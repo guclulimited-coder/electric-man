@@ -1,4 +1,4 @@
-name: SantiyeX test sayacı
+name: SantiyeX sayım (yalnız okuma)
 on: push
 jobs:
   s:
@@ -9,6 +9,6 @@ jobs:
     steps:
       - run: |
           npm i -g wrangler@3 >/dev/null 2>&1
-          # yalnız yayın öncesi test geçidinin günlük sayacı sıfırlanır; kullanıcı verisine dokunulmaz
-          npx wrangler d1 execute santiyex --remote --json --command "SELECT anahtar, deger FROM sayac WHERE anahtar = 'icClaude'" 2>&1 | tail -12
-          npx wrangler d1 execute santiyex --remote --json --command "DELETE FROM sayac WHERE anahtar = 'icClaude'" 2>&1 | grep -E "changes|error" | head -3
+          Q="SELECT (SELECT COUNT(*) FROM kullanici) hesap, (SELECT COUNT(*) FROM izle_oturum) cihaz, (SELECT COUNT(*) FROM izle_oturum WHERE son > (strftime('%s','now')-900)*1000) son15dk, (SELECT COUNT(*) FROM izle_oturum WHERE son > (strftime('%s','now')-86400)*1000) son24s, (SELECT COUNT(*) FROM izle_oturum WHERE son > (strftime('%s','now')-7*86400)*1000) son7g, (SELECT COUNT(*) FROM izle_oturum WHERE paket='vip') vip, (SELECT COUNT(*) FROM izle_oturum WHERE ilk > (strftime('%s','now')-86400)*1000) yeni24s"
+          npx wrangler d1 execute santiyex --remote --json --command "$Q" 2>&1 | grep -E '"(hesap|cihaz|son15dk|son24s|son7g|vip|yeni24s)"'
+          npx wrangler d1 execute santiyex --remote --json --command "SELECT platform, paket, COUNT(*) n FROM izle_oturum WHERE son > (strftime('%s','now')-7*86400)*1000 GROUP BY platform, paket" 2>&1 | grep -E '"(platform|paket|n)"' | paste - - -
