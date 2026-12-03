@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sayiOku, birimNorm, hesapla, kesifTablo} from '../www/ihale-hesap.mjs';
+
+test('sayı okuma: Türkçe ve İngilizce yazımlar', () => {
+  assert.equal(sayiOku('1.250,50'), 1250.5);
+  assert.equal(sayiOku('1,250.50'), 1250.5);
+  assert.equal(sayiOku('2 400'), 2400);
+  assert.equal(sayiOku('2.400'), 2400);
+  assert.equal(sayiOku('2,5'), 2.5);
+  assert.equal(sayiOku('12.5'), 12.5);
+  assert.equal(sayiOku(37), 37);
+  assert.ok(Number.isNaN(sayiOku('yaklaşık 10')));
+  assert.ok(Number.isNaN(sayiOku('')));
+});
+
+test('birim: aynı birimin farklı yazımları eşitlenir', () => {
+  assert.equal(birimNorm('MT'), 'm'); assert.equal(birimNorm('metre'), 'm'); assert.equal(birimNorm('Ad.'), 'adet');
+  assert.equal(birimNorm('m²'), 'm2'); assert.equal(birimNorm('Takım'), 'adet'); assert.equal(birimNorm(''), '');
+});
+
+test('fire yalnız malzemeye uygulanır, işçilik montaj miktarından hesaplanır', () => {
+  const s = hesapla([{id: 1, ad: 'Kablo 5x6', birim: 'm', miktar: 200, fire: 0.05, fiyat: {malzeme: 100, iscilik: 20, birim: 'mt'}}]);
+  assert.equal(s.satirlar[0].alimMiktar, 210);
+  assert.equal(s.satirlar[0].malzeme, 21000);
+  assert.equal(s.satirlar[0].iscilik, 4000);
+  assert.equal(s.ozet.maliyet, 25000);
+  assert.equal(s.ozet.tam, true);
+});
+
+test('montajlı fiyata ikinci kez işçilik eklenmez', () => {
+  const s = hesapla([{id: 1, ad: 'Priz', birim: 'adet', miktar: 10, fiyat: {malzeme: 500, iscilik: 100, montajli: true}}]);
+  assert.equal(s.ozet.iscilik, 0); assert.equal(s.ozet.maliyet, 5000);
+});
+
+test('fiyatsız, miktarsız ve birimi uyuşmayan kalem toplama girmez, sıfır da sayılmaz', () => {
+  const s = hesapla([
+    {id: 1, ad: 'A', birim: 'adet', miktar: 2, fiyat: {malzeme: 50}},
+    {id: 2, ad: 'B', birim: 'adet', miktar: 5},
+    {id: 3, ad: 'C', birim: 'm', miktar: '', fiyat: {malzeme: 10}},
+    {id: 4, ad: 'D', birim: 'm', miktar: 100, fiyat: {malzeme: 10, birim: 'adet'}},
+    {id: 5, ad: 'E', birim: 'adet', miktar: 1, fiyat: {malzeme: 0, iscilik: 0}}
+  ]);
+  assert.equal(s.ozet.maliyet, 100);
+  assert.deepEqual([s.ozet.fiyatsiz, s.ozet.miktarsiz, s.ozet.birimUyusmaz], [2, 1, 1]);
+  assert.equal(s.ozet.tam, false);
+  assert.deepEqual(s.satirlar.map(x => x.durum), ['tamam', 'fiyat bekleniyor', 'miktar yok', 'birim uyuşmuyor', 'fiyat bekleniyor']);
+  assert.equal(s.satirlar[1].toplam, null);
+});
+
+test('genel gider, kâr ve KDV sırasıyla uygulanır; kuruş yuvarlaması tutarlıdır', () => {
+  const s = hesapla([{id: 1, ad: 'A', birim: 'adet', miktar: 3, fiyat: {malzeme: 33.33}}], {genelGider: 10, kar: 20, kdv: 20, diger: [{ad: 'Nakliye', tutar: '1.000,00'}]});
+  assert.equal(s.ozet.malzeme, 99.99); assert.equal(s.ozet.diger, 1000); assert.equal(s.ozet.maliyet, 1099.99);
+  assert.equal(s.ozet.genelGider, 110); assert.equal(s.ozet.kar, 242); assert.equal(s.ozet.teklif, 1451.99);
+  assert.equal(s.ozet.kdv, 290.4); assert.equal(s.ozet.genel, 1742.39);
+});
+
+test('aynı girdiyle sonuç her seferinde aynıdır', () => {
+  const g = [{id: 1, ad: 'A', birim: 'm', miktar: 123.456, fire: 0.07, fiyat: {malzeme: 17.89, iscilik: 4.31}}];
+  assert.deepEqual(hesapla(g, {kar: 15}), hesapla(g, {kar: 15}));
+});
+
+test('keşif cetveli: başlık aşağıda olsa da bulunur, bütün satırlar kaynağıyla alınır', () => {
+  const r = [['T.C. … İDARESİ'], [], ['Sıra No', 'Poz No', 'İşin Cinsi', 'Birimi', 'Miktarı', 'Birim Fiyat'],
+    ['', '', 'A - KUVVETLİ AKIM'], [1, '35.140.2508', 'NHXMH 3x2,5 mm² kablo', 'Mt', '2.400,00', ''], [2, '35.160.1611', 'Topraklı priz', 'Ad', 120, ''],
+    [3, '', 'Pano montajı', 'Ad', '', ''], ['', '', 'TOPLAM', '', '', '']];
+  for (let i = 0; i < 300; i++) r.push([i + 4, '', 'Kalem ' + i, 'adet', i + 1]);
+  const {kalemler, atlanan} = kesifTablo([{ad: 'Keşif', r}, {ad: 'Kapak', r: [['Yalnız yazı']]}, {ad: 'Boş', r: []}], 'kesif.xlsx');
+  assert.equal(kalemler.length, 303);
+  assert.deepEqual(kalemler[0], {ad: 'NHXMH 3x2,5 mm² kablo', poz: '35.140.2508', birim: 'm', miktar: 2400, kaynak: {dosya: 'kesif.xlsx', sayfa: 'Keşif', satir: 5}});
+  assert.equal(kalemler[2].eksik, 'miktar okunamadı');
+  assert.equal(kalemler[302].ad, 'Kalem 299'); assert.equal(kalemler[302].miktar, 300);
+  assert.deepEqual(atlanan.map(x => x.sayfa), ['Kapak']);
+});

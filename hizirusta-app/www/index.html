@@ -123,6 +123,7 @@ DIL.baslat();
 import * as H from './hesap.mjs';
 import * as T from './tarama.mjs';
 import * as TRMU from './taramaui.mjs';
+import * as IHL from './ihale.mjs';
 import * as H2 from './dxf.mjs';
 import * as R from './radar.mjs';
 import * as PRJ from './proje.mjs';
@@ -597,6 +598,7 @@ const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad 
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
   santiye: () => Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi'), projeSec: () => PR.projeSec(), projeOzeti: x => PR.projeOzeti(x)}});
 const ARC = ARA.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
+const IH = IHL.kur({ekran, toast, perde, kacis, depo, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 // Yardım açıldığında mevcut ekran ve kaydedilmemiş form alanları korunur.
@@ -728,7 +730,7 @@ const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
   ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Şantiye forumu'], ['ilan', '👷', 'İş ilanları'],
-  ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['telsiz', '📻', 'Telsiz (bas-konuş)'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
+  ['ihalecalis', '📑', 'İhale çalışması'], ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['telsiz', '📻', 'Telsiz (bas-konuş)'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
   ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['destek', '?', 'Destek'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
   if (k === 'projeler') return projeEkrani();
@@ -738,6 +740,7 @@ function kutuAc(k){
     p.querySelector('#kMh').onclick = () => { kapat(); AST.ac(); }; });
   if (k === 'hesap' || k === 'teklif' || k === 'puantaj' || k === 'tarama' || k === 'ayar') return git(k);
   if (k === 'dosya') return DS.ekranAc();
+  if (k === 'ihalecalis') return IH.liste();
   if (k === 'santiye') return Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi');
   if (k === 'finans') return FN.ana();
   if (k === 'hakedis') return FN.ac('hakedis');
