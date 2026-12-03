@@ -502,6 +502,16 @@ function puantajBelgesi(isciler, kayit, ozetler, N){
 
 /* ---------- Belge tarama ---------- */
 // Belge tarama: seri çekim, kalıcı taslak, tek/ayrı/gruplu PDF, arşiv (taramaui.mjs)
+// Ana sayfa araması için kullanıcının kayıtları (30 sn önbellek): teklifler, projeler, şantiyeler, taranan belgeler
+async function kayitDizini(){
+  if (kayitDizini.liste && Date.now() - kayitDizini.zaman < 30000) return kayitDizini.liste;
+  const L = [];
+  try { for (const t of depo.al('isler', [])) L.push({ik: '🧾', ad: t.musteri || 'Müşterisiz teklif', alt: `Teklif ${t.no || ''} · ${t.tarih || ''}${t.adres ? ' · ' + t.adres : ''}`, ac: () => teklifEkrani(t)}); } catch(e){}
+  try { for (const p of await PR.son(200)) L.push({ik: '📐', ad: p.ad, alt: 'Proje' + (p.klasor ? ' · ' + p.klasor : ''), ac: () => PR.goster(p.id)}); } catch(e){}
+  try { for (const x of await SNT.santiyeListesi()) L.push({ik: '🏗', ad: x.ad, alt: 'Şantiye' + (x.musteri ? ' · ' + x.musteri : ''), ac: () => SN.detay(x.id)}); } catch(e){}
+  try { for (const a of await TRM.arsivListe()) L.push({ik: '📄', ad: a.ad, alt: `Taranan belge · ${new Date(a.zaman).toLocaleDateString('tr-TR')}${a.santiyeAd ? ' · ' + a.santiyeAd : ''}`, ac: () => TRM.arsivAc(a)}); } catch(e){}
+  kayitDizini.liste = L; kayitDizini.zaman = Date.now(); return L;
+}
 const TRM = TRMU.kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler: async () => (await SNT.santiyeListesi()).map(x => ({id: x.id, ad: x.ad})), dosyaAraci: (id, f) => DS.dosyaIle(id, f)});
 function taramaEkrani(){ return TRM.ekranAc(); }
 
@@ -699,7 +709,7 @@ setTimeout(() => { const k = () => { TP.bildirimKontrol().catch(() => {}); TP.ar
 async function anaEkran(){
   const kalan = Paket.kalanGun, abone = depo.al('abone', false);
   const kutu = (k, ad, alt) => `<button class="secim" data-k="${k}" style="align-items:flex-start;text-align:left;padding:14px;gap:8px;color:var(--yazi)"><span style="color:#e8901a">${simge(k, 26)}</span><b style="font-size:15px">${ad}</b><span class="not" style="margin:0;font-size:12px">${alt}</span></button>`;
-  ekran.innerHTML = `<div id="anaKok"><div style="position:relative;margin:0 0 12px"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;display:flex">${simge('ara', 20)}</span><input id="anaAra" type="search" placeholder="Proje, malzeme veya araç ara…" autocomplete="off" style="margin:0;padding-left:40px"></div>
+  ekran.innerHTML = `<div id="anaKok"><div style="position:relative;margin:0 0 12px"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;display:flex">${simge('ara', 20)}</span><input id="anaAra" type="search" placeholder="Müşteri, proje, şantiye, belge veya araç ara…" autocomplete="off" style="margin:0;padding-left:40px"></div>
     <div id="anaSonuc"></div>
     <div id="anaGovde">
     <div id="anaSantiye"></div>
@@ -716,9 +726,13 @@ async function anaEkran(){
   const ara = $('#anaAra'), sonuc = $('#anaSonuc'), govde = $('#anaGovde');
   ara.oninput = () => { const q = ara.value.trim().toLocaleLowerCase('tr'); govde.style.display = q ? 'none' : '';
     if (!q){ sonuc.innerHTML = ''; return; }
-    const tr = s => s.toLocaleLowerCase('tr'), L = aramaDizini().filter(x => tr(x.ad).includes(q) || tr(window.__t ? window.__t(x.ad) : x.ad).includes(q)).slice(0, 20);
-    sonuc.innerHTML = `<div class="kart">${L.map((x, i) => `<button class="secim" data-i="${i}" style="width:100%;flex-direction:row;align-items:center;margin-bottom:6px"><span class="ik">${x.ik}</span><b>${kacis(x.ad)}</b></button>`).join('') || '<p class="not">Bulunamadı</p>'}</div>`;
-    sonuc.querySelectorAll('[data-i]').forEach(b => b.onclick = () => L[+b.dataset.i].ac()); };
+    const tr = s => String(s || '').toLocaleLowerCase('tr');
+    // araçların yanında kullanıcının kendi kayıtları da aranır: teklif/müşteri, proje, şantiye, taranan belge
+    const ciz = kayitlar => { if (ara.value.trim().toLocaleLowerCase('tr') !== q) return;
+      const L = [...kayitlar.filter(x => tr(x.ad).includes(q) || tr(x.alt).includes(q)).slice(0, 14), ...aramaDizini().filter(x => tr(x.ad).includes(q) || tr(window.__t ? window.__t(x.ad) : x.ad).includes(q))].slice(0, 24);
+      sonuc.innerHTML = `<div class="kart">${L.map((x, i) => `<button class="secim" data-i="${i}" style="width:100%;flex-direction:row;align-items:center;margin-bottom:6px"><span class="ik">${x.ik}</span><span style="flex:1;min-width:0;text-align:left"><b style="display:block">${kacis(x.ad)}</b>${x.alt ? `<span translate="no">${kacis(x.alt)}</span>` : ''}</span></button>`).join('') || '<p class="not">Bulunamadı</p>'}</div>`;
+      sonuc.querySelectorAll('[data-i]').forEach(b => b.onclick = () => L[+b.dataset.i].ac()); };
+    ciz(kayitDizini.liste || []); kayitDizini().then(ciz); };
   ekran.querySelectorAll('[data-k]').forEach(b => b.onclick = () => kutuAc(b.dataset.k));
   const pg = $('#paketGor'); if (pg) pg.onclick = () => kilitEkrani('Teklif, keşif, şantiye ve finans');
   // topluluktan son sorular ve ilanlar

@@ -241,5 +241,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     await yukle(); if (M.sira.length && !ekranAc.soylendi){ ekranAc.soylendi = true; toast(`Yarım kalan taraman duruyor: ${M.sira.length} sayfa`); }
     await ciz();
   }
-  return {ekranAc, taslakSayisi: () => (depo.al('taramaTaslak', null) || {sira: []}).sira.length};
+  // ana sayfa araması için: arşivdeki belgeler ve birini açma
+  const arsivListe = async () => { try { return (await VT.hepsi('arsiv')).sort((x, y) => y.zaman - x.zaman); } catch(e){ return []; } };
+  return {ekranAc, arsivListe, arsivAc: async a => { await ekranAc(); arsivMenu(a); }, taslakSayisi: () => (depo.al('taramaTaslak', null) || {sira: []}).sira.length};
 }
