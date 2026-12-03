@@ -404,12 +404,55 @@ function teklifListesi(){
   ekran.innerHTML = `<div class="kart"><h2>Teklifler</h2><p class="alt-baslik">${isler.length} teklif · onaylanan işlerden tahsil edilecek ${tl(acik)}</p><button class="dugme tam" id="yeniT">+ Yeni teklif</button><label>Müşteri ara</label><input id="ara"><div class="liste" id="liste"></div></div>`;
   $('#yeniT').onclick = () => teklifEkrani(yeniTeklif());
   const ciz = q => { const l = isler.filter(x => !q || (x.musteri || '').toLocaleLowerCase('tr').includes(q));
-    $('#liste').innerHTML = l.length ? l.map(x => `<div class="is" data-id="${x.id}"><div><b>${kacis(x.musteri || 'Adsız müşteri')}</b><div class="not" style="margin:2px 0 0">No ${x.no} · ${new Date(x.tarih).toLocaleDateString('tr-TR')} · ${tl(H.teklifToplam(x.kalemler, x).toplam)}${alinan(x) > 0 && x.durum !== 'Ödendi' ? ` · <b>kalan ${tl(kalanTutar(x))}</b>` : ''}</div></div>${ACIK_DURUM.includes(x.durum) || alinan(x) > 0 ? `<button class="dugme ikincil" data-th="${x.id}" style="padding:6px 9px;font-size:12px;white-space:nowrap">₺ Tahsilat</button>` : ''}<select class="durum" data-d="${x.id}">${DURUMLAR.map(d => `<option ${d === x.durum ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`).join('') : '<div class="bos">Henüz teklif yok.</div>';
-    $('#liste').querySelectorAll('.is').forEach(r => r.onclick = e => { if (e.target.tagName === 'SELECT' || e.target.closest('[data-th]')) return; teklifEkrani(isler.find(x => x.id === r.dataset.id)); });
+    $('#liste').innerHTML = l.length ? l.map(x => `<div class="is" data-id="${x.id}"><div><b>${kacis(x.musteri || 'Adsız müşteri')}</b><div class="not" style="margin:2px 0 0">No ${x.no} · ${new Date(x.tarih).toLocaleDateString('tr-TR')} · ${tl(H.teklifToplam(x.kalemler, x).toplam)}${alinan(x) > 0 && x.durum !== 'Ödendi' ? ` · <b>kalan ${tl(kalanTutar(x))}</b>` : ''}</div></div><button class="dugme ikincil" data-ik="${x.id}" title="İş kartı" style="padding:6px 9px;font-size:12px">🗂</button>${ACIK_DURUM.includes(x.durum) || alinan(x) > 0 ? `<button class="dugme ikincil" data-th="${x.id}" style="padding:6px 9px;font-size:12px;white-space:nowrap">₺ Tahsilat</button>` : ''}<select class="durum" data-d="${x.id}">${DURUMLAR.map(d => `<option ${d === x.durum ? 'selected' : ''}>${d}</option>`).join('')}</select></div>`).join('') : '<div class="bos">Henüz teklif yok.</div>';
+    $('#liste').querySelectorAll('.is').forEach(r => r.onclick = e => { if (e.target.tagName === 'SELECT' || e.target.closest('[data-th],[data-ik]')) return; teklifEkrani(isler.find(x => x.id === r.dataset.id)); });
+    $('#liste').querySelectorAll('[data-ik]').forEach(b => b.onclick = () => isKarti(isler.find(x => x.id === b.dataset.ik).musteri));
     $('#liste').querySelectorAll('[data-th]').forEach(b => b.onclick = () => tahsilatPerde(isler.find(x => x.id === b.dataset.th), isler, () => ciz($('#ara').value.toLocaleLowerCase('tr'))));
     $('#liste').querySelectorAll('select').forEach(s => s.onchange = () => { isler.find(x => x.id === s.dataset.d).durum = s.value; depo.koy('isler', isler); toast('Durum güncellendi'); });
   };
   $('#ara').oninput = e => ciz(e.target.value.toLocaleLowerCase('tr')); ciz('');
+}
+
+// İş kartı: bir müşterinin teklifleri, tahsilatı, şantiyesi, projeleri ve taranan belgeleri tek yerde.
+// Ad benzerliğiyle kendiliğinden toplanır; şantiye ve proje elle de bağlanabilir (depo: isKart).
+async function isKarti(musteri){
+  const ad = (musteri || '').trim(); if (!ad) return toast('Önce teklife müşteri adı yaz');
+  const kucuk = t => (t || '').toLocaleLowerCase('tr').trim(), a = kucuk(ad), icerir = t => { const k = kucuk(t); return !!k && (k.includes(a) || a.includes(k)); };
+  let santiyeler = [], projeler = [], belgeler = [];
+  try { santiyeler = await SNT.santiyeListesi(); } catch(e){}
+  try { projeler = await PR.son(200); } catch(e){}
+  try { belgeler = await TRM.arsivListe(); } catch(e){}
+  const ciz2 = (p, kapat) => {
+    const tum = depo.al('isKart', {}), bag = tum[a] || {sid: [], pid: []};
+    const yaz = () => { tum[a] = bag; depo.koy('isKart', tum); ciz2(p, kapat); };
+    const T = depo.al('isler', []).filter(x => kucuk(x.musteri) === a);
+    const S = santiyeler.filter(x => bag.sid.includes(x.id) || icerir(x.musteri) || icerir(x.ad));
+    const P = projeler.filter(x => bag.pid.includes(x.id) || icerir(x.ad) || icerir(x.klasor));
+    const B = belgeler.filter(x => S.some(y => y.id === x.sid) || icerir(x.ad));
+    const top = T.filter(x => x.durum !== 'İptal' && x.durum !== 'Teklif verildi').reduce((t, x) => t + H.teklifToplam(x.kalemler, x).toplam, 0), al = T.reduce((t, x) => t + alinan(x), 0);
+    const satir = (ik, baslik, alt, veri, sil) => `<div class="is" ${veri}><div>${ik} <b translate="no">${kacis(baslik)}</b><div class="not" style="margin:2px 0 0">${alt}</div></div>${sil ? `<button class="dugme ikincil" ${sil} style="padding:3px 8px">✕</button>` : ''}</div>`;
+    const bos = m => `<p class="not">${m}</p>`;
+    const digerS = santiyeler.filter(x => !S.includes(x)), digerP = projeler.filter(x => !P.includes(x));
+    p.querySelector('.ic').innerHTML = `<h2>İş kartı</h2><p class="alt-baslik" translate="no">${kacis(ad)}</p>
+      <table style="width:100%;font-size:14px"><tr><td>Onaylanan iş tutarı</td><td style="text-align:right"><b>${tl(top)}</b></td></tr><tr><td>Alınan</td><td style="text-align:right">${tl(al)}</td></tr><tr><td><b>Kalan</b></td><td style="text-align:right"><b>${tl(Math.max(0, top - al))}</b></td></tr></table>
+      <h3>Teklifler</h3><div class="liste">${T.map(x => satir('🧾', 'No ' + x.no, `${new Date(x.tarih).toLocaleDateString('tr-TR')} · ${tl(H.teklifToplam(x.kalemler, x).toplam)} · ${x.durum}${alinan(x) > 0 && x.durum !== 'Ödendi' ? ' · kalan ' + tl(kalanTutar(x)) : ''}`, `data-kt="${x.id}"`)).join('') || bos('Teklif yok.')}</div>
+      <h3>Şantiye</h3><div class="liste">${S.map(x => satir('🏗', x.ad, 'İlerleme, malzeme, hakediş ve fotoğraflar burada', `data-ks="${x.id}"`, bag.sid.includes(x.id) ? `data-ss="${x.id}"` : '')).join('') || bos('Bağlı şantiye yok.')}</div>
+      ${digerS.length ? `<select id="ikS"><option value="">+ Şantiye bağla…</option>${digerS.map(x => `<option value="${x.id}">${kacis(x.ad)}</option>`).join('')}</select>` : ''}
+      <h3>Projeler ve keşifler</h3><div class="liste">${P.map(x => satir('📐', x.ad, x.klasor ? kacis(x.klasor) : 'Çizim', `data-kp="${x.id}"`, bag.pid.includes(x.id) ? `data-ps="${x.id}"` : '')).join('') || bos('Bağlı proje yok.')}</div>
+      ${digerP.length ? `<select id="ikP"><option value="">+ Proje bağla…</option>${digerP.map(x => `<option value="${x.id}">${kacis(x.ad)}</option>`).join('')}</select>` : ''}
+      <h3>Taranan belgeler</h3><div class="liste">${B.map((x, i) => satir('📄', x.ad, new Date(x.zaman).toLocaleDateString('tr-TR'), `data-kb="${i}"`)).join('') || bos('Belge yok. Tarama arşivinde belgeyi şantiyeye bağlarsan burada görünür.')}</div>`;
+    const ac = (sec, f) => p.querySelectorAll(sec).forEach(r => r.onclick = e => { if (e.target.closest('button')) return; kapat(); f(r); });
+    ac('[data-kt]', r => teklifEkrani(T.find(x => x.id === r.dataset.kt)));
+    ac('[data-ks]', r => SN.detay(S.find(x => String(x.id) === r.dataset.ks).id));
+    ac('[data-kp]', r => PR.goster(P.find(x => String(x.id) === r.dataset.kp).id));
+    ac('[data-kb]', r => TRM.arsivAc(B[+r.dataset.kb]));
+    const esle = (L, v) => (L.find(x => String(x.id) === v) || {}).id;
+    const iS = p.querySelector('#ikS'); if (iS) iS.onchange = () => { const id = esle(santiyeler, iS.value); if (id != null){ bag.sid.push(id); yaz(); } };
+    const iP = p.querySelector('#ikP'); if (iP) iP.onchange = () => { const id = esle(projeler, iP.value); if (id != null){ bag.pid.push(id); yaz(); } };
+    p.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { bag.sid = bag.sid.filter(x => String(x) !== b.dataset.ss); yaz(); });
+    p.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { bag.pid = bag.pid.filter(x => String(x) !== b.dataset.ps); yaz(); });
+  };
+  perde('<div class="ic"></div>', ciz2);
 }
 
 // Tahsilat perdesi: alınan ödemeyi ekle/sil; durum kendiliğinden "Kısmen ödendi" ya da "Ödendi" olur
