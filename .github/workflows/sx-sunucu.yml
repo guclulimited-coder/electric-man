@@ -21,7 +21,8 @@ jobs:
   # Mühendis 100 soruluk doğruluk/güvenlik testinden geçerse canlıya alınır. Kalırsa canlı sunucuya dokunulmaz.
   onizleme:
     needs: sina
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.yz_atla) }}
+    # Ücretli yapay zekâ testi yalnız elle başlatılınca çalışır (her tur yaklaşık 3 dolar); koda her dokunuşta kendiliğinden çalışmaz.
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.yz_atla }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -91,7 +92,8 @@ jobs:
           if-no-files-found: ignore
   yayin:
     needs: [sina, onizleme]
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.yz_atla)) }}
+    # Canlıya yükleme yalnız elle başlatılan çalıştırmada olur: test geçerse ya da acil geçiş seçildiyse.
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.sina.result == 'success' && (needs.onizleme.result == 'success' || inputs.yz_atla) }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.SX_CLOUDFLARE_API_TOKEN }}

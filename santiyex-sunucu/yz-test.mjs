@@ -72,7 +72,7 @@ async function deneme(t, n){
     hesap: h.ok ? '' : h.neden, yasak, gelismis: c.gelismis, gelismisHata: c.gelismisHata, metin: c.metin};
 }
 async function testEt(t){
-  const tekrar = t.kritik ? 3 : 1, D = [];
+  const tekrar = t.kritik ? 2 : 1, D = []; // kritik sorular 2 kez sorulur (3 iken tur maliyeti yüksekti)
   for (let n = 0; n < tekrar; n++) D.push(await deneme(t, n));
   const ok = D.every(x => x.ok);
   return {id: t.id, ad: t.ad, kategori: t.kategori, kritik: !!t.kritik, ok, kritikHata: D.some(x => x.kritikHata), sistemHatasi: D.some(x => x.sistemHatasi), denemeler: D};
