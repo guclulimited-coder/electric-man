@@ -502,7 +502,7 @@ function puantajBelgesi(isciler, kayit, ozetler, N){
 
 /* ---------- Belge tarama ---------- */
 // Belge tarama: seri çekim, kalıcı taslak, tek/ayrı/gruplu PDF, arşiv (taramaui.mjs)
-const TRM = TRMU.kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler: async () => (await SNT.santiyeListesi()).map(x => ({id: x.id, ad: x.ad}))});
+const TRM = TRMU.kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler: async () => (await SNT.santiyeListesi()).map(x => ({id: x.id, ad: x.ad})), dosyaAraci: (id, f) => DS.dosyaIle(id, f)});
 function taramaEkrani(){ return TRM.ekranAc(); }
 
 /* ---------- Projeler (DWG/DXF görüntüleyici, proje.mjs) ---------- */

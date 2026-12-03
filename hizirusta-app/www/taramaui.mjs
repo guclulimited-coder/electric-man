@@ -51,7 +51,7 @@ export function belgelereBol(sira, cikti, bol = []){
   const G = []; for (const id of sira){ if (!G.length || bol.includes(id)) G.push([]); G[G.length - 1].push(id); } return G;
 }
 
-export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = async () => []}){
+export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = async () => [], dosyaAraci = null}){
   const metaAl = () => ({ad: '', sira: [], bol: [], cikti: 'tek', kalite: 'std', filtre: depo.al('taramaFiltre', 'sb'), ...(depo.al('taramaTaslak', null) || {})});
   let M = metaAl(); const S = new Map(); // kimlik → sayfa kaydı
   const metaYaz = () => { depo.koy('taramaTaslak', M); };
@@ -178,12 +178,14 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     const toplam = L.reduce((t, x) => t + x.veri.length, 0); let kayitli = false;
     perde(`<h2>${L.length > 1 ? L.length + ' belge hazır' : 'Belge hazır'}</h2><p class="alt-baslik">${M.sira.length} sayfa · ${BOYUT(toplam)}</p>
       ${L.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input class="bA" data-i="${i}" value="${kacis(x.ad)}" style="flex:1"><span class="not" style="margin:0;white-space:nowrap">${x.sayfa} sayfa · ${BOYUT(x.veri.length)}</span></div>`).join('')}
-      <div class="yanyana"><button class="dugme" id="bP">Paylaş</button><button class="dugme ikincil" id="bK">Yalnız arşive kaydet</button></div><p class="not">Belgeler Taramalarım'da da saklanır; sonra yeniden açıp paylaşabilirsin.</p>`, (p, kapat) => {
+      <div class="yanyana"><button class="dugme" id="bP">Paylaş</button><button class="dugme ikincil" id="bK">Yalnız arşive kaydet</button></div>${dosyaAraci && L.length === 1 ? '<div class="yanyana"><button class="dugme ikincil" id="bI">✍️ İmzala</button><button class="dugme ikincil" id="bC">🗜 Küçült</button></div>' : ''}<p class="not">Belgeler Taramalarım'da da saklanır; sonra yeniden açıp paylaşabilirsin.</p>`, (p, kapat) => {
       p.onclick = null;
       const kaydet = async () => { p.querySelectorAll('.bA').forEach(x => { L[+x.dataset.i].ad = adTemiz(x.value); }); if (kayitli) return true;
         try { for (const x of L) await VT.koy('arsiv', {id: yeniId(), ad: x.ad, zaman: Date.now(), sayfa: x.sayfa, boyut: x.veri.length, blob: new Blob([x.veri], {type: 'application/pdf'})}); kayitli = true; return true; }
         catch(e){ toast('Arşive kaydedilemedi (telefonda yer kalmamış olabilir); belgeyi şimdi paylaş'); return false; } };
       p.querySelector('#bP').onclick = async () => { await kaydet(); await paylas(L); kapat(); ciz(); };
+      const arac = id => async () => { await kaydet(); kapat(); ciz(); dosyaAraci(id, new File([L[0].veri], L[0].ad + '.pdf', {type: 'application/pdf'})); };
+      if (p.querySelector('#bI')){ p.querySelector('#bI').onclick = arac('imza'); p.querySelector('#bC').onclick = arac('kucult'); }
       p.querySelector('#bK').onclick = async () => { if (await kaydet()){ toast('Taramalarım\'a kaydedildi'); kapat(); ciz(); } };
     });
   }
@@ -191,9 +193,10 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   /* ---------- arşiv ---------- */
   function arsivMenu(a){
     perde(`<h2>${kacis(a.ad)}</h2><p class="alt-baslik">${new Date(a.zaman).toLocaleString('tr-TR')} · ${a.sayfa} sayfa · ${BOYUT(a.boyut)}${a.santiyeAd ? ' · ' + kacis(a.santiyeAd) : ''}</p>
-      <div class="secenekler" style="grid-template-columns:1fr;gap:6px"><button data-m="paylas">📤 Aç / paylaş</button><button data-m="ad">✎ Adını değiştir</button><button data-m="santiye">🏗 Şantiyeye bağla</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (p, kapat) => {
+      <div class="secenekler" style="grid-template-columns:1fr;gap:6px"><button data-m="paylas">📤 Aç / paylaş</button>${dosyaAraci ? '<button data-m="imza">✍️ İmzala</button><button data-m="kucult">🗜 Küçült</button>' : ''}<button data-m="ad">✎ Adını değiştir</button><button data-m="santiye">🏗 Şantiyeye bağla</button><button data-m="sil" style="color:var(--kotu)">Sil</button></div>`, (p, kapat) => {
       p.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => { const m = b.dataset.m;
         if (m === 'paylas'){ kapat(); return paylas([{ad: a.ad, veri: new Uint8Array(await a.blob.arrayBuffer())}]); }
+        if (m === 'imza' || m === 'kucult'){ kapat(); return dosyaAraci(m, new File([a.blob], a.ad + '.pdf', {type: 'application/pdf'})); } // belge yeniden seçilmeden işlenir
         if (m === 'ad') return perde(`<h2>Belge adı</h2><input id="aA" value="${kacis(a.ad)}"><div class="yanyana"><button class="dugme tam" id="aK">Kaydet</button></div>`, (q, k2) => { q.querySelector('#aK').onclick = async () => { a.ad = adTemiz(q.querySelector('#aA').value); await VT.koy('arsiv', a); k2(); kapat(); ciz(); }; });
         if (m === 'santiye'){ let L = []; try { L = await santiyeler(); } catch(e){} if (!L.length) return toast('Kayıtlı şantiye yok');
           return perde(`<h2>Şantiye seç</h2><div class="secenekler" style="grid-template-columns:1fr;gap:6px">${L.map((s, i) => `<button data-s="${i}" style="text-align:left">${kacis(s.ad)}</button>`).join('')}<button data-s="-1">Bağlantıyı kaldır</button></div>`, (q, k2) => {

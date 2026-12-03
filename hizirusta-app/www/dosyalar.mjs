@@ -532,5 +532,9 @@ export function kur(o){
     return b;
   }
 
-  return {ekranAc, geri: () => { if (window.__dosyaGorKapat){ window.__dosyaGorKapat(); return true; } return false; }};
+  // Başka bir bölümden (ör. Tarama) elde hazır dosyayla aracı doğrudan çalıştırır: dosyayı yeniden seçmek gerekmez.
+  function dosyaIle(aracId, dosya){ const arac = ARACLAR.find(x => x.id === aracId); if (!arac || !dosya) return;
+    if (Paket && !Paket.aktif && !['gor', 'yazdir', 'dwg2pdf'].includes(arac.id)) return kilit(arac.ad);
+    return calistir(arac, [dosya]); }
+  return {ekranAc, dosyaIle, geri: () => { if (window.__dosyaGorKapat){ window.__dosyaGorKapat(); return true; } return false; }};
 }
