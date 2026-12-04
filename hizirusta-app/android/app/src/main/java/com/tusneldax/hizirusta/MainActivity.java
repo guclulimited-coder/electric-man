@@ -290,8 +290,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); } } catch (Exception ignored) {} // sunucu aldıktan sonra "cokmeSil" ile silinir
                     reply(proxy, rid, null, v == null ? jsonOf("var", false) : new JSONObject(v).put("var", true)); return; }
                 case "cepModu": { final boolean ac = m.optBoolean("ac"); main.post(() -> { cepAyarla(ac); reply(proxy, rid, null, jsonOf("ok", true)); }); return; }
-                case "ihaleTarayici": { final String u = m.optString("url"); if (!u.startsWith("https://")) { reply(proxy, rid, "GECERSIZ", null); return; }
-                    main.post(() -> { ihaleBekleyen = (err, data) -> reply(proxy, rid, err, data); ihaleLauncher.launch(new Intent(this, IhaleTarayici.class).putExtra("url", u)); }); return; }
+                case "ihaleTarayici": { final String u = m.optString("url"), ara = m.optString("ara"); if (!u.startsWith("https://")) { reply(proxy, rid, "GECERSIZ", null); return; }
+                    main.post(() -> { ihaleBekleyen = (err, data) -> reply(proxy, rid, err, data); ihaleLauncher.launch(new Intent(this, IhaleTarayici.class).putExtra("url", u).putExtra("ara", ara)); }); return; }
                 case "cokmeSil": { new java.io.File(getFilesDir(), "son_cokme.json").delete(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
                     o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }

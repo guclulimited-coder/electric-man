@@ -188,7 +188,7 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       const cizim = D.filter(d => d.durum === 'cizim').length, dstk = D.filter(d => d.durum === 'desteklenmiyor').length, hata = D.filter(d => d.durum === 'hata').length, bekleyen = D.filter(d => d.durum === 'bekliyor').length;
       const tam = D.length && !taranmis && !okunamayan && !dstk && !hata && !bekleyen;
       ic.innerHTML = `<button class="dugme tam" id="ihEk">+ Dosya ekle (klasör arşivi, PDF, Word, Excel, çizim)</button><input type="file" id="ihF" multiple hidden>
-        ${window.EMNative && /Android/.test(navigator.userAgent) ? '<button class="dugme ikincil tam" id="ihEkap" style="margin-top:8px">EKAP\'tan indir</button><p class="not" style="margin:4px 0 0">EKAP uygulamanın içinde açılır; kendi hesabınla girip ihale dokümanını indirirsin, dosya buraya kendiliğinden gelir. Şifren yalnız bu telefonda kalır.</p>' : ''}
+        ${window.EMNative && /Android/.test(navigator.userAgent) ? '<button class="dugme ikincil tam" id="ihEkap" style="margin-top:8px">EKAP\'tan indir</button><p class="not" style="margin:4px 0 0">EKAP uygulamanın içinde açılır, ihale adı kendiliğinden aranır; ihaleyi seçip indirirsin, dosya buraya gelir ve okunup keşfi çıkarılır. Giriş istenirse şifren yalnız bu telefonda kalır.</p>' : ''}
         ${D.length ? `<div class="kart" style="margin:10px 0;background:${tam ? '#eefaf0' : '#fff8e6'}"><b>${tam && !cizim ? 'Yüklenen bütün belgeler sonuna kadar okundu.' : 'İnceleme eksik: aşağıdaki kısımlar okunmadı.'}</b>
           <div class="not" style="margin-top:4px">${D.length} dosya · ${sayfa} sayfa/bölüm · ${okunan} okundu${taranmis ? ` · <b>${taranmis} taranmış sayfa okunmadı</b>` : ''}${okunamayan ? ` · <b>${okunamayan} sayfa okunamadı</b>` : ''}${bekleyen ? ` · ${bekleyen} dosya sırada` : ''}${hata ? ` · <b>${hata} dosya açılamadı</b>` : ''}${dstk ? ` · <b>${dstk} dosya desteklenmiyor</b>` : ''}${cizim ? ` · <b>${cizim} çizimin metrajı incelenmedi</b>` : ''}</div>
           ${taranmis ? `<button class="dugme ikincil" id="ihOcr" style="margin-top:8px">Taranmış ${taranmis} sayfayı oku (telefonda, yavaş)</button>` : ''}</div>` : '<p class="not" style="margin-top:10px">İhale klasörünü sıkıştırılmış olarak (ZIP/RAR) ya da belgeleri tek tek ekle.</p>'}
@@ -196,13 +196,16 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       const f = ic.querySelector('#ihF'); ic.querySelector('#ihEk').onclick = () => f.click();
       f.onchange = async () => { const S = [...f.files]; if (!S.length) return; durumYaz('Dosyalar alınıyor…'); try { await dosyaEkle(is, S, durumYaz); } catch(e){ toast('Dosya eklenemedi'); }
         D = (await VT.dizin('dosya', 'is', id)).sort((a, b) => a.yol.localeCompare(b.yol, 'tr')); is.dosyaSayisi = D.length; await isKaydet(); ciz(); oku(); };
-      const ek = ic.querySelector('#ihEkap'); if (ek) ek.onclick = async () => {
-        let r; try { r = await window.EMNative.call({action: 'ihaleTarayici', url: 'https://ekap.kik.gov.tr/EKAP/'}); } catch(e){ return toast('Tarayıcı açılamadı'); }
+      const ek = ic.querySelector('#ihEkap'); if (ek) ek.onclick = () => perde(`<h2>EKAP'ta ara</h2><label>İhalenin kısa adı ya da kayıt numarası</label><input id="ihAra" maxlength="120" value="${kacis(is.ekapAra || is.ad || '')}"><p class="not">Kısa yaz (örn. yer adı): uzun adlarda EKAP sonuç bulamayabiliyor. İhaleyi listeden seçip indir düğmesine basarsın; EKAP'ın güvenlik sorusunu sen yanıtlarsın.</p><button class="dugme tam" id="ihAraT" style="margin-top:10px">EKAP'ı aç ve ara</button>`, (p, kapat) => {
+        p.querySelector('#ihAraT').onclick = () => { const ara = p.querySelector('#ihAra').value.trim(); kapat(); ekapAc(ara); }; });
+      async function ekapAc(ara){
+        if (ara){ is.ekapAra = ara; await isKaydet(); }
+        let r; try { r = await window.EMNative.call({action: 'ihaleTarayici', url: 'https://ekapv2.kik.gov.tr/ekap/search', ara}); } catch(e){ return toast('Tarayıcı açılamadı'); }
         const L = (r && r.dosyalar) || []; if (!L.length) return toast('Dosya indirilmedi');
         durumYaz('Dosyalar alınıyor…'); const S = [];
         for (const x of L){ try { const c = await fetch(x.url); if (!c.ok) throw 0; S.push(new File([await c.blob()], x.ad)); } catch(e){ toast(x.ad + ' alınamadı'); } }
         try { await dosyaEkle(is, S, durumYaz); } catch(e){ toast('Dosya eklenemedi'); }
-        D = (await VT.dizin('dosya', 'is', id)).sort((a, b) => a.yol.localeCompare(b.yol, 'tr')); is.dosyaSayisi = D.length; await isKaydet(); ciz(); oku(); };
+        D = (await VT.dizin('dosya', 'is', id)).sort((a, b) => a.yol.localeCompare(b.yol, 'tr')); is.dosyaSayisi = D.length; await isKaydet(); ciz(); oku(); }
       const o = ic.querySelector('#ihOcr'); if (o) o.onclick = async () => { if (calisan) return toast('Okuma sürüyor'); calisan = id; dur = false; o.disabled = true;
         try { for (const d of D){ if (durMu()) break; if (d.taranmis) await taranmisOku(d, durumYaz, durMu); } } catch(e){ toast('Yazı tanıma başlatılamadı'); } finally { calisan = null; } durumYaz(''); if (!durMu()) ciz(); };
     }

@@ -32,7 +32,8 @@ import java.util.ArrayList;
  * İhale dosyası için uygulama içi tarayıcı (4 Aralık 2026).
  * Kullanıcı EKAP gibi bir siteye BURADA kendi girer; şifre ve oturum yalnız bu telefonda, bu tarayıcının çerezlerinde kalır,
  * uygulamanın sunucusuna gitmez. Kullanıcının burada indirdiği dosyalar yakalanıp ihale çalışmasına aktarılır.
- * Uygulama sayfaya kendiliğinden tıklamaz, arama yapmaz: dosyayı kullanıcı indirir.
+ * İstenirse ihale adı EKAP arama kutusuna kendiliğinden yazılıp aranır (5 Aralık 2026); bunun dışında uygulama sayfaya tıklamaz:
+ * ihaleyi kullanıcı seçer, güvenlik sorusunu kullanıcı yanıtlar, dosyayı kullanıcı indirir.
  */
 public class IhaleTarayici extends Activity {
     private static final long EN_COK = 400L * 1024 * 1024; // bir oturumda en çok 400 MB
@@ -42,6 +43,7 @@ public class IhaleTarayici extends Activity {
     private final ArrayList<String> dosyalar = new ArrayList<>(); // "ad\tönbellekteki dosya adı"
     private File dir;
     private long toplam;
+    private String ara; private boolean arandi;
     private FileOutputStream blobCikti; private File blobDosya; private String blobAd;
 
     @Override
@@ -51,10 +53,11 @@ public class IhaleTarayici extends Activity {
         File[] eski = dir.listFiles(); if (eski != null) for (File f : eski) if (f.getName().startsWith("ihale-") && System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete();
         String url = getIntent().getStringExtra("url");
         if (url == null || !url.startsWith("https://")) { finish(); return; }
+        ara = getIntent().getStringExtra("ara"); if (ara != null) { ara = ara.trim(); if (ara.isEmpty() || ara.length() > 120) ara = null; }
 
         LinearLayout kok = new LinearLayout(this); kok.setOrientation(LinearLayout.VERTICAL); kok.setBackgroundColor(Color.WHITE); kok.setFitsSystemWindows(true);
         LinearLayout ust = new LinearLayout(this); ust.setOrientation(LinearLayout.HORIZONTAL); ust.setGravity(Gravity.CENTER_VERTICAL); ust.setPadding(24, 16, 24, 16); ust.setBackgroundColor(Color.rgb(30, 41, 59));
-        durum = new TextView(this); durum.setTextColor(Color.WHITE); durum.setTextSize(13); durum.setText("İhale dosyasını indir; indirdiğin dosyalar SantiyeX'e aktarılır.");
+        durum = new TextView(this); durum.setTextColor(Color.WHITE); durum.setTextSize(13); durum.setText(ara != null ? "“" + ara + "” aranıyor. İhaleni seç, indir düğmesine bas, güvenlik sorusunu yanıtla; dosya SantiyeX'e aktarılır." : "İhale dosyasını indir; indirdiğin dosyalar SantiyeX'e aktarılır.");
         ust.addView(durum, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Button bitti = new Button(this); bitti.setText("Bitti"); bitti.setAllCaps(false); bitti.setOnClickListener(v -> bitir());
         ust.addView(bitti);
@@ -73,6 +76,7 @@ public class IhaleTarayici extends Activity {
                 String sema = r.getUrl().getScheme();
                 return !("https".equals(sema) || "blob".equals(sema) || "about".equals(sema)); // yalnız güvenli bağlantılar
             }
+            @Override public void onPageFinished(WebView v, String u) { aramaYaz(u); }
         });
         web.setDownloadListener((u, ua, cd, mime, uzunluk) -> {
             String ad = URLUtil.guessFileName(u, cd, mime);
@@ -82,6 +86,21 @@ public class IhaleTarayici extends Activity {
         kok.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(kok);
         web.loadUrl(url);
+    }
+
+    /** EKAP arama sayfası açılınca ihale adını arama kutusuna bir kez yazar ve aratır. Kutu bulunamazsa hiçbir şey yapmaz; kullanıcı elle yazar. */
+    private void aramaYaz(String u) {
+        if (ara == null || arandi || web == null || u == null) return;
+        Uri a = Uri.parse(u); if (!"ekapv2.kik.gov.tr".equals(a.getHost()) || a.getPath() == null || !a.getPath().startsWith("/ekap/search")) return;
+        arandi = true;
+        String js = "(function(){var m=" + org.json.JSONObject.quote(ara) + ",n=0,z=setInterval(function(){n++;"
+                + "var k=[].slice.call(document.querySelectorAll('input')).filter(function(i){return i.offsetParent&&/^ara$/i.test((i.placeholder||'').trim());})[0];"
+                + "if(!k){if(n>40)clearInterval(z);return;}clearInterval(z);"
+                + "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(k,m);"
+                + "k.dispatchEvent(new Event('input',{bubbles:true}));k.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "['keydown','keypress','keyup'].forEach(function(t){k.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});"
+                + "},500);})()";
+        web.evaluateJavascript(js, null);
     }
 
     private void yaz(String m) { main.post(() -> durum.setText(m)); }
