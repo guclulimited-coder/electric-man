@@ -48,7 +48,7 @@ const kimlik = () => Date.now().toString(36) + Math.random().toString(36).slice(
 const KISA = 20; // bu kadar karakterden az yazı çıkan PDF sayfası "taranmış" sayılır
 const BOYUT = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
-export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, teklifeAktar}){
+export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, teklifeAktar, yazdir}){
   const tl = n => (n == null ? '—' : Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₺');
   const sayi = n => Number(n).toLocaleString('tr-TR', {maximumFractionDigits: 3});
   let calisan = null; // o an okunan işin kimliği (aynı iş iki kez başlamasın)
@@ -238,12 +238,36 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
         <div class="yanyana" style="margin-top:8px"><div><label>Genel gider %</label><input id="oG" inputmode="decimal" value="${a.genelGider || ''}"></div><div><label>Kâr %</label><input id="oK" inputmode="decimal" value="${a.kar || ''}"></div><div><label>KDV %</label><input id="oV" inputmode="decimal" value="${a.kdv == null ? '' : a.kdv}"></div></div>
         <label>Diğer giderler (her satıra: ad ve tutar)</label><textarea id="oD" rows="3" style="width:100%" placeholder="Nakliye 25.000&#10;Şantiye giderleri 40.000">${kacis((a.diger || []).map(d => d.ad + ' ' + String(d.tutar).replace('.', ',')).join('\n'))}</textarea>
         <div class="yanyana" style="margin-top:8px"><button class="dugme ikincil" id="oY">Yeniden hesapla</button><button class="dugme" id="oX">Excel olarak al</button></div>
+        ${yazdir ? '<button class="dugme ikincil tam" id="oP" style="margin-top:8px">PDF rapor</button>' : ''}
         ${teklifeAktar ? '<button class="dugme ikincil tam" id="oT" style="margin-top:8px">Hesaplanan kalemleri teklife aktar</button>' : ''}`;
       const ayarOku = () => { const n = s => { const x = sayiOku(ic.querySelector(s).value); return Number.isFinite(x) ? x : 0; }; a.genelGider = n('#oG'); a.kar = n('#oK'); a.kdv = n('#oV');
         a.diger = ic.querySelector('#oD').value.split('\n').map(s => { const m = s.trim().match(/^(.*?)[\s:]+([\d.,]+)\s*(₺|tl)?$/i); const t = m ? sayiOku(m[2]) : NaN; return m && Number.isFinite(t) ? {ad: m[1].trim(), tutar: t} : null; }).filter(Boolean); };
       ic.querySelector('#oY').onclick = async () => { ayarOku(); await isKaydet(); ciz(); };
       ic.querySelector('#oX').onclick = async () => { ayarOku(); await isKaydet(); try { await excelAl(); } catch(e){ toast('Excel oluşturulamadı'); } };
+      const pr = ic.querySelector('#oP'); if (pr) pr.onclick = async () => { ayarOku(); await isKaydet(); raporAl(); };
       const t = ic.querySelector('#oT'); if (t) t.onclick = () => { const L = hesapla(K, is.ayar).satirlar.filter(s => s.durum === 'tamam').map(s => ({ad: s.ad, miktar: s.miktar, birim: s.birim || 'adet', fiyat: Math.round(s.toplam / s.miktar * 100) / 100})); if (!L.length) return toast('Hesaplanan kalem yok'); teklifeAktar(L, is.ad + ' ihale çalışması'); };
+    }
+    // PDF rapor: özet, eksikler, maliyet cetveli ve dosya dökümü tek belgede; telefonun yazdırma ekranından PDF olarak kaydedilir
+    function raporAl(){
+      const H = hesapla(is.kalemler || [], is.ayar), o = H.ozet, a = is.ayar, td = 'border:1px solid #bbb;padding:3pt 5pt;vertical-align:top', sag = td + ';text-align:right;white-space:nowrap';
+      const eksikD = D.filter(d => ['eksik', 'hata', 'desteklenmiyor', 'bekliyor', 'cizim'].includes(d.durum));
+      const sat = (ad, v, kalin) => `<tr><td style="${td}">${kalin ? '<b>' + ad + '</b>' : ad}</td><td style="${sag}">${kalin ? '<b>' + tl(v) + '</b>' : tl(v)}</td></tr>`;
+      const html = `<div style="font:10pt/1.4 system-ui,sans-serif;color:#111">
+        <h1 style="font-size:16pt;margin:0 0 2pt">İhale inceleme ve hazır keşif maliyetlendirme</h1>
+        <div style="font-size:12pt;font-weight:700">${kacis(is.ad)}</div><div style="color:#555;margin-bottom:8pt">${new Date().toLocaleDateString('tr-TR')} · Firma maliyet çalışması (idarenin yaklaşık maliyeti değildir)</div>
+        <div style="border:1px solid #c80;background:#fff7e0;padding:6pt;margin-bottom:8pt"><b>${o.tam ? 'Bütün kalemler hesaplandı.' : `Toplam EKSİKTİR: ${o.kalem} kalemden ${o.hesaplanan} tanesi hesaplandı.`}</b>
+          ${o.fiyatsiz ? ` ${o.fiyatsiz} kalem fiyat bekliyor.` : ''}${o.miktarsiz ? ` ${o.miktarsiz} kalemde miktar yok.` : ''}${o.birimUyusmaz ? ` ${o.birimUyusmaz} kalemde birim uyuşmuyor.` : ''}
+          Miktarlar hazır keşiften alınmıştır; çizime göre denetlenmemiştir.${eksikD.length ? ` ${eksikD.length} dosya tam incelenmedi (aşağıda listelenmiştir).` : ''}</div>
+        <h2 style="font-size:12pt;margin:8pt 0 3pt">Özet</h2>
+        <table style="border-collapse:collapse;width:60%">${sat('Malzeme', o.malzeme)}${sat('İşçilik', o.iscilik)}${(a.diger || []).map(d => sat('Diğer: ' + kacis(d.ad), d.tutar)).join('')}${sat('Maliyet', o.maliyet, 1)}${sat(`Genel gider (%${a.genelGider || 0})`, o.genelGider)}${sat(`Kâr (%${a.kar || 0})`, o.kar)}${sat('Teklif (KDV hariç)', o.teklif, 1)}${sat(`KDV (%${a.kdv || 0})`, o.kdv)}${sat('Genel toplam', o.genel, 1)}</table>
+        ${eksikD.length ? `<h2 style="font-size:12pt;margin:10pt 0 3pt">Tam incelenmeyen dosyalar</h2><table style="border-collapse:collapse;width:100%">${eksikD.map(d => `<tr><td style="${td}">${kacis(d.ad)}</td><td style="${td}">${kacis(d.hata || (DURUM[d.durum] || DURUM.bekliyor)[1])}${d.taranmis ? ` · ${d.taranmis} taranmış sayfa okunmadı` : ''}${d.okunamayan ? ` · ${d.okunamayan} sayfa okunamadı` : ''}</td></tr>`).join('')}</table>` : ''}
+        <h2 style="font-size:12pt;margin:10pt 0 3pt">Maliyet cetveli</h2>
+        <table style="border-collapse:collapse;width:100%;font-size:8.5pt"><tr>${['No', 'İşin cinsi', 'Miktar', 'Malzeme', 'İşçilik', 'Toplam', 'Kaynaklar'].map(x => `<th style="${td};background:#eee;text-align:left">${x}</th>`).join('')}</tr>
+        ${H.satirlar.map((s, i) => { const k = is.kalemler[i], f = s.fiyat || {}; return `<tr><td style="${td}">${i + 1}</td><td style="${td}">${s.poz ? kacis(s.poz) + '<br>' : ''}${kacis(s.ad)}</td><td style="${sag}">${s.miktar == null ? '—' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${k.fire ? '<br>fire %' + sayi(k.fire * 100) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? tl(s.malzeme) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? tl(s.iscilik) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? '<b>' + tl(s.toplam) + '</b>' : '<b>' + s.durum + '</b>'}</td><td style="${td};font-size:7.5pt">${s.kaynak ? 'Miktar: ' + kacis(s.kaynak.dosya + ' › ' + s.kaynak.sayfa + ' › satır ' + s.kaynak.satir) + (k.pdf ? ' (PDF yazısından)' : '') + (k.elle ? ' (elle düzeltildi)' : '') : 'Miktar: elle'}${f.kaynak ? '<br>Fiyat: ' + kacis(f.kaynak) + (f.tarih ? ' · ' + f.tarih : '') + (f.montajli ? ' · montaj dahil' : '') : ''}</td></tr>`; }).join('')}</table>
+        <h2 style="font-size:12pt;margin:10pt 0 3pt">Dosya dökümü</h2>
+        <table style="border-collapse:collapse;width:100%;font-size:8.5pt"><tr>${['Dosya', 'Tür', 'Sayfa', 'Okunan', 'Durum'].map(x => `<th style="${td};background:#eee;text-align:left">${x}</th>`).join('')}</tr>${D.map(d => `<tr><td style="${td}">${kacis(d.ad)}</td><td style="${td}">${d.turAd}</td><td style="${sag}">${d.sayfa || 0}</td><td style="${sag}">${d.okunan || 0}</td><td style="${td}">${kacis(d.hata || (DURUM[d.durum] || DURUM.bekliyor)[1])}</td></tr>`).join('')}</table></div>`;
+      const b = document.getElementById('belge'); if (!b) return toast('Rapor hazırlanamadı'); b.innerHTML = `<div class="dosyaBaski" translate="no">${html}</div>`;
+      toast('Yazdırma ekranında "PDF olarak kaydet"i seç'); setTimeout(() => yazdir(is.ad + ' maliyet raporu'), 80);
     }
     async function excelAl(){
       const DS = await import('./dosyalar.mjs'), H = hesapla(is.kalemler || [], is.ayar), o = H.ozet, a = is.ayar;
