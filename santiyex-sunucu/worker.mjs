@@ -771,7 +771,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
             env.DB.prepare('INSERT INTO yz_sayac (kim, donem, tur, sayi) VALUES (?, ?, ?, ?) ON CONFLICT(kim, donem, tur) DO UPDATE SET sayi = sayi + ?').bind(kim, ay, 'ihalesayfa', g.sayfalar.length, g.sayfalar.length).run(),
             env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, 'vip', c.model, 'ihale', c.giris, c.cikis, c.maliyet, c.ms, r.atilan ? 'atilan ' + r.atilan : '', '').run()
           ]).catch(() => {});
-          return json({bulgular: r.bulgular, atilan: r.atilan, kesildi: c.cikis >= IHALE_CIKTI - 5, ham: govde.hamGoster === true && req.headers.get('X-Cihaz') === 'claude-deneme-ihale-1' ? String(c.metin).slice(0, 1500) : undefined, sayfa: g.sayfalar.length, giris: c.giris, cikis: c.cikis, maliyet: c.maliyet, kalan: Math.max(0, ust - kullanilan - g.sayfalar.length)});
+          return json({bulgular: r.bulgular, atilan: r.atilan, kesildi: c.cikis >= IHALE_CIKTI - 5, sayfa: g.sayfalar.length, giris: c.giris, cikis: c.cikis, maliyet: c.maliyet, kalan: Math.max(0, ust - kullanilan - g.sayfalar.length)});
         } catch(e){
           await env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, 'vip', String(A.gelismis_model), 'ihale', 0, 0, 0, 0, '', String(e && e.message || e).slice(0, 200)).run().catch(() => {});
           return hata('Şartname incelemesi şu an cevap veremedi; biraz sonra yeniden dene', 502);
