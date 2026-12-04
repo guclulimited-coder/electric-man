@@ -4,6 +4,7 @@ import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
 import {HESAPLAR, hesapla} from './hesap.mjs';
 import {ayarlar, calistir, jsonAyikla, claudeVar, claudeCagir} from './yz.mjs';
 import {destekYolu} from './destek-http.mjs';
+import {SISTEM as IHALE_SISTEM, girdiHazirla as ihaleGirdi, kullaniciMetni as ihaleMetni, bulgulariDogrula} from './ihale-incele.mjs';
 export {sinirDeger};
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
 // Hesap ve profil, meslek forumu, iş ilanları, ihale dergisi (ilan.gov.tr'den günde birkaç kez çekilir).
@@ -752,6 +753,29 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
         const an = sadeAd(govde.ad), pozlar = (Array.isArray(govde.pozlar) ? govde.pozlar : []).slice(0, 4).map(x => metin(x, 20)).filter(x => /^[\d.]{5,20}$/.test(x));
         if (an && pozlar.length) await env.DB.batch(pozlar.map(z => env.DB.prepare('INSERT INTO kesif_ogren (anahtar, poz, sayi, zaman) VALUES (?, ?, 1, ?) ON CONFLICT(anahtar, poz) DO UPDATE SET sayi = sayi + 1, zaman = excluded.zaman').bind(an, z, simdi())));
         return json({ok: true});
+      }
+      if (yol === '/ihale/incele' && M === 'POST'){ // ihale çalışması: şartname sayfalarından kapsam, şart ve risk (alıntısı doğrulanan bulgular)
+        const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
+        if (!['vip', 'deneme'].includes(govde.paket)) return hata('Şartname incelemesi VIP Paket ile kullanılır', 403);
+        if (!claudeVar(env) || !String(A.gelismis_model || '').startsWith('claude')) return hata('Şartname incelemesi şu an kullanılamıyor', 503);
+        const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip, kim = k ? 'h:' + k.id : 'c:' + cihaz;
+        if (!await sinirla(env, 'ihaleincele:' + ip, [400, 86400])) return hata('Bu ağdan bugün çok istek geldi; yarın tekrar deneyin', 429);
+        const g = ihaleGirdi(govde); if (g.hata) return hata(g.hata);
+        const ay = new Date().toISOString().slice(0, 7), ust = +A.ihale_sayfa_ay || 600;
+        const kullanilan = ((await env.DB.prepare('SELECT sayi FROM yz_sayac WHERE kim = ? AND donem = ? AND tur = ?').bind(kim, ay, 'ihalesayfa').first()) || {}).sayi || 0;
+        if (kullanilan + g.sayfalar.length > ust) return json({hata: `Bu ayki ${ust} sayfalık şartname inceleme hakkın doldu.`, sinir: true, kalan: Math.max(0, ust - kullanilan)}, 429);
+        try {
+          const c = await calistir(env, A, {model: A.gelismis_model, sistem: IHALE_SISTEM, mesajlar: [{role: 'user', content: ihaleMetni(g)}], maks: 3000});
+          const r = bulgulariDogrula(c.metin, g);
+          await Promise.all([
+            env.DB.prepare('INSERT INTO yz_sayac (kim, donem, tur, sayi) VALUES (?, ?, ?, ?) ON CONFLICT(kim, donem, tur) DO UPDATE SET sayi = sayi + ?').bind(kim, ay, 'ihalesayfa', g.sayfalar.length, g.sayfalar.length).run(),
+            env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, 'vip', c.model, 'ihale', c.giris, c.cikis, c.maliyet, c.ms, r.atilan ? 'atilan ' + r.atilan : '', '').run()
+          ]).catch(() => {});
+          return json({bulgular: r.bulgular, atilan: r.atilan, sayfa: g.sayfalar.length, giris: c.giris, cikis: c.cikis, maliyet: c.maliyet, kalan: Math.max(0, ust - kullanilan - g.sayfalar.length)});
+        } catch(e){
+          await env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, 'vip', String(A.gelismis_model), 'ihale', 0, 0, 0, 0, '', String(e && e.message || e).slice(0, 200)).run().catch(() => {});
+          return hata('Şartname incelemesi şu an cevap veremedi; biraz sonra yeniden dene', 502);
+        }
       }
       if (yol === '/kesif-oku' && M === 'POST'){ // hazır keşif listesi (PDF ya da yapıştırılan metin) → satırlar
         const ip = req.headers.get('CF-Connecting-IP') || 'yok';

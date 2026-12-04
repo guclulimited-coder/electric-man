@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 20 }
       - run: bash santiyex-sunucu/sina.sh
       - name: Destek bölümü testleri
-        run: node --test santiyex-sunucu/destek*.test.mjs hizirusta-app/tests/destek*.test.mjs
+        run: node --test santiyex-sunucu/destek*.test.mjs santiyex-sunucu/ihale*.test.mjs hizirusta-app/tests/destek*.test.mjs
   # Yayın kapısı: yeni kod önce ayrı bir önizleme sunucusuna (santiyex-api-onizleme, ayrı veritabanı) yüklenir,
   # Mühendis 100 soruluk doğruluk/güvenlik testinden geçerse canlıya alınır. Kalırsa canlı sunucuya dokunulmaz.
   onizleme:

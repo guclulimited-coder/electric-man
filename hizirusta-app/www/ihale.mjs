@@ -48,7 +48,7 @@ const kimlik = () => Date.now().toString(36) + Math.random().toString(36).slice(
 const KISA = 20; // bu kadar karakterden az yazı çıkan PDF sayfası "taranmış" sayılır
 const BOYUT = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
-export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, teklifeAktar, yazdir}){
+export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, teklifeAktar, yazdir, SUNUCU}){
   const tl = n => (n == null ? '—' : Number(n).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₺');
   const sayi = n => Number(n).toLocaleString('tr-TR', {maximumFractionDigits: 3});
   let calisan = null; // o an okunan işin kimliği (aynı iş iki kez başlamasın)
@@ -168,7 +168,7 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
     let D = (await VT.dizin('dosya', 'is', id)).sort((a, b) => a.yol.localeCompare(b.yol, 'tr'));
     let dur = false; const durMu = () => dur || !document.body.contains(kok);
     ekran.innerHTML = `<div class="kart" id="ihKok"><button class="geri" id="ihG">‹ İhale çalışmaları</button><h2 translate="no">${kacis(is.ad)}</h2>
-      <div class="secenekler" style="grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0"><button data-sk="dosya">Dosyalar</button><button data-sk="kalem">Keşif ve fiyat</button><button data-sk="ozet">Maliyet</button></div>
+      <div class="secenekler" style="grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0"><button data-sk="dosya" style="padding:8px 2px;font-size:13px">Dosyalar</button><button data-sk="sart" style="padding:8px 2px;font-size:13px">Şartlar</button><button data-sk="kalem" style="padding:8px 2px;font-size:13px">Keşif</button><button data-sk="ozet" style="padding:8px 2px;font-size:13px">Maliyet</button></div>
       <p class="not" id="ihD"></p><div id="ihIc"></div></div>`;
     const kok = ekran.querySelector('#ihKok'), ic = kok.querySelector('#ihIc'), durumYaz = t => { const e = kok.querySelector('#ihD'); if (e) e.textContent = t || ''; };
     kok.querySelector('#ihG').onclick = () => { dur = true; liste(); };
@@ -261,6 +261,7 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
         <h2 style="font-size:12pt;margin:8pt 0 3pt">Özet</h2>
         <table style="border-collapse:collapse;width:60%">${sat('Malzeme', o.malzeme)}${sat('İşçilik', o.iscilik)}${(a.diger || []).map(d => sat('Diğer: ' + kacis(d.ad), d.tutar)).join('')}${sat('Maliyet', o.maliyet, 1)}${sat(`Genel gider (%${a.genelGider || 0})`, o.genelGider)}${sat(`Kâr (%${a.kar || 0})`, o.kar)}${sat('Teklif (KDV hariç)', o.teklif, 1)}${sat(`KDV (%${a.kdv || 0})`, o.kdv)}${sat('Genel toplam', o.genel, 1)}</table>
         ${eksikD.length ? `<h2 style="font-size:12pt;margin:10pt 0 3pt">Tam incelenmeyen dosyalar</h2><table style="border-collapse:collapse;width:100%">${eksikD.map(d => `<tr><td style="${td}">${kacis(d.ad)}</td><td style="${td}">${kacis(d.hata || (DURUM[d.durum] || DURUM.bekliyor)[1])}${d.taranmis ? ` · ${d.taranmis} taranmış sayfa okunmadı` : ''}${d.okunamayan ? ` · ${d.okunamayan} sayfa okunamadı` : ''}</td></tr>`).join('')}</table>` : ''}
+        ${(is.bulgular || []).length ? `<h2 style="font-size:12pt;margin:10pt 0 3pt">Şartnameden çıkarılan hükümler (ön inceleme)</h2><table style="border-collapse:collapse;width:100%;font-size:8.5pt">${Object.keys(TUR_AD).filter(t => is.bulgular.some(b => b.tur === t)).map(t => `<tr><th colspan="2" style="${td};background:#eee;text-align:left">${TUR_AD[t]}</th></tr>` + is.bulgular.filter(b => b.tur === t).map(b => `<tr><td style="${td};width:62%"><b>${kacis(b.baslik)}</b><br>${kacis(b.ozet)}</td><td style="${td};font-size:7.5pt">${kacis(b.dosya)} › sayfa ${b.sayfa}<br><i>“${kacis(b.alinti)}”</i></td></tr>`).join('')).join('')}</table>` : ''}
         <h2 style="font-size:12pt;margin:10pt 0 3pt">Maliyet cetveli</h2>
         <table style="border-collapse:collapse;width:100%;font-size:8.5pt"><tr>${['No', 'İşin cinsi', 'Miktar', 'Malzeme', 'İşçilik', 'Toplam', 'Kaynaklar'].map(x => `<th style="${td};background:#eee;text-align:left">${x}</th>`).join('')}</tr>
         ${H.satirlar.map((s, i) => { const k = is.kalemler[i], f = s.fiyat || {}; return `<tr><td style="${td}">${i + 1}</td><td style="${td}">${s.poz ? kacis(s.poz) + '<br>' : ''}${kacis(s.ad)}</td><td style="${sag}">${s.miktar == null ? '—' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${k.fire ? '<br>fire %' + sayi(k.fire * 100) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? tl(s.malzeme) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? tl(s.iscilik) : ''}</td><td style="${sag}">${s.durum === 'tamam' ? '<b>' + tl(s.toplam) + '</b>' : '<b>' + s.durum + '</b>'}</td><td style="${td};font-size:7.5pt">${s.kaynak ? 'Miktar: ' + kacis(s.kaynak.dosya + ' › ' + s.kaynak.sayfa + ' › satır ' + s.kaynak.satir) + (k.pdf ? ' (PDF yazısından)' : '') + (k.elle ? ' (elle düzeltildi)' : '') : 'Miktar: elle'}${f.kaynak ? '<br>Fiyat: ' + kacis(f.kaynak) + (f.tarih ? ' · ' + f.tarih : '') + (f.montajli ? ' · montaj dahil' : '') : ''}</td></tr>`; }).join('')}</table>
@@ -278,11 +279,60 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
         ['Not', o.tam ? 'Bütün kalemler hesaplandı.' : 'TOPLAM EKSİKTİR: hesaplanmayan kalemler toplama girmemiştir.'], ['Not', 'Miktarlar hazır keşiften alınmıştır; çizime göre denetlenmemiştir.'], ['Not', 'Firma maliyet çalışmasıdır; idarenin yaklaşık maliyeti değildir.']];
       const dosya = [['Dosya', 'Tür', 'Boyut', 'Sayfa/bölüm', 'Okunan', 'Taranmış (okunmadı)', 'Okunamayan', 'Durum', 'Konum']];
       for (const d of D) dosya.push([d.ad, d.turAd, BOYUT(d.boyut), d.sayfa || 0, d.okunan || 0, d.taranmis || 0, d.okunamayan || 0, d.hata || (DURUM[d.durum] || DURUM.bekliyor)[1], d.yol]);
-      const veri = await DS.excelYap([{ad: 'Özet', r: ozet}, {ad: 'Maliyet cetveli', r: kalem}, {ad: 'Dosya dökümü', r: dosya}]);
+      const sart = [['Tür', 'Başlık', 'Özet', 'Dosya', 'Sayfa', 'Belgeden alıntı']]; for (const b of is.bulgular || []) sart.push([TUR_AD[b.tur] || b.tur, b.baslik, b.ozet, b.dosya, b.sayfa, b.alinti]);
+      if (is.gider) ozet.push([], ['Şartname incelemesi: sayfa', is.gider.sayfa], ['Şartname incelemesi: yapay zekâ gideri (TL)', is.gider.tl]);
+      const veri = await DS.excelYap([{ad: 'Özet', r: ozet}, {ad: 'Maliyet cetveli', r: kalem}, ...(sart.length > 1 ? [{ad: 'Şartlar', r: sart}] : []), {ad: 'Dosya dökümü', r: dosya}]);
       await DS.paylas(veri, is.ad.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) + ' maliyet.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
-    function ciz(){ kok.querySelectorAll('[data-sk]').forEach(b => b.style.background = b.dataset.sk === sekme ? '#fff3df' : ''); (sekme === 'dosya' ? dosyaSekme : sekme === 'kalem' ? kalemSekme : ozetSekme)(); }
+    /* ---------- şartlar: Necmettin şartname sayfalarını okur; her bulgu sayfadan alıntısıyla gelir ---------- */
+    const TUR_AD = {kapsam: 'İş kapsamı', sure: 'Süre ve tarihler', odeme: 'Ödeme ve hakediş', teminat: 'Teminat', ceza: 'Ceza ve kesinti', yeterlilik: 'Yeterlilik ve belgeler', teknik: 'Teknik şart', fiyatfarki: 'Fiyat farkı', sorumluluk: 'Yüklenici sorumluluğu', risk: 'Riskli madde'};
+    const cihaz = () => { let c = depo.al('cihazId', ''); if (!c){ c = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); depo.koy('cihazId', c); } return c; };
+    const paketAd = () => depo.al('abone', false) || (depo.al('kodBitis', 0) || 0) > Date.now() ? 'vip' : Paket && Paket.kalanGun > 0 ? 'deneme' : 'ucretsiz';
+    // incelenecek sayfalar: PDF, Word ve yazı dosyalarının okunmuş, henüz incelenmemiş sayfaları (keşif Excel'i ayrı okunur)
+    async function bekleyenSayfalar(){
+      const L = []; is.incelenen = is.incelenen || {};
+      for (const d of D){ if (!['pdf', 'word', 'yazi'].includes(d.tur)) continue; const gor = new Set(is.incelenen[d.id] || []);
+        for (const x of await VT.sayfaDurum(d.id)) if (x.durum === 'okundu' && x.uz > 40 && !gor.has(x.no)) L.push({d, no: x.no, uz: x.uz}); }
+      return L;
+    }
+    async function sartIncele(){
+      if (calisan) return toast('Başka bir işlem sürüyor'); if (!navigator.onLine) return toast('İnternet yok');
+      calisan = id; dur = false; let hataMesaj = '';
+      try {
+        let B = await bekleyenSayfalar(); const toplam = B.length; let biten = 0;
+        while (B.length && !durMu()){
+          // bir istek: aynı dosyadan, en çok 12 sayfa ve 14.000 karakter
+          const d = B[0].d, parca = []; let uz = 0;
+          for (const x of B){ if (x.d !== d || parca.length >= 12 || (parca.length && uz + x.uz > 14000)) break; parca.push(x); uz += x.uz; }
+          const sayfalar = []; for (const x of parca){ const s = await VT.al('sayfa', [d.id, x.no]); sayfalar.push({no: x.no, metin: (s.metin || '').slice(0, 14000)}); }
+          durumYaz(`Şartlar okunuyor: ${biten}/${toplam} sayfa (${d.ad})`);
+          const r = await fetch(SUNUCU + '/ihale/incele', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, body: JSON.stringify({paket: paketAd(), dosya: d.ad, sayfalar})});
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok){ hataMesaj = j.hata || 'Şartname incelemesi şu an cevap veremedi'; break; }
+          is.bulgular = [...(is.bulgular || []), ...(j.bulgular || [])];
+          is.incelenen[d.id] = [...(is.incelenen[d.id] || []), ...parca.map(x => x.no)];
+          const g = is.gider = is.gider || {cagri: 0, sayfa: 0, giris: 0, cikis: 0, tl: 0, atilan: 0};
+          g.cagri++; g.sayfa += parca.length; g.giris += j.giris || 0; g.cikis += j.cikis || 0; g.tl = Math.round((g.tl + (j.maliyet || 0)) * 100) / 100; g.atilan += j.atilan || 0;
+          await isKaydet(); biten += parca.length; B = B.slice(parca.length); if (!durMu() && sekme === 'sart') ciz();
+        }
+      } catch(e){ hataMesaj = 'Bağlantı kesildi; kaldığı yerden sürdürebilirsin'; }
+      finally { calisan = null; }
+      durumYaz(''); if (hataMesaj) toast(hataMesaj); if (!durMu()) ciz();
+    }
+    async function sartSekme(){
+      const B = is.bulgular || [], bek = await bekleyenSayfalar(), g = is.gider, okunan = Object.values(is.incelenen || {}).reduce((t, x) => t + x.length, 0);
+      const okunmayan = D.filter(d => ['pdf', 'resim'].includes(d.tur)).reduce((t, d) => t + (d.taranmis || 0) + (d.okunamayan || 0), 0);
+      if (sekme !== 'sart') return;
+      ic.innerHTML = `<p class="not">Necmettin şartname sayfalarını okur; maliyeti ve riski etkileyen hükümleri sayfa numarası ve belgeden alıntısıyla çıkarır. Alıntısı belgede bulunmayan bulgu gösterilmez.</p>
+        <div class="kart" style="margin:8px 0;background:${!bek.length && okunan && !okunmayan ? '#eefaf0' : '#fff8e6'}"><b>${okunan} sayfa incelendi${bek.length ? ` · ${bek.length} sayfa bekliyor` : ''}</b>
+          <div class="not" style="margin-top:4px">${okunmayan ? `<b>${okunmayan} taranmış ya da okunamayan sayfa incelenemez</b> (önce Dosyalar sekmesinden okut). ` : ''}${g ? `${g.cagri} istek · bu çalışmanın yapay zekâ gideri ${tl(g.tl)}${g.atilan ? ` · alıntısı doğrulanamayan ${g.atilan} bulgu atıldı` : ''}. ` : ''}Bulgular bir ön inceleme içindir; teklif vermeden önce belgeyi kendin de oku.</div>
+          ${bek.length ? `<button class="dugme tam" id="sI" style="margin-top:8px">${okunan ? 'Kalan' : ''} ${bek.length} sayfayı Necmettin'e incelet</button>` : ''}</div>
+        ${Object.keys(TUR_AD).filter(t => B.some(b => b.tur === t)).map(t => `<h3>${TUR_AD[t]}</h3><div class="liste">${B.filter(b => b.tur === t).sort((a, b) => a.dosya.localeCompare(b.dosya, 'tr') || a.sayfa - b.sayfa).map(b => `<div class="is" style="cursor:default"><div><b>${kacis(b.baslik)}</b><div style="margin:3px 0">${kacis(b.ozet)}</div><div class="not" style="margin:0"><span translate="no">${kacis(b.dosya)} › sayfa ${b.sayfa}</span><br><i translate="no">“${kacis(b.alinti)}”</i></div></div></div>`).join('')}</div>`).join('') || (okunan ? '<p class="not">İncelenen sayfalarda maliyeti ya da riski etkileyen hüküm bulunmadı.</p>' : '')}`;
+      const b = ic.querySelector('#sI'); if (b) b.onclick = () => { if (paketAd() === 'ucretsiz') return kilit('Şartname incelemesi'); b.disabled = true; sartIncele(); };
+    }
+
+    function ciz(){ kok.querySelectorAll('[data-sk]').forEach(b => b.style.background = b.dataset.sk === sekme ? '#fff3df' : ''); (sekme === 'dosya' ? dosyaSekme : sekme === 'sart' ? sartSekme : sekme === 'kalem' ? kalemSekme : ozetSekme)(); }
     ciz(); oku();
   }
   return {liste, ac};

@@ -598,7 +598,7 @@ const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad 
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
   santiye: () => Paket.aktif ? SN.liste() : kilitEkrani('Şantiye yönetimi'), projeSec: () => PR.projeSec(), projeOzeti: x => PR.projeOzeti(x)}});
 const ARC = ARA.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
-const IH = IHL.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
+const IH = IHL.kur({ekran, toast, perde, kacis, depo, Paket, yazdir, SUNUCU: TPL.SUNUCU, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), teklifeAktar: (kalemler, baslik) => { const t = yeniTeklif(); t.kalemler = kalemler; t.not = baslik + '. ' + t.not; git('teklif'); teklifEkrani(t); }});
 const DS = DSY.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), projeAc: f => PR.ac(f)});
 
 // Yardım açıldığında mevcut ekran ve kaydedilmemiş form alanları korunur.
