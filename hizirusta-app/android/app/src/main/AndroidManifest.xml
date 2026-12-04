@@ -69,6 +69,8 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+        <!-- ihale dosyası için uygulama içi tarayıcı: kullanıcı siteye kendi girer, indirdiği dosya uygulamaya aktarılır -->
+        <activity android:name=".IhaleTarayici" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".BildirimAlici" android:exported="false" />
     </application>
 </manifest>

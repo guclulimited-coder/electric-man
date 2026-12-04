@@ -66,6 +66,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private final StringBuilder magBuf = new StringBuilder();
     private int magCount;
     private boolean magOn;
+    private androidx.activity.result.ActivityResultLauncher<Intent> ihaleLauncher; private EMReply ihaleBekleyen;
+    private interface EMReply { void cevap(String err, JSONObject data); }
     private boolean cepModu; // telsiz cep modu: ekran açık kalır, kararır, ses tuşu bas-konuş olur
     private final Runnable magFlush = this::flushMag;
 
@@ -90,6 +92,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         micLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = micBekleyen; micBekleyen = null; if (k != null) k.run(); });
         konumLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = konumBekleyen; konumBekleyen = null; if (k != null) k.run(); });
+        ihaleLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
+            EMReply k = ihaleBekleyen; ihaleBekleyen = null; if (k == null) return;
+            org.json.JSONArray L = new org.json.JSONArray();
+            java.util.ArrayList<String> D = r.getData() == null ? null : r.getData().getStringArrayListExtra("dosyalar");
+            try { if (D != null) for (String x : D) { int i = x.indexOf('\t'); if (i < 0) continue; L.put(new JSONObject().put("ad", x.substring(0, i)).put("url", "/gelen/" + Uri.encode(x.substring(i + 1)))); }
+                k.cevap(null, new JSONObject().put("dosyalar", L)); } catch (Exception e) { k.cevap("HATA", null); }
+        });
         pickLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
             ValueCallback<Uri[]> cb = fileCb; fileCb = null;
             if (cb == null) return;
@@ -233,7 +242,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 } catch (Exception ignored) { }
                 // dosya önbelleğe kopyalanır (RAR/ZIP arşivleri yüzlerce MB olabilir), sayfa adresten okur
                 File dir = new File(getCacheDir(), "gelen"); dir.mkdirs();
-                File[] old = dir.listFiles(); if (old != null) for (File o : old) o.delete();
+                File[] old = dir.listFiles(); if (old != null) for (File o : old) if (!o.getName().startsWith("ihale-")) o.delete(); // ihale tarayıcısının aldığı dosyalara dokunma
                 String guvenli = ad.replaceAll("[^A-Za-z0-9ÇĞİÖŞÜçğıöşü ._-]", "-");
                 if (guvenli.isEmpty()) guvenli = "dosya";
                 File hedef = new File(dir, System.currentTimeMillis() + "-" + guvenli);
@@ -281,6 +290,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                     try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); } } catch (Exception ignored) {} // sunucu aldıktan sonra "cokmeSil" ile silinir
                     reply(proxy, rid, null, v == null ? jsonOf("var", false) : new JSONObject(v).put("var", true)); return; }
                 case "cepModu": { final boolean ac = m.optBoolean("ac"); main.post(() -> { cepAyarla(ac); reply(proxy, rid, null, jsonOf("ok", true)); }); return; }
+                case "ihaleTarayici": { final String u = m.optString("url"); if (!u.startsWith("https://")) { reply(proxy, rid, "GECERSIZ", null); return; }
+                    main.post(() -> { ihaleBekleyen = (err, data) -> reply(proxy, rid, err, data); ihaleLauncher.launch(new Intent(this, IhaleTarayici.class).putExtra("url", u)); }); return; }
                 case "cokmeSil": { new java.io.File(getFilesDir(), "son_cokme.json").delete(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
                     o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }
