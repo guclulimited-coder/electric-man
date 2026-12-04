@@ -105,3 +105,26 @@ export function kesifTablo(sayfalar, dosya = ''){
   }
   return {kalemler, atlanan};
 }
+
+const BIRIM_RX = '(m2|m²|m3|m³|mt|mtül|metre|m|ad|adet|ad\\.|tk|takım|set|kg|ton|gf|lt|km|sa|saat|gün)';
+const SATIR_RX = new RegExp('^\\s*(?:(\\d{1,4})[.)]?\\s+)?(?:((?:[A-ZÇĞİÖŞÜ]{0,4}[.\\-/]?\\d{2,3}(?:[.\\-/][\\dA-Z]{1,6}){1,4}|ÖZEL[\\s\\-]?\\d+|[A-Z]{1,3}[\\-.]\\d{1,4}))\\s+)?(.{4,}?)\\s+' + BIRIM_RX + '\\s+([\\d.,]+)(?:\\s+[\\d.,]+){0,3}\\s*$', 'i');
+/**
+ * PDF sayfa metninden keşif satırlarını çıkarır. Yalnız üzerinde keşif başlığı (miktar ve birim sözcükleri) görülen
+ * ya da bir önceki sayfası keşif olan sayfalar taranır; şartname cümleleri kalem sanılmasın diye.
+ * sayfalar: [{no, metin}] — Döner: {kalemler, taranan: [sayfa no]}
+ */
+export function kesifMetin(sayfalar, dosya = ''){
+  const kalemler = [], taranan = []; let onceki = false;
+  for (const s of [...(sayfalar || [])].sort((a, b) => a.no - b.no)){
+    const L = String(s.metin || '').split('\n'), ust = L.slice(0, 25).join(' ').toLocaleLowerCase('tr');
+    const baslik = /miktar/.test(ust) && /birim/.test(ust) && /(i[şs]in (cinsi|ad[ıi]|tan[ıi]m[ıi])|i[şs] kalemi|poz|a[çc][ıi]klama|imalat)/.test(ust);
+    if (!baslik && !onceki){ onceki = false; continue; }
+    let bulunan = 0;
+    L.forEach((ham, i) => { const m = ham.replace(/\s+/g, ' ').match(SATIR_RX); if (!m) return;
+      const ad = m[3].trim(), miktar = sayiOku(m[5]); if (!(miktar > 0) || /^(toplam|genel toplam|ara toplam|kdv|yekün|sayfa)\b/i.test(ad) || ad.replace(/[^a-zçğıöşü]/gi, '').length < 3) return;
+      kalemler.push({ad, poz: m[2] || '', birim: birimNorm(m[4]), miktar, kaynak: {dosya, sayfa: 'sayfa ' + s.no, satir: i + 1}}); bulunan++; });
+    if (bulunan) taranan.push(s.no);
+    onceki = bulunan > 0;
+  }
+  return {kalemler, taranan};
+}

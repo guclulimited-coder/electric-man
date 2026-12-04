@@ -730,7 +730,7 @@ const KUTULAR = [
   ['projeler', '📐', 'Projeler'], ['kesif', '📋', 'Keşif'], ['hesap', '🧮', 'Hesaplar'], ['dosya', '📂', 'Dosyalar'],
   ['teklif', '📝', 'Teklif'], ['hakedis', '💵', 'Hakediş'], ['puantaj', '📅', 'Puantaj'], ['tarama', '📄', 'Tarama'],
   ['santiye', '🏗', 'Şantiyeler'], ['finans', '💰', 'Finans'], ['forum', '💬', 'Şantiye forumu'], ['ilan', '👷', 'İş ilanları'],
-  ['ihalecalis', '📑', 'İhale çalışması'], ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['telsiz', '📻', 'Telsiz (bas-konuş)'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
+  ...(window.HU_TESTFLIGHT || (depo.al('kodBitis', 0) || 0) > Date.now() || depo.al('ihaleDeneme', false) ? [['ihalecalis', '📑', 'İhale çalışması']] : []), ['ihale', '🏛', 'İhale dergisi'], ['asistan', '👷', 'Mühendise sor'], ['telsiz', '📻', 'Telsiz (bas-konuş)'], ['lazer', '📏', 'Lazer metre'], ['market', '🛒', 'Malzeme ve tedarikçi'],
   ['profil', '🪪', 'Profilim'], ['radar', '📡', 'Metal ve akım bulucu'], ['destek', '?', 'Destek'], ['ayar', '⚙', 'Firmam']];
 function kutuAc(k){
   if (k === 'projeler') return projeEkrani();

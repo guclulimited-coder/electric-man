@@ -72,3 +72,16 @@ test('keşif cetveli: başlık aşağıda olsa da bulunur, bütün satırlar kay
   assert.equal(kalemler[302].ad, 'Kalem 299'); assert.equal(kalemler[302].miktar, 300);
   assert.deepEqual(atlanan.map(x => x.sayfa), ['Kapak']);
 });
+
+test('PDF keşif: yalnız keşif başlıklı sayfalardaki satırlar alınır, şartname cümleleri kalem sanılmaz', async () => {
+  const {kesifMetin} = await import('../www/ihale-hesap.mjs');
+  const sartname = {no: 1, metin: 'Madde 12 - Yüklenici işi 120 gün içinde bitirecektir.\nKablolar en az 3 m derinlikte olacak, toplam 250 adet armatür takılacaktır.'};
+  const kesif = {no: 2, metin: 'ELEKTRİK TESİSATI KEŞİF CETVELİ\nSıra No Poz No İşin Cinsi Birimi Miktarı\n1 35.140.2508 NHXMH 3x2,5 mm² kablo m 2.400,00\n2 35.160.1611 Topraklı priz Ad 120\n3 ÖZEL-1 Dağıtım panosu montajı Adet 4 18.500,00 74.000,00\nTOPLAM m 2.524'};
+  const devam = {no: 3, metin: '4 35.170.1101 LED armatür 36W Ad 250\nSayfa 3'};
+  const baska = {no: 5, metin: 'Genel hükümler: süre 90 gün olup uzatma 15 gün verilir.'};
+  const r = kesifMetin([sartname, kesif, devam, baska], 'kesif.pdf');
+  assert.deepEqual(r.kalemler.map(k => [k.poz, k.ad, k.birim, k.miktar]), [
+    ['35.140.2508', 'NHXMH 3x2,5 mm² kablo', 'm', 2400], ['35.160.1611', 'Topraklı priz', 'adet', 120], ['ÖZEL-1', 'Dağıtım panosu montajı', 'adet', 4], ['35.170.1101', 'LED armatür 36W', 'adet', 250]]);
+  assert.deepEqual(r.kalemler[0].kaynak, {dosya: 'kesif.pdf', sayfa: 'sayfa 2', satir: 3});
+  assert.deepEqual(r.taranan, [2, 3]);
+});

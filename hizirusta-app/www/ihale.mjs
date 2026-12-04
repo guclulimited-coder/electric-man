@@ -2,7 +2,7 @@
 // Bu sürüm: dosya dökümü, bütün sayfaların okunması (sayfa sayfa durum), hazır keşif cetvelinden kalemler, firma fiyatlarıyla maliyet, Excel çıktısı.
 // Bu sürümde YOK: çizimden metraj (çizimler listelenir, "incelenmedi" diye işaretlenir) ve keşifteki miktarın çizime göre denetimi.
 // Her adım telefonda kaydedilir: uygulama kapanırsa iş kaybolmaz, okunan sayfalar yeniden okunmaz.
-import {hesapla, kesifTablo, birimNorm, sayiOku} from './ihale-hesap.mjs';
+import {hesapla, kesifTablo, kesifMetin, birimNorm, sayiOku} from './ihale-hesap.mjs';
 
 const VT_AD = 'santiyex-ihale';
 let _vt = null;
@@ -89,6 +89,8 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
           } catch(e){ await sayfaKoy(i, '', 'okunamadi'); }
         }
         try { pdf.destroy(); } catch(e){}
+        // PDF keşif cetveli: satırlar yazıdan çıkarılır (tablo çizgileri PDF'de yoktur), bu yüzden kalemler "kontrol et" diye işaretlenir
+        try { const P = await VT.dizin('sayfa', 'dosya', d.id), r = kesifMetin(P.map(x => ({no: x.no, metin: x.metin})), d.ad); d.tablo = {kalemler: r.kalemler.map(k => ({...k, pdf: 1})), atlanan: []}; } catch(e){}
       } else if (d.tur === 'word'){
         if (!okunmus.has(1)){ durum(d.ad + ' okunuyor');
           if (!window.mammoth) await new Promise((ok, red) => { const s = document.createElement('script'); s.src = new URL('./vendor/mammoth/mammoth.browser.min.js', import.meta.url).href; s.onload = ok; s.onerror = red; document.head.appendChild(s); });
@@ -199,9 +201,9 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
     function kalemSekme(){
       const K = is.kalemler || [], S = hesapla(K, is.ayar).satirlar, atlanan = D.flatMap(d => ((d.tablo && d.tablo.atlanan) || []).map(a => ({...a, dosya: d.ad})));
       const excelVar = D.some(d => d.tur === 'excel');
-      ic.innerHTML = `${!K.length ? `<p class="not">${excelVar ? 'Yüklenen Excel dosyalarında keşif cetveli bulunamadı (işin cinsi ve miktar sütunları olan bir tablo aranır).' : 'Keşif cetveli için ihale dosyasındaki Excel keşfi/teklif cetvelini ekle.'} PDF keşiften kalem çıkarma bu sürümde yok.</p>` : `<p class="not">${K.length} kalem · ${S.filter(x => x.durum === 'tamam').length} hesaplandı · <b>${S.filter(x => x.durum === 'fiyat bekleniyor').length} fiyat bekliyor</b>${S.some(x => x.durum === 'miktar yok') ? ` · <b>${S.filter(x => x.durum === 'miktar yok').length} kalemde miktar yok</b>` : ''}${S.some(x => x.durum === 'birim uyuşmuyor') ? ` · <b>${S.filter(x => x.durum === 'birim uyuşmuyor').length} kalemde birim uyuşmuyor</b>` : ''}</p>`}
+      ic.innerHTML = `${!K.length ? `<p class="not">${excelVar ? 'Yüklenen Excel dosyalarında keşif cetveli bulunamadı (işin cinsi ve miktar sütunları olan bir tablo aranır).' : 'Keşif cetveli için ihale dosyasındaki Excel keşfi/teklif cetvelini ekle.'} Taranmış (resim) PDF keşiften kalem çıkarılamaz.</p>` : `<p class="not">${K.length} kalem · ${S.filter(x => x.durum === 'tamam').length} hesaplandı · <b>${S.filter(x => x.durum === 'fiyat bekleniyor').length} fiyat bekliyor</b>${S.some(x => x.durum === 'miktar yok') ? ` · <b>${S.filter(x => x.durum === 'miktar yok').length} kalemde miktar yok</b>` : ''}${S.some(x => x.durum === 'birim uyuşmuyor') ? ` · <b>${S.filter(x => x.durum === 'birim uyuşmuyor').length} kalemde birim uyuşmuyor</b>` : ''}</p>`}
         ${atlanan.length ? `<p class="not">Keşif bulunamayan sayfalar: ${atlanan.map(a => kacis(a.dosya + ' › ' + a.sayfa)).join(', ')}</p>` : ''}
-        <div class="liste">${S.map((s, i) => `<div class="is" data-kl="${i}"><div><b translate="no">${kacis(s.ad)}</b><div class="not" style="margin:2px 0 0">${s.poz ? kacis(s.poz) + ' · ' : ''}${s.miktar == null ? 'miktar yok' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${s.kaynak ? ` · <span translate="no">${kacis(s.kaynak.dosya)} › ${kacis(s.kaynak.sayfa)} › satır ${s.kaynak.satir}</span>` : ''}<br>${s.durum === 'tamam' ? `<b>${tl(s.toplam)}</b> (malzeme ${tl(s.malzeme)}${s.iscilik ? ' + işçilik ' + tl(s.iscilik) : ''}) · fiyat: ${kacis((s.fiyat.kaynak || 'elle') + (s.fiyat.tarih ? ' ' + s.fiyat.tarih : ''))}` : `<b style="color:var(--kotu)">${s.durum}</b>`}</div></div></div>`).join('')}</div>`;
+        <div class="liste">${S.map((s, i) => `<div class="is" data-kl="${i}"><div><b translate="no">${kacis(s.ad)}</b><div class="not" style="margin:2px 0 0">${s.poz ? kacis(s.poz) + ' · ' : ''}${s.miktar == null ? 'miktar yok' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${s.kaynak ? ` · <span translate="no">${kacis(s.kaynak.dosya)} › ${kacis(s.kaynak.sayfa)} › satır ${s.kaynak.satir}</span>` : ''}${K[i].pdf ? ' · <b>PDF\'den okundu: miktarı kontrol et</b>' : ''}<br>${s.durum === 'tamam' ? `<b>${tl(s.toplam)}</b> (malzeme ${tl(s.malzeme)}${s.iscilik ? ' + işçilik ' + tl(s.iscilik) : ''}) · fiyat: ${kacis((s.fiyat.kaynak || 'elle') + (s.fiyat.tarih ? ' ' + s.fiyat.tarih : ''))}` : `<b style="color:var(--kotu)">${s.durum}</b>`}</div></div></div>`).join('')}</div>`;
       ic.querySelectorAll('[data-kl]').forEach(r => r.onclick = () => fiyatPerde(K[+r.dataset.kl]));
     }
     function fiyatPerde(k){
