@@ -300,7 +300,7 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       if (calisan) return toast('Başka bir işlem sürüyor'); if (!navigator.onLine) return toast('İnternet yok');
       calisan = id; dur = false; let hataMesaj = '';
       try {
-        let B = await bekleyenSayfalar(); const toplam = B.length; let biten = 0, tekTek = false;
+        let B = await bekleyenSayfalar(); const toplam = B.length; let biten = 0, tekTek = 0; // tekTek: kesilen gruptan tek tek gönderilecek kalan sayfa sayısı
         while (B.length && !durMu()){
           // bir istek: aynı dosyadan, en çok 6 sayfa ve 12.000 karakter (cevap yarıda kesilmesin diye küçük tutulur)
           const d = B[0].d, parca = []; let uz = 0;
@@ -314,9 +314,9 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
           g.cagri++; if (!(j.kesildi && parca.length > 1)) g.sayfa += parca.length; g.giris += j.giris || 0; g.cikis += j.cikis || 0; g.tl = Math.round((g.tl + (j.maliyet || 0)) * 100) / 100; g.atilan += j.atilan || 0;
           if (j.kesildi && parca.length > 1) await isKaydet();
           // cevap yarıda kesildiyse bu sayfalar incelenmiş SAYILMAZ: aynı sayfalar tek tek yeniden gönderilir; tek sayfa da kesilirse sayfa "eksik incelendi" diye işaretlenir
-          if (j.kesildi && parca.length > 1){ tekTek = true; continue; }
+          if (j.kesildi && parca.length > 1){ tekTek = parca.length; continue; }
           if (j.kesildi){ is.kesik = [...(is.kesik || []), {dosya: d.ad, sayfa: parca[0].no}]; }
-          tekTek = false;
+          if (tekTek) tekTek--;
           is.bulgular = [...(is.bulgular || []), ...(j.bulgular || [])];
           is.incelenen[d.id] = [...(is.incelenen[d.id] || []), ...parca.map(x => x.no)];
           await isKaydet(); biten += parca.length; B = B.slice(parca.length); if (!durMu() && sekme === 'sart') ciz();

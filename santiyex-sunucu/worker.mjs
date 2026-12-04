@@ -761,7 +761,7 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
         const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip, kim = k ? 'h:' + k.id : 'c:' + cihaz;
         if (!await sinirla(env, 'ihaleincele:' + ip, [400, 86400])) return hata('Bu ağdan bugün çok istek geldi; yarın tekrar deneyin', 429);
         const g = ihaleGirdi(govde); if (g.hata) return hata(g.hata);
-        const ay = new Date().toISOString().slice(0, 7), ust = +A.ihale_sayfa_ay || 600;
+        const ay = new Date().toISOString().slice(0, 7), ust = +A.ihale_sayfa_ay || 200;
         const kullanilan = ((await env.DB.prepare('SELECT sayi FROM yz_sayac WHERE kim = ? AND donem = ? AND tur = ?').bind(kim, ay, 'ihalesayfa').first()) || {}).sayi || 0;
         if (kullanilan + g.sayfalar.length > ust) return json({hata: `Bu ayki ${ust} sayfalık şartname inceleme hakkın doldu.`, sinir: true, kalan: Math.max(0, ust - kullanilan)}, 429);
         try {
