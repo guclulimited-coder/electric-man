@@ -36,3 +36,9 @@ test('bozuk ya da boş model çıktısı çökmeden boş döner', () => {
   assert.deepEqual(bulgulariDogrula('anlamsız yazı', girdi), {bulgular: [], atilan: 0});
   assert.deepEqual(bulgulariDogrula('{"bulgular": [', girdi), {bulgular: [], atilan: 0});
 });
+
+test('yarıda kesilen çıktıdan tamamlanmış bulgular kurtarılır', () => {
+  const kesik = '{"bulgular":[{"tur":"ceza","baslik":"Gecikme cezası","ozet":"Günlük binde 6.","sayfa":60,"alinti":"sözleşme bedelinin binde altısı oranında gecikme cezası uygulanır"},{"tur":"sure","baslik":"İşe başl';
+  const r = bulgulariDogrula(kesik, girdi);
+  assert.equal(r.bulgular.length, 1); assert.equal(r.bulgular[0].tur, 'ceza');
+});

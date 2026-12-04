@@ -300,20 +300,25 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       if (calisan) return toast('Başka bir işlem sürüyor'); if (!navigator.onLine) return toast('İnternet yok');
       calisan = id; dur = false; let hataMesaj = '';
       try {
-        let B = await bekleyenSayfalar(); const toplam = B.length; let biten = 0;
+        let B = await bekleyenSayfalar(); const toplam = B.length; let biten = 0, tekTek = false;
         while (B.length && !durMu()){
-          // bir istek: aynı dosyadan, en çok 12 sayfa ve 14.000 karakter
+          // bir istek: aynı dosyadan, en çok 6 sayfa ve 12.000 karakter (cevap yarıda kesilmesin diye küçük tutulur)
           const d = B[0].d, parca = []; let uz = 0;
-          for (const x of B){ if (x.d !== d || parca.length >= 12 || (parca.length && uz + x.uz > 14000)) break; parca.push(x); uz += x.uz; }
+          for (const x of B){ if (x.d !== d || parca.length >= (tekTek ? 1 : 6) || (parca.length && uz + x.uz > 12000)) break; parca.push(x); uz += x.uz; }
           const sayfalar = []; for (const x of parca){ const s = await VT.al('sayfa', [d.id, x.no]); sayfalar.push({no: x.no, metin: (s.metin || '').slice(0, 14000)}); }
           durumYaz(`Şartlar okunuyor: ${biten}/${toplam} sayfa (${d.ad})`);
           const r = await fetch(SUNUCU + '/ihale/incele', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, body: JSON.stringify({paket: paketAd(), dosya: d.ad, sayfalar})});
           const j = await r.json().catch(() => ({}));
           if (!r.ok){ hataMesaj = j.hata || 'Şartname incelemesi şu an cevap veremedi'; break; }
+          const g = is.gider = is.gider || {cagri: 0, sayfa: 0, giris: 0, cikis: 0, tl: 0, atilan: 0};
+          g.cagri++; if (!(j.kesildi && parca.length > 1)) g.sayfa += parca.length; g.giris += j.giris || 0; g.cikis += j.cikis || 0; g.tl = Math.round((g.tl + (j.maliyet || 0)) * 100) / 100; g.atilan += j.atilan || 0;
+          if (j.kesildi && parca.length > 1) await isKaydet();
+          // cevap yarıda kesildiyse bu sayfalar incelenmiş SAYILMAZ: aynı sayfalar tek tek yeniden gönderilir; tek sayfa da kesilirse sayfa "eksik incelendi" diye işaretlenir
+          if (j.kesildi && parca.length > 1){ tekTek = true; continue; }
+          if (j.kesildi){ is.kesik = [...(is.kesik || []), {dosya: d.ad, sayfa: parca[0].no}]; }
+          tekTek = false;
           is.bulgular = [...(is.bulgular || []), ...(j.bulgular || [])];
           is.incelenen[d.id] = [...(is.incelenen[d.id] || []), ...parca.map(x => x.no)];
-          const g = is.gider = is.gider || {cagri: 0, sayfa: 0, giris: 0, cikis: 0, tl: 0, atilan: 0};
-          g.cagri++; g.sayfa += parca.length; g.giris += j.giris || 0; g.cikis += j.cikis || 0; g.tl = Math.round((g.tl + (j.maliyet || 0)) * 100) / 100; g.atilan += j.atilan || 0;
           await isKaydet(); biten += parca.length; B = B.slice(parca.length); if (!durMu() && sekme === 'sart') ciz();
         }
       } catch(e){ hataMesaj = 'Bağlantı kesildi; kaldığı yerden sürdürebilirsin'; }
@@ -326,7 +331,7 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       if (sekme !== 'sart') return;
       ic.innerHTML = `<p class="not">Necmettin şartname sayfalarını okur; maliyeti ve riski etkileyen hükümleri sayfa numarası ve belgeden alıntısıyla çıkarır. Alıntısı belgede bulunmayan bulgu gösterilmez.</p>
         <div class="kart" style="margin:8px 0;background:${!bek.length && okunan && !okunmayan ? '#eefaf0' : '#fff8e6'}"><b>${okunan} sayfa incelendi${bek.length ? ` · ${bek.length} sayfa bekliyor` : ''}</b>
-          <div class="not" style="margin-top:4px">${okunmayan ? `<b>${okunmayan} taranmış ya da okunamayan sayfa incelenemez</b> (önce Dosyalar sekmesinden okut). ` : ''}${g ? `${g.cagri} istek · bu çalışmanın yapay zekâ gideri ${tl(g.tl)}${g.atilan ? ` · alıntısı doğrulanamayan ${g.atilan} bulgu atıldı` : ''}. ` : ''}Bulgular bir ön inceleme içindir; teklif vermeden önce belgeyi kendin de oku.</div>
+          <div class="not" style="margin-top:4px">${okunmayan ? `<b>${okunmayan} taranmış ya da okunamayan sayfa incelenemez</b> (önce Dosyalar sekmesinden okut). ` : ''}${(is.kesik || []).length ? `<b>${is.kesik.length} sayfa eksik incelendi</b> (${is.kesik.slice(0, 6).map(k => kacis(k.dosya) + ' s.' + k.sayfa).join(', ')}): bu sayfaları kendin oku. ` : ''}${g ? `${g.cagri} istek · bu çalışmanın yapay zekâ gideri ${tl(g.tl)}${g.atilan ? ` · alıntısı doğrulanamayan ${g.atilan} bulgu atıldı` : ''}. ` : ''}Bulgular bir ön inceleme içindir; teklif vermeden önce belgeyi kendin de oku.</div>
           ${bek.length ? `<button class="dugme tam" id="sI" style="margin-top:8px">${okunan ? 'Kalan' : ''} ${bek.length} sayfayı Necmettin'e incelet</button>` : ''}</div>
         ${Object.keys(TUR_AD).filter(t => B.some(b => b.tur === t)).map(t => `<h3>${TUR_AD[t]}</h3><div class="liste">${B.filter(b => b.tur === t).sort((a, b) => a.dosya.localeCompare(b.dosya, 'tr') || a.sayfa - b.sayfa).map(b => `<div class="is" style="cursor:default"><div><b>${kacis(b.baslik)}</b><div style="margin:3px 0">${kacis(b.ozet)}</div><div class="not" style="margin:0"><span translate="no">${kacis(b.dosya)} › sayfa ${b.sayfa}</span><br><i translate="no">“${kacis(b.alinti)}”</i></div></div></div>`).join('')}</div>`).join('') || (okunan ? '<p class="not">İncelenen sayfalarda maliyeti ya da riski etkileyen hüküm bulunmadı.</p>' : '')}`;
       const b = ic.querySelector('#sI'); if (b) b.onclick = () => { if (paketAd() === 'ucretsiz') return kilit('Şartname incelemesi'); b.disabled = true; sartIncele(); };
