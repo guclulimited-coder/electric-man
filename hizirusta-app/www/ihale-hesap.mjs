@@ -107,22 +107,40 @@ export function kesifTablo(sayfalar, dosya = ''){
 }
 
 const BIRIM_RX = '(m2|m²|m3|m³|mt|mtül|metre|m|ad|adet|ad\\.|tk|takım|set|kg|ton|gf|lt|km|sa|saat|gün)';
-const SATIR_RX = new RegExp('^\\s*(?:(\\d{1,4})[.)]?\\s+)?(?:((?:[A-ZÇĞİÖŞÜ]{0,4}[.\\-/]?\\d{2,3}(?:[.\\-/][\\dA-Z]{1,6}){1,4}|ÖZEL[\\s\\-]?\\d+|[A-Z]{1,3}[\\-.]\\d{1,4}))\\s+)?(.{4,}?)\\s+' + BIRIM_RX + '\\s+([\\d.,]+)(?:\\s+[\\d.,]+){0,3}\\s*$', 'i');
+const SAYI_RX = '\\d[\\d.,]*';
+// veri satırı: [açıklama] birim miktar [fiyat tutar…]  ya da  [açıklama] miktar birim [fiyat tutar…] [ETİKET]
+const VERI_A = new RegExp('^(?:(.*?)\\s+)?' + BIRIM_RX + '\\s+(' + SAYI_RX + ')(?:\\s+' + SAYI_RX + '){0,3}(?:\\s+[A-ZÇĞİÖŞÜ]{3,})?$', 'i');
+const VERI_B = new RegExp('^(?:(.*?)\\s+)?(' + SAYI_RX + ')\\s+' + BIRIM_RX + '(?:\\s+' + SAYI_RX + '){0,3}(?:\\s+[A-ZÇĞİÖŞÜ]{3,})?$', 'i');
+const POZ_RX = /^((?:[A-ZÇĞİÖŞÜ]{0,4}[.\-\/]?\d{2,3}(?:[.\-\/][\dA-Z]{1,6}){1,4}|ÖZEL[\s\-]?\d+|[A-Z]{1,3}[\-.]\d{1,4}))\s+/i;
+const BASLIK_SATIR = /^(s[ıi]ra|no\b|poz\b|i[şs]in (cinsi|ad[ıi])|imalat|birim|birimi|miktar|miktar[ıi]|fiyat|tutar|g[üu]ven|sayfa\b)/i;
 /**
- * PDF sayfa metninden keşif satırlarını çıkarır. Yalnız üzerinde keşif başlığı (miktar ve birim sözcükleri) görülen
- * ya da bir önceki sayfası keşif olan sayfalar taranır; şartname cümleleri kalem sanılmasın diye.
+ * PDF sayfa metninden keşif satırlarını çıkarır. PDF'de tablo çizgisi yoktur; açıklama birkaç satıra bölünmüş,
+ * miktar ve birim ayrı satırda olabilir. Bu yüzden satırlar "veri satırı"na kadar biriktirilip tek kalem yapılır.
+ * Yalnız üzerinde keşif başlığı (miktar ve birim sözcükleri) görülen ya da bir önceki sayfası keşif olan sayfalar taranır;
+ * şartname cümleleri kalem sanılmasın diye.
  * sayfalar: [{no, metin}] — Döner: {kalemler, taranan: [sayfa no]}
  */
 export function kesifMetin(sayfalar, dosya = ''){
   const kalemler = [], taranan = []; let onceki = false;
   for (const s of [...(sayfalar || [])].sort((a, b) => a.no - b.no)){
-    const L = String(s.metin || '').split('\n'), ust = L.slice(0, 25).join(' ').toLocaleLowerCase('tr');
+    const L = String(s.metin || '').split('\n').map(x => x.replace(/\s+/g, ' ').trim()), ust = L.slice(0, 25).join(' ').toLocaleLowerCase('tr');
     const baslik = /miktar/.test(ust) && /birim/.test(ust) && /(i[şs]in (cinsi|ad[ıi]|tan[ıi]m[ıi])|i[şs] kalemi|poz|a[çc][ıi]klama|imalat)/.test(ust);
     if (!baslik && !onceki){ onceki = false; continue; }
-    let bulunan = 0;
-    L.forEach((ham, i) => { const m = ham.replace(/\s+/g, ' ').match(SATIR_RX); if (!m) return;
-      const ad = m[3].trim(), miktar = sayiOku(m[5]); if (!(miktar > 0) || /^(toplam|genel toplam|ara toplam|kdv|yekün|sayfa)\b/i.test(ad) || ad.replace(/[^a-zçğıöşü]/gi, '').length < 3) return;
-      kalemler.push({ad, poz: m[2] || '', birim: birimNorm(m[4]), miktar, kaynak: {dosya, sayfa: 'sayfa ' + s.no, satir: i + 1}}); bulunan++; });
+    let bulunan = 0, tampon = [], ilk = 0;
+    L.forEach((satir, i) => {
+      if (!satir) return;
+      let a = satir.match(VERI_A), b = satir.match(VERI_B);
+      // "573 adet 61.995 …" iki kalıba da uyar: birimden ÖNCE gelen sayı miktardır. Açıklama kısmı sayıyla bitiyorsa (ya da boşsa) "miktar birim" sırası seçilir;
+      // yoksa birimden sonraki birim fiyat miktar sanılır.
+      if (a && b){ if (!a[1] || /\d$/.test(a[1])) a = null; else b = null; }
+      if (!a && !b){ if (BASLIK_SATIR.test(satir) && !/\d{2}\.\d{3}/.test(satir)){ tampon = []; return; } if (!tampon.length) ilk = i; tampon.push(satir); if (tampon.length > 8) tampon.shift(); return; }
+      const on = (a ? a[1] : b[1]) || '', birim = a ? a[2] : b[3], miktar = sayiOku(a ? a[3] : b[2]);
+      let ad = [...tampon, on].join(' ').replace(/\s+/g, ' ').trim(); const satirNo = (tampon.length ? ilk : i) + 1; tampon = [];
+      ad = ad.replace(/^\d{1,4}[.)]?\s+(?=\S)/, ''); // baştaki sıra numarası
+      let poz = ''; const pm = ad.match(POZ_RX); if (pm){ poz = pm[1]; ad = ad.slice(pm[0].length).trim(); }
+      if (!(miktar > 0) || /^(toplam|genel toplam|ara toplam|kdv|yekün|sayfa)\b/i.test(ad) || ad.replace(/[^a-zçğıöşü]/gi, '').length < 3) return;
+      kalemler.push({ad, poz, birim: birimNorm(birim), miktar, kaynak: {dosya, sayfa: 'sayfa ' + s.no, satir: satirNo}}); bulunan++;
+    });
     if (bulunan) taranan.push(s.no);
     onceki = bulunan > 0;
   }

@@ -85,3 +85,13 @@ test('PDF keşif: yalnız keşif başlıklı sayfalardaki satırlar alınır, ş
   assert.deepEqual(r.kalemler[0].kaynak, {dosya: 'kesif.pdf', sayfa: 'sayfa 2', satir: 3});
   assert.deepEqual(r.taranan, [2, 3]);
 });
+
+test('PDF keşif: açıklaması birkaç satıra bölünmüş, miktarı ayrı satırda olan tablolar', async () => {
+  const {kesifMetin} = await import('../www/ihale-hesap.mjs');
+  const s = {no: 3, metin: 'Yaklaşık Maliyet Raporu · 18.10.2026   Sayfa 3\nNo   İmalat / İş Kalemi   Miktar   Birim   Birim\nFiyat (TL)\nTutar (TL)   Güven\n16   Daire kapıları: giriş kapısı ve\nlaminat kaplı iç kapılar (kasa,\npervaz, kilit dahil)\n573   adet   61.995   35.522.940   TAHMİN\n4   Konut radye temel (C30/37\nbeton, donatı, kenar kalıbı)\n7.274   m²   4.716   34.304.947   TAHMİN'};
+  const r = kesifMetin([s], 'ozet.pdf');
+  assert.deepEqual(r.kalemler.map(k => [k.ad, k.birim, k.miktar]), [
+    ['Daire kapıları: giriş kapısı ve laminat kaplı iç kapılar (kasa, pervaz, kilit dahil)', 'adet', 573],
+    ['Konut radye temel (C30/37 beton, donatı, kenar kalıbı)', 'm2', 7274]]);
+  assert.equal(r.kalemler[0].kaynak.sayfa, 'sayfa 3');
+});
