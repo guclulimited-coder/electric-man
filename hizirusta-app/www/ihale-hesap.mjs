@@ -146,3 +146,32 @@ export function kesifMetin(sayfalar, dosya = ''){
   }
   return {kalemler, taranan};
 }
+
+/**
+ * Mahal listesi (RTF): anahtar teslim işlerde idare keşif yerine "hangi poz hangi katta var" listesi verir; miktar yazmaz.
+ * Kalemler pozuyla alınır, miktar boş kalır ("miktar çizimden alınacak"); miktar sütunu doluysa okunur.
+ * @param {{govde: string[][], ust: string[][]}} t rtfOku çıktısı
+ * Döner: {kalemler: [{ad, poz, birim, miktar, katlar?, mahal: 1, eksik?, kaynak}], atlanan: []}
+ */
+export function mahalTablo(t, dosya = ''){
+  const norm = x => String(x || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+  const bas = [...(t.ust || []), ...(t.govde || []).slice(0, 3)].filter(r => r.some(x => /^poz/.test(norm(x)))).pop();
+  if (!bas) return {kalemler: [], atlanan: [{sayfa: 'mahal listesi', neden: 'poz sütunu olan tablo bulunamadı'}]};
+  const B = bas.map(norm), bul = re => B.findIndex(x => re.test(x));
+  const iPoz = bul(/^poz/), iAd = bul(/tanım|imalat|cinsi|açıklama/), iBirim = bul(/^birim(i)?$/), iMiktar = bul(/^miktar/), iMahal = bul(/^mahal/);
+  if (iPoz < 0 || iAd < 0) return {kalemler: [], atlanan: [{sayfa: 'mahal listesi', neden: 'poz ve tanım sütunları bulunamadı'}]};
+  const katAd = iMahal >= 0 ? bas.slice(iMahal + 1).map(x => String(x).trim()) : [];
+  const kalemler = [];
+  (t.govde || []).forEach((r, n) => {
+    if (!/^\d+$/.test(String(r[0] || '').trim())) return;
+    const poz = String(r[iPoz] || '').trim(); let ad = String(r[iAd] || '').trim(); if (!ad) return;
+    let birim = iBirim >= 0 ? String(r[iBirim] || '').trim() : '';
+    const m = ad.match(/\s*\[([^\]]{1,12})\]\s*$/); if (m){ if (!birim) birim = m[1]; ad = ad.slice(0, m.index).trim(); }
+    const k = {ad, poz, birim: birimNorm(birim), miktar: null, mahal: 1, kaynak: {dosya, sayfa: 'mahal listesi', satir: n + 1}};
+    if (iMiktar >= 0){ const q = sayiOku(r[iMiktar]); if (q > 0) k.miktar = q; }
+    if (iMahal >= 0){ const K = []; r.slice(iMahal).forEach((x, i) => { if (String(x).trim() === '+') K.push(katAd[i] || (i + 1) + '. sütun'); }); if (K.length) k.katlar = K; }
+    if (!(k.miktar > 0)) k.eksik = 'miktar çizimden alınacak'; else if (!k.birim) k.eksik = 'birim yok';
+    kalemler.push(k);
+  });
+  return {kalemler, atlanan: kalemler.length ? [] : [{sayfa: 'mahal listesi', neden: 'kalem satırı bulunamadı'}]};
+}

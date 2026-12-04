@@ -2,7 +2,7 @@
 // Bu sürüm: dosya dökümü, bütün sayfaların okunması (sayfa sayfa durum), hazır keşif cetvelinden kalemler, firma fiyatlarıyla maliyet, Excel çıktısı.
 // Bu sürümde YOK: çizimden metraj (çizimler listelenir, "incelenmedi" diye işaretlenir) ve keşifteki miktarın çizime göre denetimi.
 // Her adım telefonda kaydedilir: uygulama kapanırsa iş kaybolmaz, okunan sayfalar yeniden okunmaz.
-import {hesapla, kesifTablo, kesifMetin, birimNorm, sayiOku} from './ihale-hesap.mjs';
+import {hesapla, kesifTablo, kesifMetin, mahalTablo, birimNorm, sayiOku} from './ihale-hesap.mjs';
 
 const VT_AD = 'santiyex-ihale';
 let _vt = null;
@@ -38,6 +38,7 @@ export function turBul(ad){
   if (u === 'pdf') return {tur: 'pdf', ad: 'PDF'};
   if (u === 'docx') return {tur: 'word', ad: 'Word'};
   if (['xlsx', 'xls', 'ods', 'csv'].includes(u)) return {tur: 'excel', ad: 'Excel'};
+  if (u === 'rtf') return {tur: 'rtf', ad: 'RTF'};
   if (u === 'txt') return {tur: 'yazi', ad: 'Yazı'};
   if (['jpg', 'jpeg', 'png', 'tif', 'tiff', 'bmp', 'webp'].includes(u)) return {tur: 'resim', ad: 'Resim'};
   if (['dwg', 'dxf'].includes(u)) return {tur: 'cizim', ad: 'Çizim'};
@@ -105,6 +106,14 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
           const S = wb.SheetNames.map(n => ({ad: n, r: X.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ''})}));
           d.sayfa = S.length; d.tablo = kesifTablo(S, d.ad);
           for (let i = 0; i < S.length; i++){ const m = S[i].r.map(r => r.map(x => String(x == null ? '' : x)).join('\t').trimEnd()).filter(Boolean).join('\n'); await sayfaKoy(i + 1, 'Sayfa adı: ' + S[i].ad + '\n' + m, m ? 'okundu' : 'bos'); } }
+      } else if (d.tur === 'rtf'){
+        if (!okunmus.size){ durum(d.ad + ' okunuyor');
+          const {rtfOku} = await import('./rtf.mjs'), r = rtfOku(new Uint8Array(await d.blob.arrayBuffer()));
+          // mahal listesi: kalemler pozuyla alınır, miktar çizimden girilir
+          d.tablo = mahalTablo(r, d.ad); if (!d.tablo.kalemler.length) d.tablo = null;
+          const m = [...r.ust, ...r.govde].map(x => x.join('\t').trimEnd()).filter(Boolean).join('\n') + (r.yazi ? '\n' + r.yazi : '');
+          const B = []; for (let i = 0; i < m.length; i += 3000) B.push(m.slice(i, i + 3000));
+          d.sayfa = Math.max(1, B.length); if (!B.length) await sayfaKoy(1, '', 'bos'); for (let i = 0; i < B.length; i++) await sayfaKoy(i + 1, B[i], 'okundu'); }
       } else if (d.tur === 'yazi'){
         if (!okunmus.has(1)){ const m = await d.blob.text(); d.sayfa = 1; await sayfaKoy(1, m, m.trim() ? 'okundu' : 'bos'); }
       } else if (d.tur === 'resim'){
@@ -217,7 +226,8 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
         ${K.some(k => k.poz && !k.fiyat) ? `<button class="dugme ikincil tam" id="kR" style="margin-bottom:8px">Fiyatsız pozlu ${K.filter(k => k.poz && !k.fiyat).length} kaleme resmî 2026 birim fiyatını uygula</button>` : ''}
         ${K.some(k => k.fiyat && k.fiyat.resmi) ? `<p class="not"><b>${K.filter(k => k.fiyat && k.fiyat.resmi).length} kalem resmî birim fiyatla hesaplandı.</b> Bu fiyatlar senin alış fiyatın değildir; içinde %25 yüklenici kârı ve genel gider vardır, üstüne yeniden kâr eklersen çift sayılır.</p>` : ''}
         ${atlanan.length ? `<p class="not">Keşif bulunamayan sayfalar: ${atlanan.map(a => kacis(a.dosya + ' › ' + a.sayfa)).join(', ')}</p>` : ''}
-        <div class="liste">${S.map((s, i) => `<div class="is" data-kl="${i}"><div><b translate="no">${kacis(s.ad)}</b><div class="not" style="margin:2px 0 0">${s.poz ? kacis(s.poz) + ' · ' : ''}${s.miktar == null ? 'miktar yok' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${s.kaynak ? ` · <span translate="no">${kacis(s.kaynak.dosya)} › ${kacis(s.kaynak.sayfa)} › satır ${s.kaynak.satir}</span>` : ''}${K[i].pdf ? ' · <b>PDF\'den okundu: miktarı kontrol et</b>' : ''}<br>${s.durum === 'tamam' ? `<b>${tl(s.toplam)}</b> (malzeme ${tl(s.malzeme)}${s.iscilik ? ' + işçilik ' + tl(s.iscilik) : ''}) · fiyat: ${kacis((s.fiyat.kaynak || 'elle') + (s.fiyat.tarih ? ' ' + s.fiyat.tarih : ''))}` : `<b style="color:var(--kotu)">${s.durum}</b>`}</div></div></div>`).join('')}</div>`;
+        ${K.some(k => k.mahal && k.miktar == null) ? `<p class="not"><b>${K.filter(k => k.mahal && k.miktar == null).length} kalem mahal listesinden alındı: idare miktar vermemiş.</b> Kaleme dokunup miktarı çizimden gir; resmî birim fiyat pozdan uygulanabilir.</p>` : ''}
+        <div class="liste">${S.map((s, i) => `<div class="is" data-kl="${i}"><div><b translate="no">${kacis(s.ad)}</b><div class="not" style="margin:2px 0 0">${s.poz ? kacis(s.poz) + ' · ' : ''}${s.miktar == null ? 'miktar yok' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${s.kaynak ? ` · <span translate="no">${kacis(s.kaynak.dosya)} › ${kacis(s.kaynak.sayfa)} › satır ${s.kaynak.satir}</span>` : ''}${K[i].pdf ? ' · <b>PDF\'den okundu: miktarı kontrol et</b>' : ''}${K[i].katlar ? ' · bulunduğu yer: ' + kacis(K[i].katlar.join(', ')) : ''}<br>${s.durum === 'tamam' ? `<b>${tl(s.toplam)}</b> (malzeme ${tl(s.malzeme)}${s.iscilik ? ' + işçilik ' + tl(s.iscilik) : ''}) · fiyat: ${kacis((s.fiyat.kaynak || 'elle') + (s.fiyat.tarih ? ' ' + s.fiyat.tarih : ''))}` : `<b style="color:var(--kotu)">${s.durum}</b>`}</div></div></div>`).join('')}</div>`;
       ic.querySelectorAll('[data-kl]').forEach(r => r.onclick = () => fiyatPerde(K[+r.dataset.kl]));
       const kr = ic.querySelector('#kR'); if (kr) kr.onclick = async () => { kr.disabled = true; durumYaz('Birim fiyatlar yükleniyor…');
         try { const BF = await import('./bf.mjs'), V = await BF.hepsi(), M = new Map(V.map(x => [String(x.poz).replace(/\s/g, ''), x])); let n = 0, yok = 0;
