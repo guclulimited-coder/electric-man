@@ -65,6 +65,7 @@ struct AppView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+        static var eskiParlaklik: CGFloat? = nil
         let files = BundleSchemeHandler()
         let ads = AdManager()
         let store = StoreManager()
@@ -120,6 +121,12 @@ struct AppView: UIViewRepresentable {
             let root = view?.window?.rootViewController
             switch action {
             case "adtest": replyHandler(["on": ads.toggleTestPhone()], nil)
+            case "cepModu": // telsiz cep modu: ekran kilitlenmez ve kararır
+                let ac = body["ac"] as? Bool ?? false
+                if ac { if Coordinator.eskiParlaklik == nil { Coordinator.eskiParlaklik = UIScreen.main.brightness }; UIScreen.main.brightness = 0.0 }
+                else if let p = Coordinator.eskiParlaklik { UIScreen.main.brightness = p; Coordinator.eskiParlaklik = nil }
+                UIApplication.shared.isIdleTimerDisabled = ac
+                replyHandler(["ok": true], nil)
             case "telsizMikrofon": TelsizSes.shared.web = view; TelsizSes.shared.mikrofon(ac: body["ac"] as? Bool ?? false, cevap: replyHandler)
             case "telsizCal": TelsizSes.shared.cal(body["veri"] as? String ?? ""); replyHandler(["ok": true], nil)
             case "telsizTon": TelsizSes.shared.ton(body["tur"] as? String ?? ""); replyHandler(["ok": true], nil)

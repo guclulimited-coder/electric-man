@@ -200,7 +200,7 @@ note(f"version {VSTR} state={ver['attributes'].get('appStoreState')}")
 @step('version: copyright, manual release')
 def version():
     api('PATCH', f'/v1/appStoreVersions/{VER}', {'data': {'type': 'appStoreVersions', 'id': VER,
-        'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'MANUAL'}}})
+        'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
 LOC_IDS = {}

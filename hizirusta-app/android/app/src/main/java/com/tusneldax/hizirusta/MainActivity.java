@@ -66,6 +66,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private final StringBuilder magBuf = new StringBuilder();
     private int magCount;
     private boolean magOn;
+    private boolean cepModu; // telsiz cep modu: ekran açık kalır, kararır, ses tuşu bas-konuş olur
     private final Runnable magFlush = this::flushMag;
 
     // dosya seçme / fotoğraf çekme
@@ -279,6 +280,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 case "cokme": { java.io.File f = new java.io.File(getFilesDir(), "son_cokme.json"); String v = null;
                     try { if (f.exists()) { byte[] b = new byte[(int) f.length()]; try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = 0; while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; } } v = new String(b, "UTF-8"); } } catch (Exception ignored) {} // sunucu aldıktan sonra "cokmeSil" ile silinir
                     reply(proxy, rid, null, v == null ? jsonOf("var", false) : new JSONObject(v).put("var", true)); return; }
+                case "cepModu": { final boolean ac = m.optBoolean("ac"); main.post(() -> { cepAyarla(ac); reply(proxy, rid, null, jsonOf("ok", true)); }); return; }
                 case "cokmeSil": { new java.io.File(getFilesDir(), "son_cokme.json").delete(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
                     o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }
@@ -376,6 +378,27 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     /* ---------------- pusula algılayıcısı (metal ve akım bulucu) ---------------- */
+    private void cepAyarla(boolean ac) {
+        cepModu = ac;
+        try {
+            android.view.Window w = getWindow(); android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            if (ac) { w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); lp.screenBrightness = 0.01f; }
+            else { w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; }
+            w.setAttributes(lp);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (cepModu && web != null && (k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || k == android.view.KeyEvent.KEYCODE_VOLUME_UP)) {
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) web.evaluateJavascript("window.__telsizTus&&window.__telsizTus(true)", null);
+            else if (e.getAction() == android.view.KeyEvent.ACTION_UP) web.evaluateJavascript("window.__telsizTus&&window.__telsizTus(false)", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     private boolean startMag() {
         if (magOn) return true;
         Sensor s = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
@@ -410,7 +433,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         main.postDelayed(magFlush, 60);
     }
 
-    @Override protected void onPause() { stopMag(); super.onPause(); }
+    @Override protected void onPause() { stopMag(); if (cepModu) cepAyarla(false); super.onPause(); }
 
     @Override
     public void onBackPressed() {
