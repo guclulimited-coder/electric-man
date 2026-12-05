@@ -1,0 +1,14 @@
+name: Ölçüm ülke dökümü (yalnız okuma)
+on: push
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
+          BR_FUNNEL_KEY: ${{ secrets.BR_FUNNEL_KEY }}
+        run: |
+          python3 -m pip -q install 'cryptography==44.0.0'
+          python3 scripts/olcum_ulke.py
