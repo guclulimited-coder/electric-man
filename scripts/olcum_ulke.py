@@ -13,11 +13,16 @@ def dok(ad,data):
             for k,n in d.get('countries',{}).items(): t['u'][k or '?']+=n
             for k,n in d.get('versions',{}).items(): t['v'][k]+=n
             for p,st in d.get('byPlatform',{}).items(): t['p'][p]+=st.get('app_open',0)
+            for u,st in d.get('byCountry',{}).items():
+                for k,n in st.items(): t['d']['ulke:'+u][k]+=n
             for st,dd in d.get('details',{}).items():
                 for k,n in dd.items(): t['d'][st][k]+=n
     print('==',ad,'gün aralığı',gun[:1],gun[-1:],len(gun),'gün')
     for oyun,t in T.items():
         print('OYUN',oyun); print(' aşamalar',dict(t['s'])); print(' yeni kurulum',dict(t['y'])); print(' ülke (açılış)',t['u'].most_common(25)); print(' platform',dict(t['p'])); print(' sürüm',t['v'].most_common(8))
+        for u in [x for x,_ in t['u'].most_common(12)]:
+            c=t['d'].get('ulke:'+u)
+            if c: print('  ÜLKE',u,{k:c[k] for k in ('app_open','level_start','level_done','level_fail','d1_return','d7_return') if c.get(k)})
         for st in ('level_start','level_done','level_fail','boot_error','stall'):
             if t['d'].get(st): print('  ',st,sorted(t['d'][st].items(),key=lambda x:(len(x[0]),x[0]))[:14])
 try:
