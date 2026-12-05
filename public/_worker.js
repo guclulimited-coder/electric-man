@@ -295,10 +295,11 @@ export async function funnelStats(db, url, now = Date.now()){
   const counts = await db.prepare('SELECT day,game,stage,detail,platform,version,country,cohort,n FROM em_funnel WHERE day>=? ORDER BY day').bind(from).all();
   const times = await db.prepare('SELECT day,game,metric,platform,cohort,bucket,n FROM em_funnel_timing WHERE day>=?').bind(from).all();
   const out = {}, add = (o, k, n) => { o[k] = (o[k] || 0) + n; };
-  const at = (day, g) => ((out[day] ??= {})[g] ??= {stages: {}, newInstalls: {}, byPlatform: {}, details: {}, countries: {}, versions: {}, timing: {}});
+  const at = (day, g) => ((out[day] ??= {})[g] ??= {stages: {}, newInstalls: {}, byPlatform: {}, details: {}, countries: {}, byCountry: {}, versions: {}, timing: {}});
   for (const r of counts.results || []){
     const d = at(r.day, r.game), n = Number(r.n);
     add(d.stages, r.stage, n); add(d.byPlatform[r.platform] ??= {}, r.stage, n);
+    add(d.byCountry[r.country || '?'] ??= {}, r.stage, n); // 5 Aralık 2026: ülke bazında bütün aşamalar (reklamın hangi ülkede işe yaradığını görmek için)
     if (r.cohort === 'new') add(d.newInstalls, r.stage, n);
     if (r.detail) add(d.details[r.stage] ??= {}, r.detail, n);
     if (r.stage === 'app_open'){ add(d.countries, r.country, n); add(d.versions, r.platform + ' ' + r.version, n); }
