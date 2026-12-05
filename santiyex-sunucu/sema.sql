@@ -81,6 +81,8 @@ INSERT OR IGNORE INTO promosyon (kod, gun, sinir, aciklama, zaman) VALUES ('TUSN
 -- Takip: açık uygulamalar (cihaz başına son durum) ve hata/çökme kayıtları
 CREATE TABLE IF NOT EXISTS izle_oturum (cihaz TEXT PRIMARY KEY, hesap TEXT DEFAULT '', platform TEXT DEFAULT '', surum TEXT DEFAULT '', model TEXT DEFAULT '', dil TEXT DEFAULT '', paket TEXT DEFAULT '', ekran TEXT DEFAULT '', ilk INTEGER NOT NULL, son INTEGER NOT NULL, acilis INTEGER DEFAULT 1);
 CREATE INDEX IF NOT EXISTS izle_oturum_son ON izle_oturum(son);
+-- 5 Aralık 2026: cihazın bağlandığı ülke (iki harfli kod). Reklamın hangi ülkede işe yaradığını görmek için; ayrı tablo ki eski kurulumda sütun ekleme gerekmesin.
+CREATE TABLE IF NOT EXISTS izle_ulke (cihaz TEXT PRIMARY KEY, ulke TEXT NOT NULL, zaman INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS izle_hata (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, cihaz TEXT DEFAULT '', platform TEXT DEFAULT '', surum TEXT DEFAULT '', tur TEXT NOT NULL, mesaj TEXT NOT NULL, yigin TEXT DEFAULT '', ekran TEXT DEFAULT '');
 CREATE INDEX IF NOT EXISTS izle_hata_zaman ON izle_hata(zaman);
 

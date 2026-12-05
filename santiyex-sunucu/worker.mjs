@@ -114,6 +114,9 @@ export default {
         if (!govde.yalnizHata) adim.push(env.DB.prepare(`INSERT INTO izle_oturum (cihaz, hesap, platform, surum, model, dil, paket, ekran, ilk, son, acilis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
           ON CONFLICT(cihaz) DO UPDATE SET hesap = excluded.hesap, platform = excluded.platform, surum = excluded.surum, model = excluded.model, dil = excluded.dil, paket = excluded.paket, ekran = excluded.ekran, son = excluded.son, acilis = acilis + ?`)
           .bind(c, metin(govde.hesap, 20), P('platform'), P('surum'), P('model'), metin(govde.dil, 5), P('paket'), P('ekran'), t, t, govde.acilis ? 1 : 0));
+        // ülke: Cloudflare'in bağlantıdan bulduğu iki harfli kod (kişisel veri değil); yalnız sayım için tutulur
+        const ulke = String((req.cf && req.cf.country) || req.headers.get('CF-IPCountry') || '').toUpperCase();
+        if (!govde.yalnizHata && /^[A-Z]{2}$/.test(ulke)) adim.push(env.DB.prepare('INSERT INTO izle_ulke (cihaz, ulke, zaman) VALUES (?, ?, ?) ON CONFLICT(cihaz) DO UPDATE SET ulke = excluded.ulke, zaman = excluded.zaman').bind(c, ulke, t));
         for (const h of (Array.isArray(govde.hatalar) ? govde.hatalar : []).slice(0, 10))
           adim.push(env.DB.prepare('INSERT INTO izle_hata (zaman, cihaz, platform, surum, tur, mesaj, yigin, ekran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             .bind(+h.zaman && Math.abs(+h.zaman - t) < 30 * 864e5 ? +h.zaman : t, c, P('platform'), P('surum'), metin(h.tur, 12) || 'js', metin(h.mesaj, 400) || '?', metin(h.yigin, 3000), metin(h.ekran || govde.ekran, 60)));
