@@ -13,4 +13,4 @@ jobs:
           npx wrangler d1 execute santiyex --remote --json --command "$Q" 2>&1 | grep -E '"(hesap|cihaz|son15dk|son24s|son7g|vip|yeni24s)"'
           npx wrangler d1 execute santiyex --remote --json --command "SELECT platform, paket, COUNT(*) n FROM izle_oturum WHERE son > (strftime('%s','now')-7*86400)*1000 GROUP BY platform, paket" 2>&1 | grep -E '"(platform|paket|n)"' | paste - - -
           npx wrangler d1 execute santiyex --remote --json --command "SELECT platform, COUNT(*) n, SUM(CASE WHEN ilk > (strftime('%s','now')-86400)*1000 THEN 1 ELSE 0 END) yeni24, SUM(CASE WHEN ilk > (strftime('%s','now')-2*86400)*1000 THEN 1 ELSE 0 END) yeni48 FROM izle_oturum GROUP BY platform" 2>&1 | grep -E '"(platform|n|yeni24|yeni48)"' | paste - - - -
-          echo "calisma 4 Aralik aksam"
+          echo "calisma 5 Aralik aksam"
