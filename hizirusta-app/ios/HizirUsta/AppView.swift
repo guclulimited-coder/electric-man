@@ -4,6 +4,7 @@ import WebKit
 import CoreMotion
 import CoreLocation
 import UserNotifications
+import VisionKit
 
 /// Uygulama sayfaları (www/) huapp://app/ altında sunulur; ES modülleri internet sürümündeki gibi çalışır.
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
@@ -154,6 +155,7 @@ struct AppView: UIViewRepresentable {
                 replyHandler(["surum": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") + " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")",
                               "model": model, "sistem": "iOS " + UIDevice.current.systemVersion], nil)
             case "cokme": replyHandler(["var": false], nil)
+            case "belgeTara": BelgeTara.shared.baslat(root, replyHandler)
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")
@@ -249,5 +251,33 @@ enum Hatirlatma {
                 }
             }
         }
+    }
+}
+
+/// Belge tarama (Apple belge tarayıcısı, 5 Aralık 2026): kâğıdı canlı bulur, köşeleri düzeltir, art arda sayfa çeker.
+/// Taranan sayfalar geçici "gelen" klasörüne JPEG olarak yazılır; sayfa huapp://app/gelen/… adresinden okur.
+final class BelgeTara: NSObject, VNDocumentCameraViewControllerDelegate {
+    static let shared = BelgeTara()
+    private var cevap: ((Any?, String?) -> Void)?
+    func baslat(_ root: UIViewController?, _ reply: @escaping (Any?, String?) -> Void) {
+        guard VNDocumentCameraViewController.isSupported, let root = root, cevap == nil else { reply(nil, "YOK"); return }
+        cevap = reply
+        let v = VNDocumentCameraViewController(); v.delegate = self
+        (root.presentedViewController ?? root).present(v, animated: true)
+    }
+    private func bitir(_ c: UIViewController, _ veri: Any?, _ hata: String?) { let k = cevap; cevap = nil; c.dismiss(animated: true) { k?(veri, hata) } }
+    func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { bitir(c, ["sayfalar": [String]()], nil) }
+    func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { bitir(c, nil, "HATA") }
+    func documentCameraViewController(_ c: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        let fm = FileManager.default, dir = BundleSchemeHandler.gelenDizin
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        for eski in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where eski.lastPathComponent.hasPrefix("tara-") { try? fm.removeItem(at: eski) }
+        let z = Int(Date().timeIntervalSince1970 * 1000); var L: [String] = []
+        for i in 0..<scan.pageCount {
+            guard let d = scan.imageOfPage(at: i).jpegData(compressionQuality: 0.9) else { continue }
+            let ad = "tara-\(z)-\(i).jpg"
+            if (try? d.write(to: dir.appendingPathComponent(ad))) != nil { L.append("/gelen/" + ad) }
+        }
+        bitir(c, ["sayfalar": L], nil)
     }
 }

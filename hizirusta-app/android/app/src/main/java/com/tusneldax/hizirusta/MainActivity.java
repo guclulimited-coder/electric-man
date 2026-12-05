@@ -67,6 +67,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private int magCount;
     private boolean magOn;
     private androidx.activity.result.ActivityResultLauncher<Intent> ihaleLauncher; private EMReply ihaleBekleyen;
+    private androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest> taraLauncher; private EMReply taraBekleyen;
     private interface EMReply { void cevap(String err, JSONObject data); }
     private boolean cepModu; // telsiz cep modu: ekran açık kalır, kararır, ses tuşu bas-konuş olur
     private final Runnable magFlush = this::flushMag;
@@ -92,6 +93,26 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         micLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = micBekleyen; micBekleyen = null; if (k != null) k.run(); });
         konumLauncher = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { Runnable k = konumBekleyen; konumBekleyen = null; if (k != null) k.run(); });
+        // Belge tarama (Google belge tarayıcısı): taranan sayfalar önbellekteki "gelen" klasörüne kopyalanır, sayfa /gelen/ adresinden okur
+        taraLauncher = registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), r -> {
+            EMReply k = taraBekleyen; taraBekleyen = null; if (k == null) return;
+            try {
+                org.json.JSONArray L = new org.json.JSONArray();
+                com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult s = r.getResultCode() == RESULT_OK ? com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(r.getData()) : null;
+                if (s != null && s.getPages() != null) {
+                    File dir = new File(getCacheDir(), "gelen"); dir.mkdirs();
+                    File[] eski = dir.listFiles(); if (eski != null) for (File o : eski) if (o.getName().startsWith("tara-")) o.delete();
+                    long z = System.currentTimeMillis(); int n = 0;
+                    for (com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Page p : s.getPages()) {
+                        File hedef = new File(dir, "tara-" + z + "-" + (n++) + ".jpg");
+                        try (java.io.InputStream in = getContentResolver().openInputStream(p.getImageUri()); java.io.OutputStream out = new java.io.FileOutputStream(hedef)) {
+                            if (in == null) continue; byte[] b = new byte[65536]; int c; while ((c = in.read(b)) > 0) out.write(b, 0, c); }
+                        L.put("/gelen/" + Uri.encode(hedef.getName()));
+                    }
+                }
+                k.cevap(null, new JSONObject().put("sayfalar", L));
+            } catch (Exception e) { k.cevap("HATA", null); }
+        });
         ihaleLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
             EMReply k = ihaleBekleyen; ihaleBekleyen = null; if (k == null) return;
             org.json.JSONArray L = new org.json.JSONArray();
@@ -292,6 +313,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 case "cepModu": { final boolean ac = m.optBoolean("ac"); main.post(() -> { cepAyarla(ac); reply(proxy, rid, null, jsonOf("ok", true)); }); return; }
                 case "ihaleTarayici": { final String u = m.optString("url"), ara = m.optString("ara"); if (!u.startsWith("https://")) { reply(proxy, rid, "GECERSIZ", null); return; }
                     main.post(() -> { ihaleBekleyen = (err, data) -> reply(proxy, rid, err, data); ihaleLauncher.launch(new Intent(this, IhaleTarayici.class).putExtra("url", u).putExtra("ara", ara)); }); return; }
+                case "belgeTara": { final int sinir = Math.max(1, Math.min(50, m.optInt("sinir", 30)));
+                    main.post(() -> { try {
+                        com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions o = new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
+                            .setGalleryImportAllowed(true).setPageLimit(sinir)
+                            .setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                            .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build();
+                        com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(o).getStartScanIntent(this)
+                            .addOnSuccessListener(is -> { try { taraBekleyen = (err, data) -> reply(proxy, rid, err, data); taraLauncher.launch(new androidx.activity.result.IntentSenderRequest.Builder(is).build()); } catch (Exception e) { taraBekleyen = null; reply(proxy, rid, "YOK", null); } })
+                            .addOnFailureListener(e -> reply(proxy, rid, "YOK", null)); // Google Play hizmetleri yok ya da telefon desteklemiyor: sayfa kendi yöntemine döner
+                    } catch (Throwable e) { reply(proxy, rid, "YOK", null); } }); return; }
                 case "cokmeSil": { new java.io.File(getFilesDir(), "son_cokme.json").delete(); reply(proxy, rid, null, jsonOf("ok", true)); return; }
                 case "uygulama": { JSONObject o = new JSONObject(); try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("surum", pi.versionName).put("kod", pi.versionCode); } catch (Exception ignored) {}
                     o.put("model", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).put("sistem", "Android " + android.os.Build.VERSION.RELEASE); reply(proxy, rid, null, o); return; }

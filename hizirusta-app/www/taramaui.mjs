@@ -70,6 +70,29 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     kuyruk = kuyruk.then(async () => { for (const f of L) await kirp({dosya: f, hedef, seri: e.target === kameraG && !hedef}); }).catch(er => { console.warn(er); toast('Fotoğraf işlenemedi'); }).then(() => ciz()); };
   kameraG.onchange = al; galeriG.onchange = al;
 
+  // Telefonun kendi belge tarayıcısı (Android: Google, iPhone: Apple): kâğıdı canlı görüntüde bulur, kendisi çeker, köşeleri düzeltir, art arda sayfa alır.
+  // Sayfalar düzeltilmiş gelir; kenar ayarlama ekranı açılmadan taslağın sonuna eklenir. Tarayıcı yoksa (Google hizmeti olmayan telefon, bilgisayar) eski yol kullanılır.
+  const yerelVar = () => !!(window.EMNative && window.EMNative.call) && !depo.al('taramaYerelYok', false);
+  let taraniyor = false;
+  async function yerelTara(){
+    if (taraniyor) return; taraniyor = true;
+    try {
+      let r; try { r = await window.EMNative.call({action: 'belgeTara', sinir: 30}); }
+      catch(e){ depo.koy('taramaYerelYok', true); toast('Bu telefonda hazır belge tarayıcı yok; kamera ile çekiliyor'); await ciz(); return; }
+      const L = (r && r.sayfalar) || []; if (!L.length) return;
+      toast(`${L.length} sayfa ekleniyor…`); let eklenen = 0;
+      for (const u of L){
+        try { const c0 = await fetch(u); if (!c0.ok) throw 0; const im = await resim(await c0.blob());
+          const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
+          const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
+          if (!s.ham) throw 0; await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); eklenen++; c.width = c.height = 0;
+        } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } }
+      }
+      if (eklenen < L.length) toast(`${L.length - eklenen} sayfa eklenemedi`);
+      Reklam && Reklam.islem && Reklam.islem();
+    } finally { taraniyor = false; await ciz(); }
+  }
+
   async function kucukYap(s){ const c = await sayfaIsle(s, 320); s.kucuk = c.toDataURL('image/jpeg', .7); }
   async function sayfaKaydet(s){ await VT.koy('sayfa', s); S.set(s.id, s); }
 
@@ -83,7 +106,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       if (sayfa) kose = sayfa.kose.map(q => q.slice());
       else { const kk = 320 / Math.max(W, Hh), w = Math.round(W * kk), h = Math.round(Hh * kk), kc = tuval(w, h), kx = kc.getContext('2d'); kx.filter = 'blur(2px)'; kx.drawImage(c, 0, 0, w, h);
         const d = kx.getImageData(0, 0, w, h).data, gri = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) gri[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
-        const bul = T.kenarBul(gri, w, h); bulundu = bul.bulundu; kose = bul.koseler.map(([x, y]) => [x / kk, y / kk]); }
+        const bul = T.kagitBul(gri, w, h); bulundu = bul.bulundu; kose = bul.koseler.map(([x, y]) => [x / kk, y / kk]); }
       const net = sayfa ? null : netlik(c), bulanik = net !== null && net < 18;
       perde(`<h2>Kenarları ayarla</h2><p class="alt-baslik">${bulundu ? 'Kâğıt bulundu. Gerekirse turuncu noktaları sürükle.' : 'Kâğıt bulunamadı; turuncu noktaları köşelere sürükle.'}</p>
         ${bulanik ? '<p class="not" style="background:#fff3df;border-radius:10px;padding:8px 10px;margin:0 0 8px">⚠ Fotoğraf bulanık görünüyor. Yazılar okunmuyorsa Vazgeç deyip yeniden çek.</p>' : ''}
@@ -212,8 +235,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     if (arayaYer !== null && M.sira.length){ /* araya eklenen sayfa sona düştüyse yerine al */ const son = M.sira[M.sira.length - 1], s = S.get(son); if (s && Date.now() - (s.zaman || 0) < 60000 && arayaYer < M.sira.length - 1){ M.sira.pop(); M.sira.splice(arayaYer, 0, son); metaYaz(); } arayaYer = null; }
     let arsiv = []; try { arsiv = (await VT.hepsi('arsiv')).sort((a, b) => b.zaman - a.zaman); } catch(e){}
     const N = M.sira.length, G = belgelereBol(M.sira, M.cikti, M.bol), grupNo = id => G.findIndex(g => g.includes(id)) + 1;
-    ekran.querySelector('#trmKok').innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">Arka arkaya çek; kenarlar otomatik bulunur, sayfa düzeltilir. Tarama telefonda saklanır, uygulama kapansa da kaybolmaz. İnternet gerekmez.</p>
-      <div class="satir"><button class="dugme" id="trCek">📷 Seri çekim</button><button class="dugme ikincil" id="trGal">Galeriden seç</button></div>
+    ekran.querySelector('#trmKok').innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">${yerelVar() ? 'Kamerayı kâğıda tut: belge kendiliğinden bulunur, çekilir ve düzeltilir. Art arda istediğin kadar sayfa çek; hepsi aynı belgeye eklenir.' : 'Arka arkaya çek; kenarlar otomatik bulunur, sayfa düzeltilir.'} Tarama telefonda saklanır, uygulama kapansa da kaybolmaz.</p>
+      <div class="satir"><button class="dugme" id="trCek">${yerelVar() ? (N ? '📄 Sayfa ekle (tara)' : '📄 Belge tara') : '📷 Seri çekim'}</button><button class="dugme ikincil" id="trGal">${N ? 'Galeriden ekle' : 'Galeriden seç'}</button></div>
       <label>Yeni sayfaların görünümü</label><select id="trF">${Object.entries(FILTRE).map(([k, a]) => `<option value="${k}" ${k === M.filtre ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
     <div class="kart"><h2>Sayfalar (${N})</h2>${N ? `<p class="not" style="margin:0 0 4px">Sayfaya dokun: sırala, döndür, yeniden kırp, tekrar çek, sil.</p><div class="sayfalar">${M.sira.map((id, i) => { const s = S.get(id); return `<figure data-sy="${id}" style="cursor:pointer"><img src="${s.kucuk || ''}" alt=""><figcaption>${i + 1}${M.cikti === 'grup' && G.length > 1 ? ' · B' + grupNo(id) : ''}${s.bulanik ? ' ⚠' : ''}</figcaption></figure>`; }).join('')}</div>
       <label>Dosya adı</label><input id="trAd" value="${kacis(M.ad || varsayilanAd())}">
@@ -223,7 +246,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       <div class="yanyana"><button class="dugme" id="trPdf">PDF oluştur</button><button class="dugme ikincil" id="trSil">Taslağı temizle</button></div>` : '<div class="bos">Henüz sayfa yok.</div>'}</div>
     <div class="kart"><h2>Taramalarım (${arsiv.length})</h2>${arsiv.length ? arsiv.slice(0, 60).map((a, i) => `<button class="secim" data-ar="${i}" style="width:100%;text-align:left;padding:10px;margin-bottom:6px"><b>${kacis(a.ad)}</b><span class="not" style="display:block;margin:2px 0 0">${new Date(a.zaman).toLocaleDateString('tr-TR')} · ${a.sayfa} sayfa · ${BOYUT(a.boyut)}${a.santiyeAd ? ' · ' + kacis(a.santiyeAd) : ''}</span></button>`).join('') : '<div class="bos">Oluşturduğun belgeler burada saklanır.</div>'}</div>`;
     const $ = s => ekran.querySelector(s);
-    $('#trCek').onclick = () => kameraG.click(); $('#trGal').onclick = () => galeriG.click();
+    $('#trCek').onclick = () => yerelVar() ? yerelTara() : kameraG.click(); $('#trGal').onclick = () => galeriG.click();
     $('#trF').onchange = e => { M.filtre = e.target.value; depo.koy('taramaFiltre', M.filtre); metaYaz(); };
     ekran.querySelectorAll('[data-sy]').forEach(f => f.onclick = () => sayfaMenu(f.dataset.sy));
     ekran.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => arsivMenu(arsiv[+b.dataset.ar]));
