@@ -2,7 +2,7 @@
 // Bu sürüm: dosya dökümü, bütün sayfaların okunması (sayfa sayfa durum), hazır keşif cetvelinden kalemler, firma fiyatlarıyla maliyet, Excel çıktısı.
 // Bu sürümde YOK: çizimden metraj (çizimler listelenir, "incelenmedi" diye işaretlenir) ve keşifteki miktarın çizime göre denetimi.
 // Her adım telefonda kaydedilir: uygulama kapanırsa iş kaybolmaz, okunan sayfalar yeniden okunmaz.
-import {hesapla, kesifTablo, kesifMetin, mahalTablo, birimNorm, sayiOku} from './ihale-hesap.mjs';
+import {hesapla, kesifTablo, kesifMetin, mahalTablo, fiyatTablo, birimNorm, sayiOku} from './ihale-hesap.mjs';
 
 const VT_AD = 'santiyex-ihale';
 let _vt = null;
@@ -145,13 +145,18 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
   // Firma fiyat defteri: kullanıcının kendi fiyatları; kalem adına ve birimine göre hatırlanır.
   const anahtar = (ad, birim) => String(ad).toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim().slice(0, 140) + '|' + birimNorm(birim);
   const defter = () => depo.al('firmaFiyat', {});
+  // defterde fiyat önce kalem adına, yoksa poz numarasına göre aranır
+  const pozAnahtar = poz => 'poz:' + String(poz || '').replace(/\s/g, '').toLocaleLowerCase('tr');
+  function defterUygula(L){ const D = defter(); let n = 0;
+    for (const k of L) if (!k.fiyat){ const f = D[anahtar(k.ad, k.birim)] || (k.poz && D[pozAnahtar(k.poz)]); if (f){ k.fiyat = {...f}; n++; } }
+    return n; }
   function kalemleriKur(is, dosyalar){
     const eski = new Map((is.kalemler || []).map(k => [k.kaynak ? k.kaynak.dosya + '|' + k.kaynak.sayfa + '|' + k.kaynak.satir : k.id, k]));
     const L = [];
     for (const d of dosyalar) for (const k of (d.tablo && d.tablo.kalemler) || []){ const a = k.kaynak.dosya + '|' + k.kaynak.sayfa + '|' + k.kaynak.satir, e = eski.get(a);
       L.push(e ? {...k, id: e.id, fiyat: e.fiyat, fire: e.fire, miktar: e.elle ? e.miktar : k.miktar, elle: e.elle} : {...k, id: kimlik(), fire: 0}); }
     for (const k of is.kalemler || []) if (k.elleEklendi) L.push(k);
-    const D = defter(); for (const k of L) if (!k.fiyat){ const f = D[anahtar(k.ad, k.birim)]; if (f) k.fiyat = {...f}; }
+    defterUygula(L);
     is.kalemler = L; return L;
   }
 
@@ -223,12 +228,26 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
       const K = is.kalemler || [], S = hesapla(K, is.ayar).satirlar, atlanan = D.flatMap(d => ((d.tablo && d.tablo.atlanan) || []).map(a => ({...a, dosya: d.ad})));
       const excelVar = D.some(d => d.tur === 'excel');
       ic.innerHTML = `${!K.length ? `<p class="not">${excelVar ? 'Yüklenen Excel dosyalarında keşif cetveli bulunamadı (işin cinsi ve miktar sütunları olan bir tablo aranır).' : 'Keşif cetveli için ihale dosyasındaki Excel keşfi/teklif cetvelini ekle.'} Taranmış (resim) PDF keşiften kalem çıkarılamaz.</p>` : `<p class="not">${K.length} kalem · ${S.filter(x => x.durum === 'tamam').length} hesaplandı · <b>${S.filter(x => x.durum === 'fiyat bekleniyor').length} fiyat bekliyor</b>${S.some(x => x.durum === 'miktar yok') ? ` · <b>${S.filter(x => x.durum === 'miktar yok').length} kalemde miktar yok</b>` : ''}${S.some(x => x.durum === 'birim uyuşmuyor') ? ` · <b>${S.filter(x => x.durum === 'birim uyuşmuyor').length} kalemde birim uyuşmuyor</b>` : ''}</p>`}
+        <button class="dugme ikincil tam" id="kD" style="margin-bottom:8px">📒 Firma fiyat listesini Excel'den al${Object.keys(defter()).length ? ` (defterde ${Object.keys(defter()).length} fiyat)` : ''}</button>
         ${K.some(k => k.poz && !k.fiyat) ? `<button class="dugme ikincil tam" id="kR" style="margin-bottom:8px">Fiyatsız pozlu ${K.filter(k => k.poz && !k.fiyat).length} kaleme resmî 2026 birim fiyatını uygula</button>` : ''}
         ${K.some(k => k.fiyat && k.fiyat.resmi) ? `<p class="not"><b>${K.filter(k => k.fiyat && k.fiyat.resmi).length} kalem resmî birim fiyatla hesaplandı.</b> Bu fiyatlar senin alış fiyatın değildir; içinde %25 yüklenici kârı ve genel gider vardır, üstüne yeniden kâr eklersen çift sayılır.</p>` : ''}
         ${atlanan.length ? `<p class="not">Keşif bulunamayan sayfalar: ${atlanan.map(a => kacis(a.dosya + ' › ' + a.sayfa)).join(', ')}</p>` : ''}
         ${K.some(k => k.mahal && k.miktar == null) ? `<p class="not"><b>${K.filter(k => k.mahal && k.miktar == null).length} kalem mahal listesinden alındı: idare miktar vermemiş.</b> Kaleme dokunup miktarı çizimden gir; resmî birim fiyat pozdan uygulanabilir.</p>` : ''}
         <div class="liste">${S.map((s, i) => `<div class="is" data-kl="${i}"><div><b translate="no">${kacis(s.ad)}</b><div class="not" style="margin:2px 0 0">${s.poz ? kacis(s.poz) + ' · ' : ''}${s.miktar == null ? 'miktar yok' : sayi(s.miktar) + ' ' + kacis(s.birim || '')}${s.kaynak ? ` · <span translate="no">${kacis(s.kaynak.dosya)} › ${kacis(s.kaynak.sayfa)} › satır ${s.kaynak.satir}</span>` : ''}${K[i].pdf ? ' · <b>PDF\'den okundu: miktarı kontrol et</b>' : ''}${K[i].katlar ? ' · bulunduğu yer: ' + kacis(K[i].katlar.join(', ')) : ''}<br>${s.durum === 'tamam' ? `<b>${tl(s.toplam)}</b> (malzeme ${tl(s.malzeme)}${s.iscilik ? ' + işçilik ' + tl(s.iscilik) : ''}) · fiyat: ${kacis((s.fiyat.kaynak || 'elle') + (s.fiyat.tarih ? ' ' + s.fiyat.tarih : ''))}` : `<b style="color:var(--kotu)">${s.durum}</b>`}</div></div></div>`).join('')}</div>`;
       ic.querySelectorAll('[data-kl]').forEach(r => r.onclick = () => fiyatPerde(K[+r.dataset.kl]));
+      const kd = ic.querySelector('#kD'); if (kd) kd.onclick = () => { const g = document.createElement('input'); g.type = 'file'; g.accept = '.xlsx,.xls,.xlsm,.ods,.csv';
+        g.onchange = async () => { const f = g.files[0]; if (!f) return; durumYaz('Fiyat listesi okunuyor…');
+          try { const X = await import('./vendor/xlsx/xlsx.mjs'), wb = X.read(new Uint8Array(await f.arrayBuffer()), {type: 'array', codepage: 65001});
+            const r = fiyatTablo(wb.SheetNames.map(n => ({ad: n, r: X.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ''})})), f.name);
+            if (!r.fiyatlar.length){ durumYaz(''); return toast('Bu dosyada fiyat bulunamadı: tanım ve fiyat sütunu olmalı'); }
+            const D2 = defter(), tarih = new Date().toISOString().slice(0, 10);
+            for (const x of r.fiyatlar){ const kayit = {malzeme: x.malzeme, iscilik: x.iscilik, montajli: x.montajli, birim: x.birim, tarih, kaynak: 'Firma fiyat listesi: ' + f.name};
+              D2[anahtar(x.ad, x.birim)] = kayit; if (x.poz) D2[pozAnahtar(x.poz)] = kayit; }
+            if (!depo.koy('firmaFiyat', D2)){ durumYaz(''); return toast('Fiyat defteri kaydedilemedi: telefonda yer açın'); }
+            const n = defterUygula(K); await isKaydet(); toast(`${r.fiyatlar.length} fiyat deftere alındı, ${n} kaleme uygulandı`); }
+          catch(e){ toast('Dosya açılamadı'); }
+          durumYaz(''); ciz(); };
+        g.click(); };
       const kr = ic.querySelector('#kR'); if (kr) kr.onclick = async () => { kr.disabled = true; durumYaz('Birim fiyatlar yükleniyor…');
         try { const BF = await import('./bf.mjs'), V = await BF.hepsi(), M = new Map(V.map(x => [String(x.poz).replace(/\s/g, ''), x])); let n = 0, yok = 0;
           for (const k of K){ if (!k.poz || k.fiyat) continue; const x = M.get(String(k.poz).replace(/\s/g, '')); if (!x || !(x.fiyat > 0)){ yok++; continue; }

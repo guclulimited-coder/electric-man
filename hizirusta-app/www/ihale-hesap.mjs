@@ -71,7 +71,7 @@ export function hesapla(kalemler, ayar = {}){
 const BASLIK = {
   ad: /(i[şs]in (cinsi|ad[ıi]|tan[ıi]m[ıi])|i[şs] kalemi(nin)? (ad[ıi]|tan[ıi]m[ıi])|tan[ıi]m|a[çc][ıi]klama|malzeme(nin)? (ad[ıi]|cinsi)|cinsi|kalem ad[ıi]|imalat[ıi]n cinsi|yap[ıi]lan i[şs])/,
   birim: /^(birim|birimi|[öo]l[çc][üu] birimi|br)\.?$/,
-  miktar: /^(miktar|miktar[ıi]|adet|metraj|ke[şs]if miktar[ıi]|toplam miktar|mikt)\.?$/
+  miktar: /^(miktar|miktar[ıi]|adet|metraj|ke[şs]if miktar[ıi]|toplam miktar|mikt)\.?$|^miktar[ıi]? ?\(/
 };
 const hucre = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 const kucuk = v => hucre(v).toLocaleLowerCase('tr');
@@ -174,4 +174,35 @@ export function mahalTablo(t, dosya = ''){
     kalemler.push(k);
   });
   return {kalemler, atlanan: kalemler.length ? [] : [{sayfa: 'mahal listesi', neden: 'kalem satırı bulunamadı'}]};
+}
+
+/**
+ * Firma fiyat listesi (Excel): tanım + fiyat sütunları olan tablodan fiyatları çıkarır.
+ * Fiyat sütunları: "Malzeme" ve "İşçilik" ayrı ayrı, ya da tek "Birim fiyat" (o zaman montaj dahil sayılır).
+ * Aynı sayfada hem resmî hem firma fiyatı varsa firma fiyatı alınır.
+ * Döner: {fiyatlar: [{ad, poz, birim, malzeme, iscilik, montajli, kaynak}], atlanan: [{sayfa, neden}]}
+ */
+export function fiyatTablo(sayfalar, dosya = ''){
+  const fiyatlar = [], atlanan = [];
+  for (const sf of sayfalar || []){
+    const R = sf.r || []; let bas = -1, sut = null;
+    for (let i = 0; i < Math.min(R.length, 60) && bas < 0; i++){
+      const h = (R[i] || []).map(kucuk), bul = rx => h.findIndex(x => x && rx.test(x));
+      const ad = bul(BASLIK.ad); if (ad < 0) continue;
+      const mal = bul(/^malzeme( birim)? ?(fiyat[ıi]?|bedeli?)?( ?\(.*\))?$/), isc = bul(/^i[şs][çc]ilik/);
+      let tek = bul(/firma.*fiyat/); if (tek < 0) tek = h.findIndex(x => x && /(birim )?fiyat/.test(x) && !/resm[iî]|tutar|toplam/.test(x));
+      if (mal < 0 && isc < 0 && tek < 0) continue;
+      bas = i; sut = {ad, mal, isc, tek: mal >= 0 || isc >= 0 ? -1 : tek, birim: bul(BASLIK.birim), poz: h.findIndex(x => x && /^poz/.test(x) && x.length < 25)};
+    }
+    if (bas < 0){ if (R.some(r => (r || []).some(x => hucre(x)))) atlanan.push({sayfa: sf.ad, neden: 'Tanım ve fiyat sütunları olan başlık bulunamadı'}); continue; }
+    for (let i = bas + 1; i < R.length; i++){
+      const r = R[i] || [], ad = hucre(r[sut.ad]); if (!ad || /^(toplam|genel toplam|ara toplam|kdv)\b/i.test(ad)) continue;
+      const oku = j => { if (j < 0) return null; const v = sayiOku(r[j]); return Number.isFinite(v) && v > 0 ? v : null; };
+      const mal = oku(sut.mal), isc = oku(sut.isc), tek = oku(sut.tek);
+      if (mal == null && isc == null && tek == null) continue;
+      fiyatlar.push({ad, poz: sut.poz >= 0 ? hucre(r[sut.poz]) : '', birim: birimNorm(sut.birim >= 0 ? hucre(r[sut.birim]) : ''),
+        malzeme: tek != null ? tek : mal, iscilik: tek != null ? null : isc, montajli: tek != null, kaynak: {dosya, sayfa: sf.ad, satir: i + 1}});
+    }
+  }
+  return {fiyatlar, atlanan};
 }

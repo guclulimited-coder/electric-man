@@ -95,3 +95,18 @@ test('PDF keşif: açıklaması birkaç satıra bölünmüş, miktarı ayrı sat
     ['Konut radye temel (C30/37 beton, donatı, kenar kalıbı)', 'm2', 7274]]);
   assert.equal(r.kalemler[0].kaynak.sayfa, 'sayfa 3');
 });
+
+test('firma fiyat listesi: malzeme ve işçilik ayrı, ya da tek birim fiyat; resmî fiyat yerine firma fiyatı alınır', async () => {
+  const {fiyatTablo, kesifTablo} = await import('../www/ihale-hesap.mjs');
+  const a = fiyatTablo([{ad: 'Fiyat', r: [['Firma fiyat listesi'], ['Poz No', 'Malzemenin Adı', 'Birim', 'Malzeme', 'İşçilik'], ['35.140.2508', 'NHXMH 3x2,5 kablo', 'm', '82,50', 18], ['', 'Bölüm başlığı', '', '', ''], ['', 'Priz', 'Ad', 310, ''], ['', 'TOPLAM', '', 999, '']]}], 'fiyat.xlsx');
+  assert.deepEqual(a.fiyatlar.map(x => [x.poz, x.ad, x.birim, x.malzeme, x.iscilik, x.montajli]), [['35.140.2508', 'NHXMH 3x2,5 kablo', 'm', 82.5, 18, false], ['', 'Priz', 'adet', 310, null, false]]);
+  // poz cetveli biçimi: resmî fiyat sütunu da var, firma fiyatı girilmiş satırlar alınır
+  const r = [['Bölüm', 'Sıra', 'Poz no', 'Tanım', 'Birim', 'Bulunduğu katlar', 'Miktar (çizimden girilecek)', 'Resmî 2026 birim fiyat (TL)', 'Resmî tutar (TL)', 'Firma birim fiyatı (TL)', 'Firma tutarı (TL)', 'Not'],
+    ['Aydınlatma', 1, '35.160.3101', 'Normal sorti', 'Adet', 'Zemin', 120, 2931, '', 1850, '', ''], ['Aydınlatma', 2, '35.170.1102', 'LED armatür', 'Adet', 'Zemin', '', 1200, '', '', '', '']];
+  const b = fiyatTablo([{ad: 'Elektrik', r}], 'poz.xlsx');
+  assert.deepEqual(b.fiyatlar.map(x => [x.poz, x.malzeme, x.montajli]), [['35.160.3101', 1850, true]]);
+  // aynı dosya keşif olarak da okunur: miktar girilen satırın miktarı gelir
+  const k = kesifTablo([{ad: 'Elektrik', r}], 'poz.xlsx').kalemler;
+  assert.deepEqual(k.map(x => [x.poz, x.miktar]), [['35.160.3101', 120], ['35.170.1102', null]]);
+  assert.equal(fiyatTablo([{ad: 'Boş', r: [['yalnız yazı']]}]).fiyatlar.length, 0);
+});
