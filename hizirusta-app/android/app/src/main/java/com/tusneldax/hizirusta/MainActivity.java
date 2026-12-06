@@ -196,6 +196,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 konumBekleyen = () -> cb.invoke(origin, checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED, false);
                 konumLauncher.launch(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION});
             }
+            // belge tarama: canlı kamera yalnız uygulamanın kendi sayfasına ve Android kamera izni verilmişse açılır
+            @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest istek) {
+                runOnUiThread(() -> {
+                    boolean bizim = istek.getOrigin() != null && APP_HOST.equals(istek.getOrigin().getHost());
+                    boolean izin = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                    for (String k : istek.getResources()) if (bizim && izin && android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(k)) { istek.grant(new String[]{k}); return; }
+                    istek.deny();
+                });
+            }
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
@@ -291,6 +301,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             final int rid = id;
             switch (m.optString("action")) {
                 case "ad": ads.show(m.optString("kind"), (err, data) -> reply(proxy, rid, err, data)); return;
+                case "kameraIzin": gpost(proxy, rid, () -> {
+                    Runnable bitir = () -> reply(proxy, rid, null, jsonOf("ok", checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED));
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) bitir.run();
+                    else { micBekleyen = bitir; micLauncher.launch(new String[]{android.Manifest.permission.CAMERA}); } }); return;
                 case "telsizMikrofon": { final boolean ac = m.optBoolean("ac"); gpost(proxy, rid, () -> {
                     if (telsiz == null) telsiz = new TelsizSes(this, web);
                     if (!ac) { telsiz.durdur(); reply(proxy, rid, null, jsonOf("ok", true)); return; }

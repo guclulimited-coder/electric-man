@@ -38,6 +38,7 @@ export async function baslat(){
     for (const a of ['placeholder', 'aria-label', 'title']){ const v = n.getAttribute && n.getAttribute(a); if (v){ const y = cevir(v); if (y != null) n.setAttribute(a, y); } }
     if (n.tagName === 'OPTION' || n.tagName === 'BUTTON' || n.childNodes.length) for (const c of n.childNodes) dugum(c);
   };
+  window.SXCevir = m => cevir(m) || m; // yerel (uygulama tarafı) ekranlara gönderilen yazılar için
   dugum(document.body);
   if (document.title){ const y = cevir(document.title); if (y) document.title = y; }
   new MutationObserver(ms => { for (const m of ms){

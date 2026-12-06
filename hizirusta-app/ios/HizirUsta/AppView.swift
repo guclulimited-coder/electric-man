@@ -156,6 +156,7 @@ struct AppView: UIViewRepresentable {
                               "model": model, "sistem": "iOS " + UIDevice.current.systemVersion], nil)
             case "cokme": replyHandler(["var": false], nil)
             case "belgeTara": BelgeTara.shared.baslat(root, replyHandler)
+            case "belgeKamera": BelgeKamera.baslat(root, body, replyHandler)
             case "belgeSayfa": BelgeTara.sayfaVer(body["yol"] as? String ?? "", replyHandler)
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)

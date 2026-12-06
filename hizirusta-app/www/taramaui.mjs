@@ -76,30 +76,90 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     kuyruk = kuyruk.then(async () => { for (const f of L) await kirp({dosya: f, hedef, seri: e.target === kameraG && !hedef}); }).catch(er => { console.warn(er); toast('Fotoğraf işlenemedi'); }).then(() => ciz()); };
   kameraG.onchange = al; galeriG.onchange = al;
 
-  // Telefonun kendi belge tarayıcısı (Android: Google, iPhone: Apple): kâğıdı canlı görüntüde bulur, kendisi çeker, köşeleri düzeltir, art arda sayfa alır.
-  // Sayfalar düzeltilmiş gelir; kenar ayarlama ekranı açılmadan taslağın sonuna eklenir. Tarayıcı yoksa (Google hizmeti olmayan telefon, bilgisayar) eski yol kullanılır.
-  const yerelVar = () => !!(window.EMNative && window.EMNative.call) && !depo.al('taramaYerelYok', false);
+  // 6 Aralık 2026: çekim artık elle. Kamera canlı açılır, kâğıt yeşil çerçeveyle gösterilir ama düğmeye basılmadan çekilmez (hazır tarayıcılar kendi kendine çekiyordu).
+  // iPhone: sayfa güvenli sayılmadığı için tarayıcı kamerası yok; yerel kamera ekranı (belgeKamera) açılır ve düzeltilmiş sayfalar döner.
+  // Android ve tarayıcı: aşağıdaki kamera ekranı. İkisi de yoksa telefonun kamera uygulaması + kenar ayarlama ekranı kullanılır.
+  const yerel = () => window.EMNative && window.EMNative.call ? window.EMNative : null;
+  const yerelKameraVar = () => !!yerel() && yerel().platform === 'ios' && !depo.al('taramaKameraYok', false);
+  const canliVar = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !depo.al('taramaCanliYok', false);
+  const cv = m => window.SXCevir ? window.SXCevir(m) : m;
   let taraniyor = false;
-  async function yerelTara(){
+  /** Yerel taraftan gelen düzeltilmiş sayfaları (adres listesi) taslağın sonuna ekler. */
+  async function sayfalariEkle(L){
+    if (!L.length) return;
+    toast(`${L.length} sayfa ekleniyor…`); let eklenen = 0, neden = '';
+    for (const u of L){
+      try {
+        // önce adresinden okunur; olmazsa (iPhone'da görüldü) içerik doğrudan yerel taraftan istenir
+        let im; try { const c0 = await fetch(u); if (!c0.ok) throw new Error('OKUNAMADI ' + c0.status); im = await resim(new Blob([await c0.arrayBuffer()], {type: 'image/jpeg'})); }
+        catch(e1){ const y = await yerel().call({action: 'belgeSayfa', yol: u}); if (!y || !y.b64) throw e1; const ik = atob(y.b64), d = new Uint8Array(ik.length); for (let i = 0; i < ik.length; i++) d[i] = ik.charCodeAt(i); im = await resim(new Blob([d], {type: 'image/jpeg'})); }
+        const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
+        const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
+        if (!s.ham) throw 0; await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); eklenen++; c.width = c.height = 0;
+      } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } neden = String((e && (e.message || e.name)) || e || '').slice(0, 40); }
+    }
+    if (eklenen < L.length) toast(`${L.length - eklenen} sayfa eklenemedi` + (neden ? ' · ' + neden : ''));
+    Reklam && Reklam.islem && Reklam.islem();
+  }
+  async function cek(){
     if (taraniyor) return; taraniyor = true;
     try {
-      let r; try { r = await window.EMNative.call({action: 'belgeTara', sinir: 30}); }
-      catch(e){ depo.koy('taramaYerelYok', true); toast('Bu telefonda hazır belge tarayıcı yok; kamera ile çekiliyor'); await ciz(); return; }
-      const L = (r && r.sayfalar) || []; if (!L.length) return;
-      toast(`${L.length} sayfa ekleniyor…`); let eklenen = 0, neden = '';
-      for (const u of L){
-        try {
-          // önce adresinden okunur; olmazsa (iPhone'da görüldü) içerik doğrudan yerel taraftan istenir
-          let im; try { const c0 = await fetch(u); if (!c0.ok) throw new Error('OKUNAMADI ' + c0.status); im = await resim(new Blob([await c0.arrayBuffer()], {type: 'image/jpeg'})); }
-          catch(e1){ const y = await window.EMNative.call({action: 'belgeSayfa', yol: u}); if (!y || !y.b64) throw e1; const ik = atob(y.b64), d = new Uint8Array(ik.length); for (let i = 0; i < ik.length; i++) d[i] = ik.charCodeAt(i); im = await resim(new Blob([d], {type: 'image/jpeg'})); }
-          const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
-          const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
-          if (!s.ham) throw 0; await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); eklenen++; c.width = c.height = 0;
-        } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } neden = String((e && (e.message || e.name)) || e || '').slice(0, 40); }
+      if (yerelKameraVar()){
+        try { const r = await yerel().call({action: 'belgeKamera', tamam: cv('Tamam'), ipucu: cv('Kâğıdı çerçeveye al, düğmeye bas')}); await sayfalariEkle((r && r.sayfalar) || []); return; }
+        catch(e){ if (String(e && e.message || e).includes('IZIN')){ toast('Kamera izni verilmedi; Ayarlar > SantiyeX > Kamera'); return; } depo.koy('taramaKameraYok', true); }
       }
-      if (eklenen < L.length) toast(`${L.length - eklenen} sayfa eklenemedi` + (neden ? ' · ' + neden : ''));
-      Reklam && Reklam.islem && Reklam.islem();
+      if (canliVar()){ const r = await canliKamera(); if (r !== 'YOK') return; depo.koy('taramaCanliYok', true); }
+      kameraG.click();
     } finally { taraniyor = false; await ciz(); }
+  }
+  /** Bir tuvaldeki kâğıdın köşelerini bulur (tuval ölçüsünde); bulunamazsa null. */
+  function koseBul(c){
+    const W = c.width, Hh = c.height, kk = 320 / Math.max(W, Hh), w = Math.round(W * kk), h = Math.round(Hh * kk), kc = tuval(w, h), kx = kc.getContext('2d', {willReadFrequently: true}); kx.filter = 'blur(2px)'; kx.drawImage(c, 0, 0, w, h);
+    const d = kx.getImageData(0, 0, w, h).data, gri = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) gri[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+    const bul = T.kagitBul(gri, w, h); return bul.bulundu ? bul.koseler.map(([x, y]) => [x / kk, y / kk]) : null;
+  }
+  /** Canlı kamera ekranı: kâğıt yeşil çerçeveyle gösterilir, çekim düğmesine basınca sayfa alınır; art arda çekilir, "Tamam" ile kapanır. */
+  function canliKamera(){
+    return new Promise(async bitti => {
+      try { if (yerel() && yerel().platform !== 'ios'){ const iz = await yerel().call({action: 'kameraIzin'}); if (!iz || !iz.ok){ toast('Kamera izni verilmedi; Ayarlar > Uygulamalar > SantiyeX > İzinler'); return bitti('IZIN'); } } } catch(e){ return bitti('YOK'); }
+      let akis; try { akis = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 2560}, height: {ideal: 1440}}}); }
+      catch(e){ if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')){ toast('Kamera izni verilmedi'); return bitti('IZIN'); } return bitti('YOK'); }
+      const kap = document.createElement('div'); kap.className = 'tkam';
+      kap.innerHTML = `<style>.tkam{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;touch-action:none}.tkam .ust{display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}.tkam .ust button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}.tkam .orta{flex:1;position:relative;overflow:hidden}.tkam video,.tkam svg{position:absolute;inset:0;width:100%;height:100%}.tkam video{object-fit:contain}.tkam .ipucu{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:600 13px system-ui;text-shadow:0 1px 3px #000}.tkam .alt{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 18px calc(env(safe-area-inset-bottom) + 18px)}.tkam .son{grid-column:1}.tkam .cekim{grid-column:2}.tkam .tamam{grid-column:3}.tkam .cekim{width:74px;height:74px;border-radius:50%;border:4px solid #1fd18b;background:#fff;box-shadow:inset 0 0 0 4px #000}.tkam .cekim:active{transform:scale(.94)}.tkam .son{justify-self:start;position:relative;width:52px;height:68px;border-radius:6px;background:#222 center/cover;border:1px solid #555}.tkam .son b{position:absolute;top:-8px;right:-8px;background:#e5484d;border-radius:999px;min-width:22px;height:22px;font:700 12px/22px system-ui;text-align:center}.tkam .tamam{justify-self:end;background:#1fd18b;color:#042;border:0;border-radius:10px;padding:12px 18px;font:700 15px system-ui}.tkam .flas{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}</style>
+        <div class="ust"><button id="kKapat" aria-label="Kapat">✕</button><button id="kIsik" aria-label="Işık" hidden>⚡</button></div>
+        <div class="orta"><video playsinline autoplay muted></video><svg preserveAspectRatio="xMidYMid meet"><polygon fill="rgba(31,209,139,.22)" stroke="#1fd18b" stroke-linejoin="round"/></svg><div class="flas"></div><div class="ipucu">Kâğıdı çerçeveye al, düğmeye bas</div></div>
+        <div class="alt"><div class="son" hidden><b>0</b></div><span></span><button class="cekim" id="kCek" aria-label="Çek"></button><button class="tamam" id="kTamam" hidden>Tamam</button></div>`;
+      // ızgara: [son | çekim | tamam]; boş span yerleşimi bozmasın
+      kap.querySelector('.alt span').remove();
+      document.body.appendChild(kap);
+      const v = kap.querySelector('video'), svg = kap.querySelector('svg'), pol = kap.querySelector('polygon'), son = kap.querySelector('.son'), q = x => kap.querySelector(x);
+      v.srcObject = akis; try { await v.play(); } catch(e){}
+      const iz = akis.getVideoTracks()[0]; let isik = false;
+      try { if (iz.getCapabilities && iz.getCapabilities().torch){ q('#kIsik').hidden = false; q('#kIsik').onclick = async () => { isik = !isik; try { await iz.applyConstraints({advanced: [{torch: isik}]}); } catch(e){} q('#kIsik').style.background = isik ? '#1fd18b' : ''; }; } } catch(e){}
+      let acik = true, mesgul = false, sayi = 0, sonKose = null, isler = Promise.resolve();
+      const kare = enB => { const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null; const k = Math.min(1, enB / Math.max(vw, vh)), c = tuval(Math.round(vw * k), Math.round(vh * k)); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c; };
+      const bak = () => { if (!acik) return; if (!mesgul && document.visibilityState === 'visible'){ const c = kare(480); if (c){ svg.setAttribute('viewBox', `0 0 ${c.width} ${c.height}`); pol.setAttribute('stroke-width', c.width / 110); let k = null; try { k = koseBul(c); } catch(e){} sonKose = k; pol.setAttribute('points', k ? k.map(p => p.join(',')).join(' ') : ''); c.width = c.height = 0; } } setTimeout(bak, 280); };
+      setTimeout(bak, 400);
+      const kapat = sonuc => { if (!acik) return; acik = false; try { akis.getTracks().forEach(t => t.stop()); } catch(e){} v.srcObject = null; isler.then(() => { kap.remove(); removeEventListener('popstate', geri); bitti(sonuc); }); };
+      const geri = () => kapat('TAMAM'); history.pushState({tkam: 1}, ''); addEventListener('popstate', geri);
+      const cik = () => { if (history.state && history.state.tkam) history.back(); else kapat('TAMAM'); };
+      q('#kKapat').onclick = cik; q('#kTamam').onclick = cik;
+      q('#kCek').onclick = () => {
+        if (mesgul || !acik) return; const c = kare(2000); if (!c) return; mesgul = true;
+        const fl = kap.querySelector('.flas'); fl.style.transition = 'none'; fl.style.opacity = .8; requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
+        try { navigator.vibrate && navigator.vibrate(20); } catch(e){}
+        isler = isler.then(async () => {
+          try {
+            const W = c.width, Hh = c.height; let kose = null; try { kose = koseBul(c); } catch(e){}
+            if (!kose) kose = [[0, 0], [W, 0], [W, Hh], [0, Hh]];
+            const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose, filtre: M.filtre, don: 0, bulanik: netlik(c) < 18, zaman: Date.now()};
+            if (!s.ham) throw new Error('BLOB'); await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); sayi++;
+            son.hidden = false; son.style.backgroundImage = `url(${s.kucuk})`; son.querySelector('b').textContent = sayi; q('#kTamam').hidden = false;
+          } catch(e){ toast(e && e.name === 'QuotaExceededError' ? 'Telefonda yer kalmadı; sayfa kaydedilemedi' : 'Sayfa hazırlanamadı'); }
+          c.width = c.height = 0; mesgul = false;
+        });
+      };
+    });
   }
 
   async function kucukYap(s){ const c = await sayfaIsle(s, 320); s.kucuk = c.toDataURL('image/jpeg', .7); }
@@ -215,10 +275,12 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       const kaydet = async () => { p.querySelectorAll('.bA').forEach(x => { L[+x.dataset.i].ad = adTemiz(x.value); }); if (kayitli) return true;
         try { for (const x of L) await VT.koy('arsiv', {id: yeniId(), ad: x.ad, zaman: Date.now(), sayfa: x.sayfa, boyut: x.veri.length, blob: new Blob([x.veri], {type: 'application/pdf'})}); kayitli = true; return true; }
         catch(e){ toast('Arşive kaydedilemedi (telefonda yer kalmamış olabilir); belgeyi şimdi paylaş'); return false; } };
-      p.querySelector('#bP').onclick = async () => { await kaydet(); await paylas(L); kapat(); ciz(); };
-      const arac = id => async () => { await kaydet(); kapat(); ciz(); dosyaAraci(id, new File([L[0].veri], L[0].ad + '.pdf', {type: 'application/pdf'})); };
+      // belge arşive girdiyse taslak boşalır: ekrana dönünce eski sayfalar değil temiz bir başlangıç görünür
+      const bosalt = async () => { if (!kayitli) return; for (const id of M.sira) await VT.sil('sayfa', id).catch(() => {}); S.clear(); M.sira = []; M.bol = []; M.ad = ''; M.cikti = 'tek'; metaYaz(); };
+      p.querySelector('#bP').onclick = async () => { await kaydet(); await paylas(L); await bosalt(); kapat(); ciz(); };
+      const arac = id => async () => { await kaydet(); await bosalt(); kapat(); ciz(); dosyaAraci(id, new File([L[0].veri], L[0].ad + '.pdf', {type: 'application/pdf'})); };
       if (p.querySelector('#bI')){ p.querySelector('#bI').onclick = arac('imza'); p.querySelector('#bC').onclick = arac('kucult'); }
-      p.querySelector('#bK').onclick = async () => { if (await kaydet()){ toast('Taramalarım\'a kaydedildi'); kapat(); ciz(); } };
+      p.querySelector('#bK').onclick = async () => { if (await kaydet()){ await bosalt(); toast('Taramalarım\'a kaydedildi'); kapat(); ciz(); } };
     });
   }
 
@@ -244,8 +306,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
     if (arayaYer !== null && M.sira.length){ /* araya eklenen sayfa sona düştüyse yerine al */ const son = M.sira[M.sira.length - 1], s = S.get(son); if (s && Date.now() - (s.zaman || 0) < 60000 && arayaYer < M.sira.length - 1){ M.sira.pop(); M.sira.splice(arayaYer, 0, son); metaYaz(); } arayaYer = null; }
     let arsiv = []; try { arsiv = (await VT.hepsi('arsiv')).sort((a, b) => b.zaman - a.zaman); } catch(e){}
     const N = M.sira.length, G = belgelereBol(M.sira, M.cikti, M.bol), grupNo = id => G.findIndex(g => g.includes(id)) + 1;
-    ekran.querySelector('#trmKok').innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">${yerelVar() ? 'Kamerayı kâğıda tut: belge kendiliğinden bulunur, çekilir ve düzeltilir. Art arda istediğin kadar sayfa çek; hepsi aynı belgeye eklenir.' : 'Arka arkaya çek; kenarlar otomatik bulunur, sayfa düzeltilir.'} Tarama telefonda saklanır, uygulama kapansa da kaybolmaz.</p>
-      <div class="satir"><button class="dugme" id="trCek">${yerelVar() ? (N ? '📄 Sayfa ekle (tara)' : '📄 Belge tara') : '📷 Seri çekim'}</button><button class="dugme ikincil" id="trGal">${N ? 'Galeriden ekle' : 'Galeriden seç'}</button></div>
+    ekran.querySelector('#trmKok').innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">Kamerayı kâğıda tut: kâğıt yeşil çerçeveyle gösterilir, düğmeye basınca çekilir ve düzeltilir. Art arda istediğin kadar sayfa çek; hepsi aynı belgeye eklenir.</p>
+      <div class="satir"><button class="dugme" id="trCek">${N ? '📄 Sayfa ekle (tara)' : '📄 Belge tara'}</button><button class="dugme ikincil" id="trGal">${N ? 'Galeriden ekle' : 'Galeriden seç'}</button></div>
       <label>Yeni sayfaların görünümü</label><select id="trF">${Object.entries(FILTRE).map(([k, a]) => `<option value="${k}" ${k === M.filtre ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
     <div class="kart"><h2>Sayfalar (${N})</h2>${N ? `<p class="not" style="margin:0 0 4px">Sayfaya dokun: sırala, döndür, yeniden kırp, tekrar çek, sil.</p><div class="sayfalar">${M.sira.map((id, i) => { const s = S.get(id); return `<figure data-sy="${id}" style="cursor:pointer"><img src="${s.kucuk || ''}" alt=""><figcaption>${i + 1}${M.cikti === 'grup' && G.length > 1 ? ' · B' + grupNo(id) : ''}${s.bulanik ? ' ⚠' : ''}</figcaption></figure>`; }).join('')}</div>
       <label>Dosya adı</label><input id="trAd" value="${kacis(M.ad || varsayilanAd())}">
@@ -255,7 +317,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       <div class="yanyana"><button class="dugme" id="trPdf">PDF oluştur</button><button class="dugme ikincil" id="trSil">Taslağı temizle</button></div>` : '<div class="bos">Henüz sayfa yok.</div>'}</div>
     <div class="kart"><h2>Taramalarım (${arsiv.length})</h2>${arsiv.length ? arsiv.slice(0, 60).map((a, i) => `<button class="secim" data-ar="${i}" style="width:100%;text-align:left;padding:10px;margin-bottom:6px"><b>${kacis(a.ad)}</b><span class="not" style="display:block;margin:2px 0 0">${new Date(a.zaman).toLocaleDateString('tr-TR')} · ${a.sayfa} sayfa · ${BOYUT(a.boyut)}${a.santiyeAd ? ' · ' + kacis(a.santiyeAd) : ''}</span></button>`).join('') : '<div class="bos">Oluşturduğun belgeler burada saklanır.</div>'}</div>`;
     const $ = s => ekran.querySelector(s);
-    $('#trCek').onclick = () => yerelVar() ? yerelTara() : kameraG.click(); $('#trGal').onclick = () => galeriG.click();
+    $('#trCek').onclick = cek; $('#trGal').onclick = () => galeriG.click();
     $('#trF').onchange = e => { M.filtre = e.target.value; depo.koy('taramaFiltre', M.filtre); metaYaz(); };
     ekran.querySelectorAll('[data-sy]').forEach(f => f.onclick = () => sayfaMenu(f.dataset.sy));
     ekran.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => arsivMenu(arsiv[+b.dataset.ar]));
