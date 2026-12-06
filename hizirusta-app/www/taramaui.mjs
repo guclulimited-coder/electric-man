@@ -21,7 +21,7 @@ const tuval = (w, h) => { const c = document.createElement('canvas'); c.width = 
 const blobYap = (c, kalite) => new Promise(ok => c.toBlob(ok, 'image/jpeg', kalite));
 const resim = kaynak => new Promise((ok, no) => { const u = URL.createObjectURL(kaynak), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('RESIM')); }; im.src = u; });
 const BOYUT = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const KALITE = {kucuk: [1100, .6, 'Küçük dosya'], std: [1600, .82, 'Standart'], ayr: [2000, .92, 'Ayrıntılı']};
+const KALITE = {kucuk: [1100, .6, 'Küçük dosya'], std: [2000, .85, 'Standart'], ayr: [2800, .92, 'Ayrıntılı']};
 const FILTRE = {ay: 'Aydınlatılmış renkli (önerilen)', sb: 'Siyah-beyaz belge', gri: 'Gri', renk: 'Renkli, dokunulmamış'};
 const adTemiz = a => (String(a || '').trim() || 'tarama').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
 
@@ -63,6 +63,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   async function yukle(){ if (yuklendi) return;
     // 6 Aralık 2026: varsayılan görünüm siyah-beyazdan aydınlatılmış renkliye alındı; eski kayıtlı tercih bir kez yenilenir
     if (!depo.al('taramaAyGecis', false)){ depo.koy('taramaAyGecis', true); depo.koy('taramaFiltre', 'ay'); const t = depo.al('taramaTaslak', null); if (t && t.filtre === 'sb'){ t.filtre = 'ay'; depo.koy('taramaTaslak', t); } }
+    // ikinci geçiş: "Renkli, dokunulmamış" seçili kalanlar da bir kez aydınlatılmış (net) görünüme alınır; isteyen yeniden seçebilir
+    if (!depo.al('taramaAyGecis2', false)){ depo.koy('taramaAyGecis2', true); if (depo.al('taramaFiltre', 'ay') === 'renk') depo.koy('taramaFiltre', 'ay'); const t = depo.al('taramaTaslak', null); if (t && t.filtre === 'renk'){ t.filtre = 'ay'; depo.koy('taramaTaslak', t); } }
     M = metaAl(); S.clear();
     try { for (const s of await VT.hepsi('sayfa')) S.set(s.id, s); } catch(e){}
     M.sira = M.sira.filter(id => S.has(id)); for (const id of S.keys()) if (!M.sira.includes(id)) M.sira.push(id); // taslaktaki her sayfa görünür kalsın
@@ -93,8 +95,8 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
         // önce adresinden okunur; olmazsa (iPhone'da görüldü) içerik doğrudan yerel taraftan istenir
         let im; try { const c0 = await fetch(u); if (!c0.ok) throw new Error('OKUNAMADI ' + c0.status); im = await resim(new Blob([await c0.arrayBuffer()], {type: 'image/jpeg'})); }
         catch(e1){ const y = await yerel().call({action: 'belgeSayfa', yol: u}); if (!y || !y.b64) throw e1; const ik = atob(y.b64), d = new Uint8Array(ik.length); for (let i = 0; i < ik.length; i++) d[i] = ik.charCodeAt(i); im = await resim(new Blob([d], {type: 'image/jpeg'})); }
-        const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
-        const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
+        const k = Math.min(1, 2800 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
+        const s = {id: yeniId(), ham: await blobYap(c, .93), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
         if (!s.ham) throw 0; await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); eklenen++; c.width = c.height = 0;
       } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } neden = String((e && (e.message || e.name)) || e || '').slice(0, 40); }
     }
@@ -122,7 +124,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   function canliKamera(){
     return new Promise(async bitti => {
       try { if (yerel() && yerel().platform !== 'ios'){ const iz = await yerel().call({action: 'kameraIzin'}); if (!iz || !iz.ok){ toast('Kamera izni verilmedi; Ayarlar > Uygulamalar > SantiyeX > İzinler'); return bitti('IZIN'); } } } catch(e){ return bitti('YOK'); }
-      let akis; try { akis = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 2560}, height: {ideal: 1440}}}); }
+      let akis; try { akis = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 3840}, height: {ideal: 2160}}}); }
       catch(e){ if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')){ toast('Kamera izni verilmedi'); return bitti('IZIN'); } return bitti('YOK'); }
       const kap = document.createElement('div'); kap.className = 'tkam';
       kap.innerHTML = `<style>.tkam{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;touch-action:none}.tkam .ust{display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}.tkam .ust button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}.tkam .orta{flex:1;position:relative;overflow:hidden}.tkam video,.tkam svg{position:absolute;inset:0;width:100%;height:100%}.tkam video{object-fit:contain}.tkam .ipucu{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:600 13px system-ui;text-shadow:0 1px 3px #000}.tkam .alt{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px 18px calc(env(safe-area-inset-bottom) + 18px)}.tkam .son{grid-column:1}.tkam .cekim{grid-column:2}.tkam .tamam{grid-column:3}.tkam .cekim{width:74px;height:74px;border-radius:50%;border:4px solid #1fd18b;background:#fff;box-shadow:inset 0 0 0 4px #000}.tkam .cekim:active{transform:scale(.94)}.tkam .son{justify-self:start;position:relative;width:52px;height:68px;border-radius:6px;background:#222 center/cover;border:1px solid #555}.tkam .son b{position:absolute;top:-8px;right:-8px;background:#e5484d;border-radius:999px;min-width:22px;height:22px;font:700 12px/22px system-ui;text-align:center}.tkam .tamam{justify-self:end;background:#1fd18b;color:#042;border:0;border-radius:10px;padding:12px 18px;font:700 15px system-ui}.tkam .flas{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}</style>
@@ -145,14 +147,18 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       const cik = () => { if (history.state && history.state.tkam) history.back(); else kapat('TAMAM'); };
       q('#kKapat').onclick = cik; q('#kTamam').onclick = cik;
       q('#kCek').onclick = () => {
-        if (mesgul || !acik) return; const c = kare(2000); if (!c) return; mesgul = true;
+        if (mesgul || !acik) return; const yedek = kare(2800); if (!yedek) return; mesgul = true;
         const fl = kap.querySelector('.flas'); fl.style.transition = 'none'; fl.style.opacity = .8; requestAnimationFrame(() => { fl.style.transition = ''; fl.style.opacity = 0; });
         try { navigator.vibrate && navigator.vibrate(20); } catch(e){}
         isler = isler.then(async () => {
+          let c = yedek;
           try {
+            // telefon destekliyorsa görüntü karesi yerine gerçek fotoğraf çekilir: çok daha net
+            if (window.ImageCapture){ try { const f = await Promise.race([new ImageCapture(iz).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error('SURE')), 4000))]); const im = await resim(f);
+              if (im.width * im.height > yedek.width * yedek.height * 1.2){ const k = Math.min(1, 2800 / Math.max(im.width, im.height)); c = tuval(Math.round(im.width * k), Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); yedek.width = yedek.height = 0; } } catch(e){} }
             const W = c.width, Hh = c.height; let kose = null; try { kose = koseBul(c); } catch(e){}
             if (!kose) kose = [[0, 0], [W, 0], [W, Hh], [0, Hh]];
-            const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose, filtre: M.filtre, don: 0, bulanik: netlik(c) < 18, zaman: Date.now()};
+            const s = {id: yeniId(), ham: await blobYap(c, .93), W, H: Hh, kose, filtre: M.filtre, don: 0, bulanik: netlik(c) < 18, zaman: Date.now()};
             if (!s.ham) throw new Error('BLOB'); await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); sayi++;
             son.hidden = false; son.style.backgroundImage = `url(${s.kucuk})`; son.querySelector('b').textContent = sayi; q('#kTamam').hidden = false;
           } catch(e){ toast(e && e.name === 'QuotaExceededError' ? 'Telefonda yer kalmadı; sayfa kaydedilemedi' : 'Sayfa hazırlanamadı'); }

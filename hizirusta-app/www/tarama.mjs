@@ -113,6 +113,15 @@ export function aydinlat(px, W, H){
   }
   return px;
 }
+// Keskinleştirme: her nokta, dört komşusunun ortalamasından uzaklaştırılır (bulanık maske); yazı kenarları netleşir.
+export function keskin(px, W, H, guc = .7){
+  const k = new Uint8ClampedArray(px);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){
+    const o = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++){ const v = k[o + c], ort = (k[o + c - 4] + k[o + c + 4] + k[o + c - W * 4] + k[o + c + W * 4]) / 4; px[o + c] = v + (v - ort) * guc; }
+  }
+  return px;
+}
 // Sayfada fotoğraf ya da renkli desen var mı? (zemin düzeltildikten sonra ara tonların ve renkli noktaların payı)
 export function fotoVar(px, W, H){
   const {Z, gw, gh, n} = zeminHarita(px, W, H), adim = Math.max(1, Math.round(Math.max(W, H) / 400)); let ara = 0, renkli = 0, say = 0;
@@ -129,7 +138,7 @@ export function fotoVar(px, W, H){
 // Filtre: 'ay' (aydınlatılmış renkli) | 'renk' | 'gri' | 'sb' (siyah-beyaz: yerel ortalamaya göre eşik, gölgeleri temizler)
 export function filtre(px, W, H, tur){
   if (tur === 'renk') return px;
-  if (tur === 'ay') return aydinlat(px, W, H);
+  if (tur === 'ay') return keskin(aydinlat(px, W, H), W, H, .7);
   const g = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) g[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
   if (tur === 'gri'){ for (let i = 0; i < W * H; i++){ const v = Math.min(255, Math.max(0, (g[i] - 20) * 1.15)); px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; } return px; }

@@ -2,6 +2,7 @@ import UIKit
 import AVFoundation
 import Vision
 import CoreImage
+import AudioToolbox
 
 /// Elle çekimli belge kamerası (6 Aralık 2026). Kâğıt canlı görüntüde yeşil çerçeveyle gösterilir, ama yalnız düğmeye basınca çekilir.
 /// Çekilen fotoğrafta kâğıt yeniden bulunur, yamukluğu düzeltilir ve geçici "gelen" klasörüne JPEG yazılır; sayfa huapp://app/gelen/… adresinden okur.
@@ -35,6 +36,9 @@ final class BelgeKamera: UIViewController, AVCaptureVideoDataOutputSampleBufferD
     private var cihaz: AVCaptureDevice?
     private var sonBakis = Date.distantPast, bakiyor = false, cekiyor = false
     private var sayfalar: [String] = []
+    private var cekilen = 0, bekleyen = 0, sira = 0
+    private var bitince: (() -> Void)?
+    private let islemKuyruk = DispatchQueue(label: "sx.belgekamera.islem")
     private let damga = Int(Date().timeIntervalSince1970 * 1000)
     private let ci = CIContext()
     private let kapatD = UIButton(type: .system), isikD = UIButton(type: .system), cekD = UIButton(type: .custom), tamamD = UIButton(type: .system)
@@ -84,11 +88,15 @@ final class BelgeKamera: UIViewController, AVCaptureVideoDataOutputSampleBufferD
         oturum.beginConfiguration(); oturum.sessionPreset = .photo
         if oturum.canAddInput(giris) { oturum.addInput(giris) }
         if oturum.canAddOutput(fotoCikis) { oturum.addOutput(fotoCikis) }
+        fotoCikis.maxPhotoQualityPrioritization = .quality
+        if #available(iOS 16.0, *), let enBuyuk = c.activeFormat.supportedMaxPhotoDimensions.filter({ $0.width <= 4300 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { fotoCikis.maxPhotoDimensions = enBuyuk }
         videoCikis.alwaysDiscardsLateVideoFrames = true; videoCikis.setSampleBufferDelegate(self, queue: bulKuyruk)
         if oturum.canAddOutput(videoCikis) { oturum.addOutput(videoCikis) }
         oturum.commitConfiguration()
         if (try? c.lockForConfiguration()) != nil {
             if c.isFocusModeSupported(.continuousAutoFocus) { c.focusMode = .continuousAutoFocus }
+            if c.isAutoFocusRangeRestrictionSupported { c.autoFocusRangeRestriction = .near } // belge yakındadır; yakın odak daha hızlı ve net
+            if c.isExposureModeSupported(.continuousAutoExposure) { c.exposureMode = .continuousAutoExposure }
             c.unlockForConfiguration()
         }
         oturum.startRunning()
@@ -144,14 +152,28 @@ final class BelgeKamera: UIViewController, AVCaptureVideoDataOutputSampleBufferD
     @objc private func cek() {
         guard !cekiyor, oturum.isRunning else { return }
         cekiyor = true; cekD.alpha = 0.5
-        flas.alpha = 0.8; UIView.animate(withDuration: 0.25) { self.flas.alpha = 0 }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        kuyruk.async { self.fotoCikis.capturePhoto(with: AVCapturePhotoSettings(), delegate: self) }
+        flas.alpha = 0.9; UIView.animate(withDuration: 0.3) { self.flas.alpha = 0 }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        AudioServicesPlaySystemSound(1108) // deklanşör sesi
+        // çekildiği hemen görülsün: sayaç anında artar, sayfa küçülerek köşeye uçar; işleme arkada sürer
+        cekilen += 1; sayac.text = String(cekilen); sayac.isHidden = false; tamamD.isHidden = false; sonGoruntu.isHidden = false
+        if let anlik = view.snapshotView(afterScreenUpdates: false) {
+            anlik.frame = view.bounds; anlik.layer.mask = { let m = CALayer(); m.frame = onizleme.frame; m.backgroundColor = UIColor.black.cgColor; return m }()
+            view.insertSubview(anlik, belowSubview: cekD)
+            UIView.animate(withDuration: 0.45, delay: 0.05, options: .curveEaseIn, animations: {
+                let h = self.sonGoruntu.frame, k = h.width / max(1, self.onizleme.frame.width)
+                anlik.transform = CGAffineTransform(translationX: h.midX - self.onizleme.frame.midX, y: h.midY - self.onizleme.frame.midY).scaledBy(x: k, y: k); anlik.alpha = 0.3
+            }, completion: { _ in anlik.removeFromSuperview() })
+        }
+        let ayar = AVCapturePhotoSettings(); ayar.photoQualityPrioritization = .quality
+        if #available(iOS 16.0, *) { ayar.maxPhotoDimensions = fotoCikis.maxPhotoDimensions }
+        kuyruk.async { self.fotoCikis.capturePhoto(with: ayar, delegate: self) }
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         let veri = photo.fileDataRepresentation()
-        bulKuyruk.async {
+        DispatchQueue.main.async { self.cekiyor = false; self.cekD.alpha = 1; self.bekleyen += 1 } // fotoğraf alındı: sıradaki sayfa hemen çekilebilir
+        islemKuyruk.async {
             var kucuk: UIImage? = nil, ad: String? = nil
             if let veri = veri, let ham = CIImage(data: veri, options: [.applyOrientationProperty: true]) {
                 var sonuc = ham
@@ -163,28 +185,31 @@ final class BelgeKamera: UIViewController, AVCaptureVideoDataOutputSampleBufferD
                     let e = ham.extent, nk = { (p: CGPoint) in CIVector(x: e.minX + p.x * e.width, y: e.minY + p.y * e.height) }
                     sonuc = ham.applyingFilter("CIPerspectiveCorrection", parameters: ["inputTopLeft": nk(g.topLeft), "inputTopRight": nk(g.topRight), "inputBottomLeft": nk(g.bottomLeft), "inputBottomRight": nk(g.bottomRight)])
                 }
-                let e = sonuc.extent, k = min(1, 2400 / max(e.width, e.height, 1))
-                if k < 1 { sonuc = sonuc.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+                let e = sonuc.extent, k = min(1, 3200 / max(e.width, e.height, 1))
+                if k < 1 { sonuc = sonuc.applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1.0]) }
+                sonuc = sonuc.applyingFilter("CISharpenLuminance", parameters: ["inputSharpness": 0.5]) // yazı kenarları keskinleşir
                 if let cg = self.ci.createCGImage(sonuc, from: sonuc.extent) {
                     let im = UIImage(cgImage: cg)
-                    if let d = im.jpegData(compressionQuality: 0.9) {
-                        let a = "tara-\(self.damga)-\(self.sayfalar.count).jpg"
+                    if let d = im.jpegData(compressionQuality: 0.93) {
+                        self.sira += 1
+                        let a = "tara-\(self.damga)-\(self.sira).jpg"
                         if (try? d.write(to: BundleSchemeHandler.gelenDizin.appendingPathComponent(a))) != nil { ad = a; kucuk = BelgeTara.kucult(im, 240) }
                     }
                 }
             }
             DispatchQueue.main.async {
-                self.cekiyor = false; self.cekD.alpha = 1
-                guard let ad = ad else { return }
-                self.sayfalar.append("/gelen/" + ad)
-                self.sonGoruntu.image = kucuk; self.sonGoruntu.isHidden = false
-                self.sayac.text = String(self.sayfalar.count); self.sayac.isHidden = false; self.tamamD.isHidden = false
+                self.bekleyen -= 1
+                if let ad = ad { self.sayfalar.append("/gelen/" + ad); self.sonGoruntu.image = kucuk }
+                else { self.cekilen = max(0, self.cekilen - 1) } // sayfa hazırlanamadı: sayaç gerçeği göstersin
+                self.sayac.text = String(self.cekilen); self.sayac.isHidden = self.cekilen == 0; self.sonGoruntu.isHidden = self.cekilen == 0; self.tamamD.isHidden = self.cekilen == 0
+                if self.bekleyen == 0, let k = self.bitince { self.bitince = nil; k() }
             }
         }
     }
 
-    @objc private func tamam() { bitir(["sayfalar": sayfalar], nil) }
-    @objc private func vazgec() { bitir(["sayfalar": sayfalar], nil) } // çekilenler kaybolmasın: ✕ de çekilen sayfaları geri verir
+    // işlenmesi süren sayfa varsa bitmesi beklenir; çekilenler kaybolmasın diye ✕ de çekilen sayfaları geri verir
+    @objc private func tamam() { cekD.isEnabled = false; tamamD.isEnabled = false; if bekleyen > 0 || cekiyor { tamamD.alpha = 0.5; bitince = { [weak self] in guard let s = self else { return }; s.bitir(["sayfalar": s.sayfalar], nil) } } else { bitir(["sayfalar": sayfalar], nil) } }
+    @objc private func vazgec() { tamam() }
     private func bitir(_ veri: Any?, _ hata: String?) {
         guard let k = cevap else { return }
         cevap = nil
