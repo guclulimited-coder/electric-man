@@ -86,15 +86,18 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
       let r; try { r = await window.EMNative.call({action: 'belgeTara', sinir: 30}); }
       catch(e){ depo.koy('taramaYerelYok', true); toast('Bu telefonda hazır belge tarayıcı yok; kamera ile çekiliyor'); await ciz(); return; }
       const L = (r && r.sayfalar) || []; if (!L.length) return;
-      toast(`${L.length} sayfa ekleniyor…`); let eklenen = 0;
+      toast(`${L.length} sayfa ekleniyor…`); let eklenen = 0, neden = '';
       for (const u of L){
-        try { const c0 = await fetch(u); if (!c0.ok) throw 0; const im = await resim(await c0.blob());
+        try {
+          // önce adresinden okunur; olmazsa (iPhone'da görüldü) içerik doğrudan yerel taraftan istenir
+          let im; try { const c0 = await fetch(u); if (!c0.ok) throw new Error('OKUNAMADI ' + c0.status); im = await resim(new Blob([await c0.arrayBuffer()], {type: 'image/jpeg'})); }
+          catch(e1){ const y = await window.EMNative.call({action: 'belgeSayfa', yol: u}); if (!y || !y.b64) throw e1; const ik = atob(y.b64), d = new Uint8Array(ik.length); for (let i = 0; i < ik.length; i++) d[i] = ik.charCodeAt(i); im = await resim(new Blob([d], {type: 'image/jpeg'})); }
           const k = Math.min(1, 2000 / Math.max(im.width, im.height)), W = Math.round(im.width * k), Hh = Math.round(im.height * k), c = tuval(W, Hh); c.getContext('2d').drawImage(im, 0, 0, W, Hh);
           const s = {id: yeniId(), ham: await blobYap(c, .9), W, H: Hh, kose: [[0, 0], [W, 0], [W, Hh], [0, Hh]], filtre: M.filtre, don: 0, bulanik: false, hazir: 1, zaman: Date.now()};
           if (!s.ham) throw 0; await kucukYap(s); await sayfaKaydet(s); M.sira.push(s.id); metaYaz(); eklenen++; c.width = c.height = 0;
-        } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } }
+        } catch(e){ if (e && e.name === 'QuotaExceededError'){ toast('Telefonda yer kalmadı'); break; } neden = String((e && (e.message || e.name)) || e || '').slice(0, 40); }
       }
-      if (eklenen < L.length) toast(`${L.length - eklenen} sayfa eklenemedi`);
+      if (eklenen < L.length) toast(`${L.length - eklenen} sayfa eklenemedi` + (neden ? ' · ' + neden : ''));
       Reklam && Reklam.islem && Reklam.islem();
     } finally { taraniyor = false; await ciz(); }
   }

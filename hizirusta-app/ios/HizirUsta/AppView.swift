@@ -21,7 +21,7 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
             guard file.path.hasPrefix(dir.standardizedFileURL.path + "/"), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
                 task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!); task.didFinish(); return
             }
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/octet-stream", "Content-Length": String(data.count)])!)
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": ["jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"][file.pathExtension.lowercased()] ?? "application/octet-stream", "Content-Length": String(data.count), "Access-Control-Allow-Origin": "*"])!)
             task.didReceive(data); task.didFinish(); return
         }
         let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
@@ -156,6 +156,7 @@ struct AppView: UIViewRepresentable {
                               "model": model, "sistem": "iOS " + UIDevice.current.systemVersion], nil)
             case "cokme": replyHandler(["var": false], nil)
             case "belgeTara": BelgeTara.shared.baslat(root, replyHandler)
+            case "belgeSayfa": BelgeTara.sayfaVer(body["yol"] as? String ?? "", replyHandler)
             case "shareFile": shareFile(body, root, replyHandler)
             case "print": printPage(body["name"] as? String ?? "SantiyeX", replyHandler)
             default: replyHandler(nil, "INVALID_ACTION")
@@ -274,10 +275,23 @@ final class BelgeTara: NSObject, VNDocumentCameraViewControllerDelegate {
         for eski in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where eski.lastPathComponent.hasPrefix("tara-") { try? fm.removeItem(at: eski) }
         let z = Int(Date().timeIntervalSince1970 * 1000); var L: [String] = []
         for i in 0..<scan.pageCount {
-            guard let d = scan.imageOfPage(at: i).jpegData(compressionQuality: 0.9) else { continue }
+            guard let d = BelgeTara.kucult(scan.imageOfPage(at: i), 2400).jpegData(compressionQuality: 0.9) else { continue }
             let ad = "tara-\(z)-\(i).jpg"
             if (try? d.write(to: dir.appendingPathComponent(ad))) != nil { L.append("/gelen/" + ad) }
         }
         bitir(c, ["sayfalar": L], nil)
+    }
+    /// Çok büyük tarama görüntüsü sayfada açılamayabiliyor; en uzun kenar sınırı aşarsa küçültülür, yön düzleştirilir.
+    static func kucult(_ im: UIImage, _ enUzun: CGFloat) -> UIImage {
+        let b = im.size, k = min(1, enUzun / max(b.width, b.height, 1))
+        let hedef = CGSize(width: (b.width * k).rounded(), height: (b.height * k).rounded())
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: hedef, format: f).image { _ in im.draw(in: CGRect(origin: .zero, size: hedef)) }
+    }
+    /// Yedek yol: sayfa dosyayı adresinden okuyamazsa içeriği doğrudan (base64) ister.
+    static func sayfaVer(_ yol: String, _ reply: @escaping (Any?, String?) -> Void) {
+        let dir = BundleSchemeHandler.gelenDizin, ad = (yol as NSString).lastPathComponent
+        guard ad.hasPrefix("tara-"), let d = try? Data(contentsOf: dir.appendingPathComponent(ad)) else { reply(nil, "YOK"); return }
+        reply(["b64": d.base64EncodedString()], nil)
     }
 }
