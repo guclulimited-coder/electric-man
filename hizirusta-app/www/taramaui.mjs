@@ -22,7 +22,7 @@ const blobYap = (c, kalite) => new Promise(ok => c.toBlob(ok, 'image/jpeg', kali
 const resim = kaynak => new Promise((ok, no) => { const u = URL.createObjectURL(kaynak), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = () => { URL.revokeObjectURL(u); no(new Error('RESIM')); }; im.src = u; });
 const BOYUT = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const KALITE = {kucuk: [1100, .6, 'Küçük dosya'], std: [1600, .82, 'Standart'], ayr: [2000, .92, 'Ayrıntılı']};
-const FILTRE = {sb: 'Siyah-beyaz belge', gri: 'Gri', renk: 'Renkli (pano, etiket, saha)'};
+const FILTRE = {ay: 'Aydınlatılmış renkli (önerilen)', sb: 'Siyah-beyaz belge', gri: 'Gri', renk: 'Renkli, dokunulmamış'};
 const adTemiz = a => (String(a || '').trim() || 'tarama').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
 
 /** Sayfayı ham fotoğraftan üretir (kırpma + perspektif + görünüm + döndürme); en uzun kenar enBuyuk pikseli geçmez. */
@@ -30,7 +30,10 @@ export async function sayfaIsle(s, enBuyuk){
   const im = await resim(s.ham), W = im.width, H = im.height, c = tuval(W, H), cx = c.getContext('2d'); cx.drawImage(im, 0, 0);
   const q = T.sirala(s.kose.map(k => k.slice())), uz = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   let gw = (uz(q[0], q[1]) + uz(q[3], q[2])) / 2, gh = (uz(q[0], q[3]) + uz(q[1], q[2])) / 2; const k = Math.min(1, enBuyuk / Math.max(gw, gh)); gw = Math.max(8, Math.round(gw * k)); gh = Math.max(8, Math.round(gh * k));
-  const out = T.filtre(T.duzelt(cx.getImageData(0, 0, W, H).data, W, H, q, gw, gh), gw, gh, s.filtre || 'sb');
+  const duz = T.duzelt(cx.getImageData(0, 0, W, H).data, W, H, q, gw, gh);
+  // siyah-beyaz seçiliyken fotoğraflı belge (kimlik, pasaport) simsiyah çıkar; böyle sayfa kendiliğinden renkli aydınlatılır
+  if (s.filtre === 'sb' && s.fotolu == null && gw * gh <= 400000) s.fotolu = T.fotoVar(duz, gw, gh) ? 1 : 0;
+  const out = T.filtre(duz, gw, gh, s.filtre === 'sb' && s.fotolu ? 'ay' : (s.filtre || 'ay'));
   let oc = tuval(gw, gh); oc.getContext('2d').putImageData(new ImageData(out, gw, gh), 0, 0);
   const don = ((s.don || 0) % 4 + 4) % 4;
   if (don){ const r = tuval(don % 2 ? gh : gw, don % 2 ? gw : gh), rx = r.getContext('2d'); rx.translate(r.width / 2, r.height / 2); rx.rotate(don * Math.PI / 2); rx.drawImage(oc, -gw / 2, -gh / 2); oc = r; }
@@ -52,12 +55,15 @@ export function belgelereBol(sira, cikti, bol = []){
 }
 
 export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = async () => [], dosyaAraci = null}){
-  const metaAl = () => ({ad: '', sira: [], bol: [], cikti: 'tek', kalite: 'std', filtre: depo.al('taramaFiltre', 'sb'), ...(depo.al('taramaTaslak', null) || {})});
+  const metaAl = () => ({ad: '', sira: [], bol: [], cikti: 'tek', kalite: 'std', filtre: depo.al('taramaFiltre', 'ay'), ...(depo.al('taramaTaslak', null) || {})});
   let M = metaAl(); const S = new Map(); // kimlik → sayfa kaydı
   const metaYaz = () => { depo.koy('taramaTaslak', M); };
   const varsayilanAd = () => 'tarama-' + new Date().toISOString().slice(0, 10);
   let yuklendi = false;
-  async function yukle(){ if (yuklendi) return; M = metaAl(); S.clear();
+  async function yukle(){ if (yuklendi) return;
+    // 6 Aralık 2026: varsayılan görünüm siyah-beyazdan aydınlatılmış renkliye alındı; eski kayıtlı tercih bir kez yenilenir
+    if (!depo.al('taramaAyGecis', false)){ depo.koy('taramaAyGecis', true); depo.koy('taramaFiltre', 'ay'); const t = depo.al('taramaTaslak', null); if (t && t.filtre === 'sb'){ t.filtre = 'ay'; depo.koy('taramaTaslak', t); } }
+    M = metaAl(); S.clear();
     try { for (const s of await VT.hepsi('sayfa')) S.set(s.id, s); } catch(e){}
     M.sira = M.sira.filter(id => S.has(id)); for (const id of S.keys()) if (!M.sira.includes(id)) M.sira.push(id); // taslaktaki her sayfa görünür kalsın
     M.bol = M.bol.filter(id => S.has(id)); metaYaz(); yuklendi = true; }
@@ -166,10 +172,10 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   }
   let arayaYer = null; // "sonrasına sayfa çek": yeni sayfa bu sıraya yerleşir
   function filtreSec(s){
-    perde(`<h2>Görünüm</h2><label>Görünüm</label><select id="fS">${Object.entries(FILTRE).map(([k, a]) => `<option value="${k}" ${k === (s.filtre || 'sb') ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    perde(`<h2>Görünüm</h2><label>Görünüm</label><select id="fS">${Object.entries(FILTRE).map(([k, a]) => `<option value="${k}" ${k === (s.filtre || 'ay') ? 'selected' : ''}>${a}</option>`).join('')}</select>
       <div class="yanyana"><button class="dugme" id="fB">Yalnız bu sayfa</button><button class="dugme ikincil" id="fH">Bütün sayfalar</button></div>`, (p, kapat) => {
       const uygula = async hepsi => { const f = p.querySelector('#fS').value, L = hepsi ? M.sira.map(id => S.get(id)) : [s]; kapat(); toast('Görünüm uygulanıyor…');
-        for (const x of L){ x.filtre = f; await kucukYap(x); await sayfaKaydet(x); } if (hepsi){ M.filtre = f; depo.koy('taramaFiltre', f); metaYaz(); } ciz(); };
+        for (const x of L){ x.filtre = f; x.fotolu = 0; await kucukYap(x); await sayfaKaydet(x); } if (hepsi){ M.filtre = f; depo.koy('taramaFiltre', f); metaYaz(); } ciz(); };
       p.querySelector('#fB').onclick = () => uygula(false); p.querySelector('#fH').onclick = () => uygula(true);
     });
   }

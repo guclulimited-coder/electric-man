@@ -72,9 +72,64 @@ export function duzelt(kaynak, sw, sh, koseler, W, Hh){
   return out;
 }
 
-// Filtre: 'renk' | 'gri' | 'sb' (siyah-beyaz: yerel ortalamaya göre eşik, gölgeleri temizler)
+// Kâğıt zemini haritası: görüntü kaba karelere bölünür, her karede en açık %10'luk dilimin rengi kâğıt sayılır.
+// Fotoğraf gibi koyu bölgelerde zemin çok düşük çıkmasın diye genel kâğıt beyazının %70'inin altına inilmez; sonra yumuşatılır.
+function zeminHarita(px, W, H){
+  const n = Math.max(24, Math.round(Math.max(W, H) / 28)), gw = Math.ceil(W / n), gh = Math.ceil(H / n), Z = new Float32Array(gw * gh * 3), hist = new Uint32Array(256);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++){
+    const x1 = Math.min(W, (gx + 1) * n), y1 = Math.min(H, (gy + 1) * n), adim = Math.max(1, Math.floor(n / 12));
+    for (let k = 0; k < 3; k++){
+      hist.fill(0); let say = 0;
+      for (let y = gy * n; y < y1; y += adim) for (let x = gx * n; x < x1; x += adim){ hist[px[(y * W + x) * 4 + k]]++; say++; }
+      let t = 0, v = 255; for (; v > 0; v--){ t += hist[v]; if (t >= say * .1) break; }
+      Z[(gy * gw + gx) * 3 + k] = v;
+    }
+  }
+  for (let k = 0; k < 3; k++){
+    const d = []; for (let i = 0; i < gw * gh; i++) d.push(Z[i * 3 + k]); d.sort((x, y) => x - y);
+    const taban = Math.max(60, d[Math.floor(d.length * .75)] * .7);
+    for (let i = 0; i < gw * gh; i++) if (Z[i * 3 + k] < taban) Z[i * 3 + k] = taban;
+  }
+  for (let tur = 0; tur < 2; tur++){ const Y = Z.slice();
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) for (let k = 0; k < 3; k++){
+      let t = 0, m = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){ const x = gx + dx, y = gy + dy; if (x < 0 || y < 0 || x >= gw || y >= gh) continue; t += Y[(y * gw + x) * 3 + k]; m++; }
+      Z[(gy * gw + gx) * 3 + k] = t / m;
+    } }
+  return {Z, gw, gh, n};
+}
+// Aydınlatılmış renkli: gölgeyi ve sarı tonu siler, kâğıdı beyazlatır, yazıyı koyulaştırır; renkler ve fotoğraflar korunur.
+export function aydinlat(px, W, H){
+  const {Z, gw, gh, n} = zeminHarita(px, W, H), egri = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++){ const t = Math.min(1, v / 240); egri[v] = Math.round(255 * (t < .5 ? 2 * t * t * .9 + t * .1 : 1 - Math.pow(-2 * t + 2, 2) / 2 * .9 - (1 - t) * .1)); }
+  for (let y = 0; y < H; y++){
+    const fy = Math.min(gh - 1, Math.max(0, (y + .5) / n - .5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ay = fy - y0;
+    for (let x = 0; x < W; x++){
+      const fx = Math.min(gw - 1, Math.max(0, (x + .5) / n - .5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), ax = fx - x0, o = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++){
+        const z = (Z[(y0 * gw + x0) * 3 + k] * (1 - ax) + Z[(y0 * gw + x1) * 3 + k] * ax) * (1 - ay) + (Z[(y1 * gw + x0) * 3 + k] * (1 - ax) + Z[(y1 * gw + x1) * 3 + k] * ax) * ay;
+        px[o + k] = egri[Math.min(255, Math.round(px[o + k] * 255 / z))];
+      }
+    }
+  }
+  return px;
+}
+// Sayfada fotoğraf ya da renkli desen var mı? (zemin düzeltildikten sonra ara tonların ve renkli noktaların payı)
+export function fotoVar(px, W, H){
+  const {Z, gw, gh, n} = zeminHarita(px, W, H), adim = Math.max(1, Math.round(Math.max(W, H) / 400)); let ara = 0, renkli = 0, say = 0;
+  for (let y = 0; y < H; y += adim) for (let x = 0; x < W; x += adim){
+    const g = Math.min(gw - 1, Math.floor(x / n)) + Math.min(gh - 1, Math.floor(y / n)) * gw, o = (y * W + x) * 4;
+    const r = Math.min(255, px[o] * 255 / Z[g * 3]), gr = Math.min(255, px[o + 1] * 255 / Z[g * 3 + 1]), b = Math.min(255, px[o + 2] * 255 / Z[g * 3 + 2]);
+    const p = .299 * r + .587 * gr + .114 * b; say++;
+    if (p > 70 && p < 185) ara++;
+    if (Math.max(r, gr, b) - Math.min(r, gr, b) > 60) renkli++;
+  }
+  return ara / say > .09 || renkli / say > .05;
+}
+
+// Filtre: 'ay' (aydınlatılmış renkli) | 'renk' | 'gri' | 'sb' (siyah-beyaz: yerel ortalamaya göre eşik, gölgeleri temizler)
 export function filtre(px, W, H, tur){
   if (tur === 'renk') return px;
+  if (tur === 'ay') return aydinlat(px, W, H);
   const g = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) g[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
   if (tur === 'gri'){ for (let i = 0; i < W * H; i++){ const v = Math.min(255, Math.max(0, (g[i] - 20) * 1.15)); px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; } return px; }
