@@ -330,9 +330,21 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
         q.querySelector('#eV').onclick = k2; q.querySelector('#eS').onclick = async () => { for (const id of M.sira) await VT.sil('sayfa', id).catch(() => {}); S.clear(); M.sira = []; M.bol = []; M.ad = ''; M.cikti = 'tek'; metaYaz(); k2(); ciz(); }; });
     }
   }
+  // Ekrana sonradan dönüldüğünde eski çekim karşılamasın: son sayfası 10 dakikadan eski taslak kendiliğinden belge yapılıp
+  // Taramalarım'a kaydedilir, ekran boş açılır. Hiçbir sayfa kaybolmaz. Belge yapılamazsa taslak olduğu gibi kalır.
+  async function eskiTaslagiKaldir(){
+    if (!M.sira.length) return;
+    const son = Math.max(...M.sira.map(id => (S.get(id) || {}).zaman || 0)); if (Date.now() - son < 10 * 60000) return;
+    try {
+      const L = await pdfUret(() => {});
+      for (const x of L) await VT.koy('arsiv', {id: yeniId(), ad: x.ad, zaman: son || Date.now(), sayfa: x.sayfa, boyut: x.veri.length, blob: new Blob([x.veri], {type: 'application/pdf'})});
+      const n = M.sira.length; for (const id of M.sira) await VT.sil('sayfa', id).catch(() => {}); S.clear(); M.sira = []; M.bol = []; M.ad = ''; M.cikti = 'tek'; metaYaz();
+      toast(`Önceki tarama (${n} sayfa) Taramalarım'a kaydedildi`);
+    } catch(e){ console.warn(e); }
+  }
   async function ekranAc(){
     ekran.innerHTML = '<div id="trmKok"><div class="kart"><h2>Belge tarama</h2><div class="bos">Açılıyor…</div></div></div>';
-    await yukle(); if (M.sira.length && !ekranAc.soylendi){ ekranAc.soylendi = true; toast(`Yarım kalan taraman duruyor: ${M.sira.length} sayfa`); }
+    await yukle(); await eskiTaslagiKaldir();
     await ciz();
   }
   // ana sayfa araması için: arşivdeki belgeler ve birini açma
