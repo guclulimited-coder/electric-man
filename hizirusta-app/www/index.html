@@ -269,7 +269,7 @@ function hesapAc(id, on){
 /* ---------- Teklif ---------- */
 const MALZEME = [['NYM 3x2,5 kablo', 'm'], ['NYM 3x1,5 kablo', 'm'], ['NYM 5x6 kablo', 'm'], ['Spiral boru 16 mm', 'm'], ['Sıva altı buat', 'adet'], ['Anahtar', 'adet'], ['Priz (topraklı)', 'adet'],
   ['Otomat sigorta 16 A', 'adet'], ['Otomat sigorta 25 A', 'adet'], ['Kaçak akım rölesi 30 mA', 'adet'], ['Sigorta kutusu (12 modül)', 'adet'], ['Topraklama çubuğu', 'adet'], ['LED armatür', 'adet'], ['İşçilik', 'gün'], ['Proje ve test', 'iş']];
-const yeniTeklif = () => ({id: Date.now().toString(36), no: depo.al('sonNo', 0) + 1, tarih: new Date().toISOString().slice(0, 10), musteri: '', tel: '', adres: '', kalemler: [{ad: '', miktar: 1, birim: 'adet', fiyat: ''}], iskonto: 0, kdv: 20, not: 'Teklif 15 gün geçerlidir. Malzeme fiyatları değişirse güncellenir.', durum: 'Teklif verildi'});
+const yeniTeklif = () => ({id: Date.now().toString(36), no: depo.al('sonNo', 0) + 1, tarih: new Date().toISOString().slice(0, 10), musteri: '', tel: '', adres: '', kalemler: [{ad: '', miktar: 1, birim: 'adet', fiyat: ''}], iskonto: 0, kdv: PARA.birim() === 'TRY' ? 20 : depo.al('vergiOran', 0), not: (window.__t || (x => x))('Teklif 15 gün geçerlidir. Malzeme fiyatları değişirse güncellenir.'), durum: 'Teklif verildi'});
 let taslak = null;
 const BIRIMLER = ['adet', 'm', 'm²', 'kg', 'top', 'paket', 'takım', 'gün', 'saat', 'iş'];
 
@@ -347,7 +347,7 @@ function teklifEkrani(t){
   <div class="kart"><h2>Malzeme ve işçilik</h2><p class="alt-baslik">Malzeme veya iş adı, miktarı, birimi ve birim fiyatı (KDV hariç)</p><div id="kalemler"></div>
     <datalist id="malzemeler">${MALZEME.map(m => `<option value="${m[0]}">`).join('')}</datalist>
     <div class="yanyana"><button class="dugme ikincil" id="ekle">+ Kalem ekle</button><button class="dugme ikincil" id="bfEkle">📖 2026 birim fiyattan ekle</button></div>
-    <div class="satir"><div><label>İskonto (%)</label><input id="iskonto" type="number" min="0" max="100" value="${taslak.iskonto}"></div><div><label>KDV (%)</label><select id="kdv">${[20, 10, 1, 0].map(k => `<option ${k == taslak.kdv ? 'selected' : ''}>${k}</option>`).join('')}</select></div></div>
+    <div class="satir"><div><label>İskonto (%)</label><input id="iskonto" type="number" min="0" max="100" value="${taslak.iskonto}"></div><div><label>KDV (%)</label>${PARA.birim() === 'TRY' ? `<select id="kdv">${[20, 10, 1, 0].map(k => `<option ${k == taslak.kdv ? 'selected' : ''}>${k}</option>`).join('')}</select>` : `<input id="kdv" type="number" min="0" max="60" step="any" value="${taslak.kdv}">`}</div></div>
     <div class="toplam" id="toplam"></div>
     <label>Not</label><textarea id="not" rows="2">${kacis(taslak.not)}</textarea>
     <div class="yanyana"><button class="dugme" id="kaydet">Kaydet</button><button class="dugme ikincil" id="yazdir">Belge / PDF</button><button class="dugme ikincil" id="wp">WhatsApp</button><button class="dugme ikincil" id="yeni">Yeni teklif</button></div></div>`;
@@ -356,7 +356,7 @@ function teklifEkrani(t){
   kalemCiz();
   ['musteri', 'tel', 'adres', 'tarih', 'not'].forEach(k => $('#' + k).oninput = e => { taslak[k] = e.target.value; otoKaydet(); });
   $('#iskonto').oninput = e => { taslak.iskonto = +e.target.value || 0; toplamCiz(); otoKaydet(); };
-  $('#kdv').onchange = e => { taslak.kdv = +e.target.value; toplamCiz(); otoKaydet(); };
+  $('#kdv').onchange = $('#kdv').oninput = e => { taslak.kdv = +e.target.value || 0; if (PARA.birim() !== 'TRY') depo.koy('vergiOran', taslak.kdv); toplamCiz(); otoKaydet(); }; // yurt dışında oran serbest yazılır ve hatırlanır
   $('#bfEkle').onclick = async () => { const bf = await import('./bf.mjs'); if (!document.getElementById('bfStil')){ const st = document.createElement('style'); st.id = 'bfStil'; st.textContent = bf.STIL; document.head.appendChild(st); }
     bf.pencere(x => { const bos = taslak.kalemler.findIndex(k => !k.ad && !k.fiyat); const k = {ad: x.poz + ' ' + x.ad, miktar: 1, birim: bf.birimCevir(x.birim), fiyat: String(x.fiyat)}; if (bos >= 0) taslak.kalemler[bos] = k; else taslak.kalemler.push(k); kalemCiz(); toplamCiz(); toast('Poz eklendi; miktarı girin'); }); };
   $('#ekle').onclick = () => { taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); ekran.querySelectorAll('.kalem input[data-k="ad"]').forEach((x, i, a) => i === a.length - 1 && x.focus()); };

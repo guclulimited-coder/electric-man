@@ -54,25 +54,37 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
   const ust = (baslik, acik) => `<button class="geri">‹ Finans</button><div class="kart"><h2>${baslik}</h2>${acik ? `<p class="alt-baslik">${acik}</p>` : ''}`;
   const geriBagla = () => $('.geri').onclick = () => ana();
 
+  // Yurt dışı modu (para birimi lira değilse): Türkiye mevzuatına özel araçlar (bordro, tevkifat, stopaj, sözleşme şablonları) gösterilmez;
+  // yerlerine ülkeden bağımsız, oranı kullanıcının girdiği vergi hesabı gelir.
+  const YD = PARA.birim() !== 'TRY';
   const ARAC = [
-    ['kdv', '%', 'KDV ve tevkifat', 'Fatura tutarı, tevkifat, stopaj', false],
+    YD ? ['kdv', '%', 'Vergi hesabı', 'Vergi dahil ve hariç tutar', false] : ['kdv', '%', 'KDV ve tevkifat', 'Fatura tutarı, tevkifat, stopaj', false],
     ['maas', '₺', 'Maaş hesabı', 'Brütten nete, netten brüte, işveren maliyeti', false],
     ['hakedis', 'H', 'Hakediş', 'Sözleşme kalemlerinden aylık hakediş', true],
     ['cari', 'C', 'Cari hesaplar', 'Müşteri, tedarikçi, taşeron borç-alacak', true],
     ['cek', '🧾', 'Çek ve senet', 'Vade takibi, tahsil ve ödeme', true],
     ['karzarar', '📈', 'Şantiye kâr-zarar', 'Gelir, gider ve kâr oranı', true],
     ['sozlesme', '📜', 'Sözleşme şablonları', 'Taşeron, hizmet, malzeme alım', true]
-  ];
+  ].filter(a => !YD || (a[0] !== 'maas' && a[0] !== 'sozlesme'));
   function ana(){
-    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Finans</h2><p class="alt-baslik">Hakediş, cari, çek-senet, maaş ve vergi hesapları.</p>
+    ekran.innerHTML = `<button class="geri">‹ Geri</button><div class="kart"><h2>Finans</h2><p class="alt-baslik">${YD ? 'Hakediş, cari, çek-senet ve vergi hesapları.' : 'Hakediş, cari, çek-senet, maaş ve vergi hesapları.'}</p>
       <div class="izgara">${ARAC.map(([id, ik, ad, acik]) => `<button class="secim" data-f="${id}"><span class="ik">${ik}</span><b>${ad}</b><span>${acik}</span></button>`).join('')}</div>
-      <p class="not">Oranlar 2026 içindir. Bu araçlar muhasebeci ve avukat görüşünün yerine geçmez.</p></div>`;
+      <p class="not">${YD ? 'Bu araçlar muhasebeci ve avukat görüşünün yerine geçmez.' : 'Oranlar 2026 içindir. Bu araçlar muhasebeci ve avukat görüşünün yerine geçmez.'}</p></div>`;
     $('.geri').onclick = geri;
     ekran.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const a = ARAC.find(x => x[0] === b.dataset.f); if (a[4] && !Paket.aktif) return kilit(a[2]); ({kdv, maas, hakedis, cari, cek, karzarar, sozlesme})[a[0]](); scrollTo(0, 0); });
   }
 
   /* ---------- KDV ve tevkifat ---------- */
   function kdv(){
+    if (YD){ // ülkeden bağımsız vergi hesabı: oran kullanıcıdan
+      ekran.innerHTML = ust('Vergi hesabı', 'Tutarın vergisini ve vergi dahil karşılığını hesaplar.') + `<form id="f">
+        <label>Tutar (₺)</label><input id="t" inputmode="decimal" value="1000"><label>Tutar</label><select id="dahil"><option value="0">Vergi hariç</option><option value="1">Vergi dahil</option></select>
+        <label>Vergi oranı (%)</label><input id="k" type="number" min="0" max="60" step="any" value="${depo.al('vergiOran', 0)}"></form><div class="sonuc" id="s"></div></div>`;
+      geriBagla();
+      const calis = () => { const t = sayiAlNokta($('#t').value), k = (+$('#k').value || 0) / 100, mat = +$('#dahil').value ? t / (1 + k) : t; depo.koy('vergiOran', +$('#k').value || 0);
+        $('#s').innerHTML = `<div class="alt-baslik">Vergi dahil tutar</div><div class="buyuk">${tl(mat * (1 + k))}</div>` + dl([['Vergi hariç tutar', tl(mat)], ['Vergi', tl(mat * k)]]); };
+      $('#f').oninput = calis; calis(); return;
+    }
     ekran.innerHTML = ust('KDV ve tevkifat', 'Faturanın kesintilerini ve ödenecek tutarı hesaplar.') + `<form id="f">
       <label>Tutar (₺)</label><input id="t" inputmode="decimal" value="100000"><label>Tutar</label><select id="dahil"><option value="0">KDV hariç</option><option value="1">KDV dahil</option></select>
       <label>KDV oranı</label><select id="k"><option value="20">%20</option><option value="10">%10</option><option value="1">%1</option></select>
@@ -117,15 +129,15 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
   const sozTutar = s => s.kalemler.reduce((t, k) => t + (+k.miktar || 0) * (+k.fiyat || 0), 0);
   function sozForm(s){
     const yeni = !s;
-    s = s || {id: yeniId(), ad: '', isveren: '', kalemler: [], hakedisler: [], kdv: 20, tevkifat: 1, stopaj: 5, teminat: 0, avans: 0, zaman: Date.now()};
+    s = s || {id: yeniId(), ad: '', isveren: '', kalemler: [], hakedisler: [], kdv: YD ? depo.al('vergiOran', 0) : 20, tevkifat: YD ? 0 : 1, stopaj: YD ? 0 : 5, teminat: 0, avans: 0, zaman: Date.now()};
     const isler = depo.al('isler', []).filter(x => x.kalemler && x.kalemler.some(k => k.ad));
     const satir = (k, i) => `<tr data-i="${i}"><td><input class="kA" value="${kacis(k.ad)}" style="min-width:150px"></td><td><input class="kB" value="${kacis(k.birim || '')}" style="width:52px"></td><td><input class="kM" inputmode="decimal" value="${kacis(k.miktar ?? '')}" style="width:70px"></td><td><input class="kF" inputmode="decimal" value="${kacis(k.fiyat ?? '')}" style="width:80px"></td><td><button class="kS" style="border:0;background:none;color:var(--kotu);font-size:18px">×</button></td></tr>`;
     perde(`<h2>${yeni ? 'Yeni sözleşme' : 'Sözleşme'}</h2><label>İş / sözleşme adı</label><input id="sA" value="${kacis(s.ad)}"><label>İşveren</label><input id="sI" value="${kacis(s.isveren)}">
       ${isler.length ? `<label>Kalemleri tekliften al</label><select id="sT"><option value="">Seç…</option>${isler.map(x => `<option value="${x.id}">No ${x.no} · ${kacis(x.musteri || '')}</option>`).join('')}</select>` : ''}
       <label>Kalemler (birim fiyat KDV hariç)</label><div style="overflow:auto"><table class="pt" style="font-size:12px"><thead><tr><th>Kalem</th><th>Birim</th><th>Miktar</th><th>Birim fiyat</th><th></th></tr></thead><tbody id="sK">${s.kalemler.map(satir).join('')}</tbody></table></div>
       <button class="dugme ikincil" id="sE" style="margin-top:6px">+ Kalem</button>
-      <div class="satir"><div><label>KDV %</label><input id="sKdv" type="number" value="${s.kdv}"></div><div><label>KDV tevkifatı</label><select id="sTv">${TEVKIFAT.map(([k, a], i) => `<option value="${i}" ${i === s.tevkifat ? 'selected' : ''}>${k === '0' ? 'Yok' : k}</option>`).join('')}</select></div></div>
-      <div class="satir"><div><label>Stopaj %</label><input id="sSt" type="number" value="${s.stopaj}"></div><div><label>Teminat kesintisi %</label><input id="sTe" type="number" value="${s.teminat}"></div></div>
+      <div class="satir"><div><label>KDV %</label><input id="sKdv" type="number" value="${s.kdv}"></div><div${YD ? ' style="display:none"' : ''}><label>KDV tevkifatı</label><select id="sTv">${TEVKIFAT.map(([k, a], i) => `<option value="${i}" ${i === s.tevkifat ? 'selected' : ''}>${k === '0' ? 'Yok' : k}</option>`).join('')}</select></div></div>
+      <div class="satir"><div${YD ? ' style="display:none"' : ''}><label>Stopaj %</label><input id="sSt" type="number" value="${s.stopaj}"></div><div><label>Teminat kesintisi %</label><input id="sTe" type="number" value="${s.teminat}"></div></div>
       <label>Şantiye katılım payı % (genel kesinti)</label><input id="sKp" type="number" step="any" value="${s.katilim || ''}" placeholder="Örn. 1,5">
       <label>Verilen avans (₺, hakedişlerden düşülür)</label><input id="sAv" inputmode="decimal" value="${s.avans || ''}">
       <div class="yanyana"><button class="dugme" id="sKay">Kaydet</button>${yeni ? '' : '<button class="dugme ikincil" id="sSil" style="color:var(--kotu)">Sil</button>'}</div>`, (p, kapat) => {
@@ -323,7 +335,7 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri, Pak
   // Şantiye iş takibinden: sözleşmeyi kur/güncelle, bu ayın hakedişine kümülatif oranları yaz ve hakediş formunu aç
   async function hakedisAktar({id, ad, isveren, kalemler, miktar}){
     let s = (await VT.hepsi('sozlesme')).find(x => x.id === id);
-    if (!s) s = {id, ad, isveren, kalemler: [], hakedisler: [], kdv: 20, tevkifat: 1, stopaj: 5, teminat: 5, katilim: 1.5, avans: 0, zaman: Date.now()};
+    if (!s) s = YD ? {id, ad, isveren, kalemler: [], hakedisler: [], kdv: depo.al('vergiOran', 0), tevkifat: 0, stopaj: 0, teminat: 0, katilim: 0, avans: 0, zaman: Date.now()} : {id, ad, isveren, kalemler: [], hakedisler: [], kdv: 20, tevkifat: 1, stopaj: 5, teminat: 5, katilim: 1.5, avans: 0, zaman: Date.now()};
     const eski = s.kalemler; s.kalemler = kalemler; s.ad = ad; if (isveren) s.isveren = isveren;
     // kalem sırası değiştiyse önceki hakedişlerin miktarlarını ada göre eşle
     if (eski.length && eski.map(k => k.ad).join('|') !== kalemler.map(k => k.ad).join('|')) for (const h of s.hakedisler){ const m = {}; eski.forEach((k, i) => m[k.ad] = h.miktar[i]); h.miktar = kalemler.map(k => m[k.ad] || 0); }
