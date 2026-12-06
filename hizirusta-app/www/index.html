@@ -45,6 +45,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--vurgu);outline-o
 .not{font-size:12px;color:var(--soluk);margin-top:10px}
 .kilit{text-align:center;padding:26px 18px}
 .kilit .ik{font-size:34px}
+.vipliste{list-style:none;margin:10px auto 14px;padding:0;max-width:330px;text-align:start}.vipliste li{padding:5px 0 5px 28px;position:relative;font-weight:600}.vipliste li::before{content:'✓';position:absolute;inset-inline-start:0;top:4px;width:20px;height:20px;border-radius:50%;background:#1fa971;color:#fff;font-size:13px;line-height:20px;text-align:center}[dir=rtl] .vipliste li{padding:5px 28px 5px 0}
 .kalem{display:grid;grid-template-columns:1fr 1fr 1fr 34px;gap:6px;align-items:end;margin-bottom:8px}
 .kalem input,.kalem select{padding:9px 8px}
 .kalem input[data-k="ad"]{grid-column:1/-1}
@@ -276,6 +277,17 @@ const PAKETLER = [
   {id: 'usta_paketi_haftalik', ad: 'Haftalık', fiyat: '99,99 ₺', sure: 'hafta'},
   {id: 'usta_paketi_aylik', ad: 'Aylık', fiyat: '249,99 ₺', sure: 'ay'},
   {id: 'usta_paketi_yillik', ad: 'Yıllık', fiyat: '2.499,99 ₺', sure: 'yıl', one: '%17 ucuz'}];
+// 6 Aralık 2026: fiyatlar mağazadan, kullanıcının kendi para biriminde alınır (yurt dışındaki kullanıcı ₺ görmesin).
+// Mağaza yanıt vermezse yukarıdaki Türkiye fiyatları kalır. Son alınan fiyatlar saklanır, ekran beklemeden açılır.
+{ const k = depo.al('paketFiyat', null); if (k) for (const p of PAKETLER) if (k[p.id]) p.fiyat = k[p.id]; }
+let fiyatIstendi = false;
+async function fiyatlariAl(){
+  if (fiyatIstendi || !(window.EMNative && window.EMNative.call)) return false; fiyatIstendi = true; let degisti = false; const k = {};
+  for (const p of PAKETLER){ try { const r = await window.EMNative.call({action: 'subPrice', id: p.id}); if (r && r.price){ k[p.id] = r.price; if (p.fiyat !== r.price){ p.fiyat = r.price; degisti = true; } } } catch(e){} }
+  if (Object.keys(k).length) depo.koy('paketFiyat', k); else fiyatIstendi = false;
+  return degisti;
+}
+setTimeout(() => { fiyatlariAl(); }, 2500);
 function paketSecim(){
   return `<div class="paketler">${PAKETLER.map(p => `<button class="paket${p.id === 'usta_paketi_yillik' ? ' secili' : ''}" data-paket="${p.id}">${p.one ? `<span class="rozet-k">${p.one}</span>` : ''}<b>${p.ad}</b><span class="fy">${p.fiyat}</span><span class="sr">/ ${p.sure}</span></button>`).join('')}</div>`;
 }
@@ -283,7 +295,7 @@ function paketBagla(sonra){
   document.querySelectorAll('[data-paket]').forEach(b => b.onclick = async () => { if (await Paket.satinAl(b.dataset.paket) && sonra) sonra(); });
 }
 function aboneBilgi(){
-  return `<div class="not" style="text-align:center;margin-top:10px">VIP Paket: haftalık 99,99 ₺, aylık 249,99 ₺ veya yıllık 2.499,99 ₺. Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.<br>
+  return `<div class="not" style="text-align:center;margin-top:10px"><span>VIP Paket</span>: ${PAKETLER.map(p => `<span>${p.ad}</span> <span>${p.fiyat}</span>`).join(' · ')}<br><span>Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse aynı süre için otomatik yenilenir ve ücret mağaza hesabınızdan alınır. İptal ve yönetim: mağaza hesap ayarlarınız.</span><br>
   ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? `<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Kullanım Koşulları</a> · ` : ''}<a href="https://electricman.tusneldax.com/hizirusta/gizlilik.html" target="_blank" rel="noopener">Gizlilik Politikası</a> · <a href="#" id="geriYukle">Satın alımları geri yükle</a> · <a href="#" id="kodVar">Kodum var</a></div>
   <div id="kodKutu" style="display:none;margin-top:8px;gap:6px"><input id="kodGir" placeholder="Kod" autocomplete="off" style="flex:1"><button class="dugme" id="kodTamam">Uygula</button></div>`;
 }
@@ -314,9 +326,11 @@ function aboneBagla(){
 }
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
-  ekran.innerHTML = `<div class="kart kilit"><div class="ik">🔒</div><h2>VIP Paket</h2><p class="alt-baslik">${neIcin} VIP Paket'te.<br>Teklif, keşif ve maliyet, şantiye yönetimi, hakediş ve finans, dosya çevirme. Reklamsız.</p>
-  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button>` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
+  ekran.innerHTML = `<div class="kart kilit"><div class="ik">⭐</div><h2>VIP Paket</h2><p class="alt-baslik">${neIcin} VIP Paket'te.</p>
+  <ul class="vipliste"><li>Logolu teklif ve keşif, dakikalar içinde PDF</li><li>Şantiye, hakediş ve finans takibi</li><li>Dosya çevirme: PDF, Word, Excel</li><li>Hiç reklam yok</li><li>İstediğin zaman iptal et</li></ul>
+  ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button><div class="not" style="margin-top:14px">Ya da hemen abone ol:</div>${paketSecim()}` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
   aboneBagla();
+  fiyatlariAl().then(d => { if (d && document.querySelector('.kilit')) kilitEkrani(neIcin); }); // mağaza fiyatı geldiyse ekran yerel para birimiyle yenilenir
   const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
   paketBagla(() => git(aktifSekme));
 }
