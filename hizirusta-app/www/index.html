@@ -121,6 +121,7 @@ table.pt td.h sup{color:var(--vurgu);font-size:9px}
 
 <script type="module">
 import * as DIL from './i18n.mjs';
+import * as PARA from './para.mjs';
 DIL.baslat();
 import * as H from './hesap.mjs';
 import * as T from './tarama.mjs';
@@ -143,7 +144,7 @@ import {simge} from './simge.mjs';
 import * as ARA from './araclar.mjs';
 const $ = s => document.querySelector(s), ekran = $('#ekran');
 const sayi = (x, n = 2) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
-const tl = x => Number(x).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
+const tl = x => PARA.yaz(x); // seçili para biriminde (para.mjs)
 const kacis = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const depo = {
   al(k, v){ try { const x = localStorage.getItem('ec-' + k); return x === null ? v : JSON.parse(x); } catch(e){ return v; } },
@@ -706,6 +707,7 @@ function ayarEkrani(){
     ${depo.al('abone', false) ? '' : paketSecim()}${aboneBilgi()}</div>
     <div class="kart"><h2>Promosyon kodu</h2><p class="alt-baslik">Sana verilen kodu yaz; VIP Paket açılır.</p><div style="display:flex;gap:6px"><input id="prK" placeholder="Kod" autocomplete="off" style="flex:1;text-transform:uppercase"><button class="dugme" id="prT">Uygula</button></div></div>
     <div class="kart"><h2>Arkadaşlarım</h2><p class="alt-baslik">Arkadaşlarını ekle, davet kodunu paylaş, telsiz kanalına çağır.</p><div class="yanyana"><button class="dugme ikincil" id="arkA">Arkadaşlarım ve davet${depo.al('arkadasSay', 0) ? ' (' + depo.al('arkadasSay', 0) + ')' : ''}</button></div></div>
+    <div class="kart"><h2>Para birimi</h2><p class="alt-baslik">Teklif, puantaj ve finans tutarları bu para biriminde yazılır.</p><select id="paraSec" translate="no">${Object.entries(PARA.BIRIMLER).map(([k, v]) => `<option value="${k}" ${PARA.birim() === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select></div>
     <div class="kart"><h2>Dil · Language · اللغة · Язык · Sprache</h2><select id="dilSec">${[['', 'Telefonun dili']].concat(Object.entries(DIL.DILLER)).map(([k, v]) => `<option value="${k}" ${(localStorage.getItem('ec-dil') || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="kart"><h2>Destek</h2><p class="alt-baslik">Uygulamayla ilgili sorunu yaz, ekran görüntüsü ekle ve adım adım yardım al.</p><button class="dugme ikincil" id="destekAc">Yapay zekâ desteği aç</button></div>
     <div class="kart"><h2>Yedekleme</h2><p class="alt-baslik">Telefondaki bütün kayıtlarını (teklif, şantiye, hakediş, puantaj, finans, ayarlar) tek dosyaya yedekle; iCloud Drive, Google Drive ya da bilgisayarına kaydet. Telefon değişince ya da silinince geri yükle.</p>
@@ -736,6 +738,7 @@ function ayarEkrani(){
   $('#kaydet').onclick = () => { ['ad', 'tel', 'adres', 'vd', 'vno'].forEach(k => f[k] = $('#' + k).value.trim()); f.vergi = [f.vd && f.vd + ' V.D.', f.vno && 'VKN ' + f.vno].filter(Boolean).join(' · '); depo.koy('firma', f); toast('Kaydedildi'); };
   paketBagla(() => git(aktifSekme));
   $('#dilSec').onchange = e => DIL.sec(e.target.value);
+  $('#paraSec').onchange = e => PARA.sec(e.target.value);
   aboneBagla();
 }
 

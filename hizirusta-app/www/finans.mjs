@@ -1,6 +1,7 @@
 // SantiyeX — Finans (29 Kasım 2026): KDV ve tevkifat, maaş (brütten nete), hakediş, cari hesap, çek ve senet, şantiye kâr-zarar, sözleşme şablonları.
 // Oranlar 2026 içindir; mevzuat değişirse güncellenmelidir. Muhasebe ve hukuk danışmanlığı yerine geçmez.
 import {santiyeListesi} from './santiye.mjs';
+import * as PARA from './para.mjs';
 
 const VT = {
   db: null,
@@ -16,7 +17,7 @@ const VT = {
 const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const bugun = () => new Date().toISOString().slice(0, 10);
 const tarihYaz = t => t ? new Date(t).toLocaleDateString('tr-TR', {day: '2-digit', month: '2-digit', year: 'numeric'}) : '';
-const tl = x => (Math.round((+x || 0) * 100) / 100).toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
+const tl = x => PARA.yaz(x);
 const sayiAl = x => parseFloat(String(x ?? '').replace(/\./g, '').replace(',', '.')) || 0;
 const sayiAlNokta = x => parseFloat(String(x ?? '').replace(',', '.')) || 0;
 

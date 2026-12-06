@@ -1,3 +1,4 @@
+import * as PARA from './para.mjs';
 // SantiyeX — İş takibi (pursantajlı ilerleme), 29 Kasım 2026.
 // Kalemler düzenlenebilir; her kalemin genel işteki payı (%) seçilir. Hücreye yüzde ya da yapılan daire sayısı girilir.
 // Detaylı tablo: imalat yüzdesi (A), bölüm ve grup payı, katsayı, birim fiyat (götürü bedel × katsayı), imalat tutarı, grup ilerlemesi.
@@ -35,7 +36,7 @@ const SABLON = {
 const sablondan = k => SABLON[k].gruplar.flatMap(([g, gp, L]) => L.map(([ad, p]) => ({id: yeniId(), grup: g, ad, pay: Math.round(gp * p * 100) / 10000})));
 const yuv = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 const yz = x => '%' + yuv(x, x < 10 ? 2 : 1).toLocaleString('tr-TR');
-const tl = x => (Math.round(x * 100) / 100).toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₺';
+const tl = x => PARA.yaz(x);
 
 /* Değer yazma: her değişiklik geçmişe (kim, ne zaman, eski, yeni) ve ortak şantiye kuyruğuna girer */
 let KIM = () => '';

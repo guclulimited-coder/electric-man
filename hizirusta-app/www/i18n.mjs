@@ -1,5 +1,6 @@
 // SantiyeX — dil desteği (29 Kasım 2026): Türkçe (asıl), English, العربية, Русский, Deutsch.
 // Sayfalar Türkçe yazılır; bu katman ekrana gelen yazıları sözlükten çevirir (sayılar korunur).
+import * as PARA from './para.mjs';
 export const DILLER = {tr: 'Türkçe', en: 'English', ar: 'العربية', ru: 'Русский', de: 'Deutsch'};
 export function secili(){
   let d = null; try { d = localStorage.getItem('ec-dil'); } catch(e){}
@@ -12,22 +13,30 @@ const SAYI = /\d+(?:[.,]\d+)*/g;
 export async function baslat(){
   const dil = secili();
   document.documentElement.lang = dil;
-  if (dil === 'tr') return;
+  // para birimi lira değilse ekrandaki ₺ işaretleri kullanıcının işaretiyle değişir (Türkçe kullanan yurt dışı kullanıcı için de)
+  const sim = PARA.simge(), paraDegis = PARA.birim() !== 'TRY' && sim !== '₺';
+  if (dil === 'tr' && !paraDegis) return;
   if (dil === 'ar') document.documentElement.dir = 'rtl';
   let S = {};
-  try { S = (await (await fetch('dil.json')).json())[dil] || {}; } catch(e){ return; }
-  const cevir = metin => {
+  if (dil !== 'tr'){ try { S = (await (await fetch('dil.json')).json())[dil] || {}; } catch(e){ if (!paraDegis) return; } }
+  // Tutarlar kullanıcının para biriminde yazılır ("£1,234.50", "1.234,50 €"); sözlük anahtarlarında ise "₺{n}" durur.
+  // Bu yüzden aramada tutar bütün olarak "₺{n}" sayılır, çeviride yerine aynen konur.
+  const rk = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), SY = '\\d+(?:[.,\\u00a0\\u202f]\\d+)*';
+  const TUTAR = paraDegis ? new RegExp('[\\u200e\\u200f]*(?:' + rk(sim) + '\\s?' + SY + '|' + SY + '\\s?' + rk(sim) + ')[\\u200e\\u200f]*|' + SY, 'g') : SAYI;
+  const cevir0 = metin => {
     const t = metin.replace(/\s+/g, ' ').trim(); if (!t || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(t)) return null;
-    const sayilar = t.match(SAYI) || []; const anahtar = t.replace(SAYI, '{n}');
+    const sayilar = t.match(TUTAR) || [], tutarMi = v => paraDegis && v.includes(sim); const anahtar = t.replace(TUTAR, v => tutarMi(v) ? '₺{n}' : '{n}');
     const k = S[anahtar] ?? S[t]; if (k == null) return null;
-    let i = 0; const yeni = k.replace(/\{n\}/g, () => sayilar[i++] ?? '');
+    let i = 0; const yeni = k.replace(/₺?\{n\}/g, m => { const v = sayilar[i++] ?? ''; return tutarMi(v) ? v : (m[0] === '₺' ? '₺' : '') + v; });
     const bas = metin.match(/^\s*/)[0], son = metin.match(/\s*$/)[0];
     return bas + yeni + son;
   };
+  // önce çeviri (sözlük anahtarları ₺ ile yazılı), sonra işaret değişimi
+  const cevir = metin => { let s = cevir0(metin); if (paraDegis){ const k = s ?? metin; if (k.includes('₺')) s = k.split('₺').join(sim); } return s; };
   window.__t = s => cevir(s) ?? s;
   const islenen = new WeakMap();
   // translate="no" olan yerler (kullanıcının dosyaları, yazdığı metinler) çevrilmez
-  const dokunma = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !!(e && e.closest && e.closest('[translate="no"]')); };
+  const dokunma = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !!(e && e.closest && e.closest('[translate="no"],[data-tl]')); };
   const dugum = n => {
     if (dokunma(n)) return;
     if (n.nodeType === 3){
