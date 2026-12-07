@@ -110,8 +110,8 @@ DESC += ('\n\nVIP Paket (otomatik yenilenen abonelik): haftalık 99,99 TL, aylı
          'Gizlilik: ' + SITE + '/gizlilik.html')
 import re as _re
 DESC = _re.sub(r'[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]\s*', '', DESC)
-T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Şantiyenin dijital asistanı',
-         keywords='keşif,metraj,hakediş,dwg,pdf,birim fiyat,puantaj,teklif,şantiye,ihale,kablo,elektrik,inşaat',
+T = dict(name='SantiyeX: Şantiye Asistanı', subtitle='Tarama, PDF, teklif, puantaj',
+         keywords='belge tarayıcı,pdf dönüştürücü,telsiz,dwg,metraj,keşif,hakediş,kablo hesabı,elektrikçi,inşaat,ihale',
          promo='Proje, keşif, hesap, teklif, hakediş, şantiye takibi, dosya çevirme, şantiye forumu ve ihale dergisi tek uygulamada. İlk 3 gün bütün özellikler açık.',
          description=DESC)
 REVIEW_NOTES = (
@@ -157,8 +157,8 @@ L = {PRIMARY: T}
 EULA = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'
 GIZ = SITE + '/gizlilik.html'
 YABANCI = {
-  'en-US': dict(name='SantiyeX: Site Assistant', subtitle='The whole site in your pocket',
-    keywords='construction,site,electrician,quote,timesheet,takeoff,dwg,cad,cable,breaker,scanner,pdf,contractor',
+  'en-US': dict(name='SantiyeX: Site Assistant', subtitle='Scan, PDF, quotes, timesheets',
+    keywords='document scanner,pdf converter,walkie talkie,dwg viewer,electrician,cable calculator,contractor',
     promo='Calculators, branded quotes, timesheet, DWG project viewer with takeoff and document scanner in one app. First 3 days fully free.',
     description='''SantiyeX is a pocket assistant for contractors, electricians and engineers on site.
 
@@ -175,8 +175,8 @@ Languages: English, Türkçe, العربية, Русский. Built-in unit pric
 Master Pack (auto-renewing subscription): weekly, monthly or yearly. Payment is charged to your Apple ID; the subscription renews automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
 Terms of Use: ''' + EULA + '''
 Privacy: ''' + GIZ),
-  'ar-SA': dict(name='SantiyeX: مساعد الموقع', subtitle='موقع البناء كله في جيبك',
-    keywords='بناء,موقع,كهربائي,عرض سعر,دوام,حصر,dwg,كابل,قاطع,ماسح,pdf,مقاول',
+  'ar-SA': dict(name='SantiyeX: مساعد الموقع', subtitle='ماسح، PDF، عروض أسعار، دوام',
+    keywords='ماسح ضوئي,تحويل pdf,لاسلكي,dwg,كهربائي,حساب الكابل,مقاول,عرض سعر,حصر,بناء',
     promo='حسابات، عروض أسعار بشعارك، كشف دوام، عارض مشاريع DWG مع الحصر، وماسح مستندات في تطبيق واحد. أول 3 أيام مجانًا بالكامل.',
     description='''SantiyeX مساعد في جيبك للمقاولين والكهربائيين والمهندسين في الموقع.
 
@@ -193,8 +193,8 @@ Privacy: ''' + GIZ),
 الباقة الاحترافية (اشتراك متجدد تلقائيًا): أسبوعي أو شهري أو سنوي. يُخصم المبلغ من حساب Apple ويتجدد تلقائيًا ما لم يُلغَ قبل 24 ساعة على الأقل من نهاية المدة. الإدارة والإلغاء من إعدادات حساب Apple.
 شروط الاستخدام: ''' + EULA + '''
 الخصوصية: ''' + GIZ),
-  'ru': dict(name='SantiyeX: помощник прораба', subtitle='Вся стройка в кармане',
-    keywords='стройка,прораб,электрик,смета,табель,dwg,чертеж,кабель,автомат,сканер,pdf,подрядчик',
+  'ru': dict(name='SantiyeX: помощник прораба', subtitle='Сканер, PDF, сметы, табель',
+    keywords='сканер документов,конвертер pdf,рация,dwg,электрик,расчет кабеля,прораб,подрядчик,смета,стройка',
     promo='Расчёты, сметы с логотипом, табель, просмотр DWG со сметой по проекту и сканер документов в одном приложении. Первые 3 дня бесплатно.',
     description='''SantiyeX — карманный помощник для подрядчиков, электриков и инженеров на объекте.
 
@@ -212,7 +212,7 @@ Privacy: ''' + GIZ),
 Условия использования: ''' + EULA + '''
 Конфиденциальность: ''' + GIZ)}
 
-YABANCI['de-DE'] = dict(name='SantiyeX: Baustellen-Assistent', subtitle='Baustelle in der Tasche', keywords='baustelle,aufmaß,mengenermittlung,dwg,pdf,abrechnung,zeiterfassung,angebot,elektriker,ausschreibung',
+YABANCI['de-DE'] = dict(name='SantiyeX: Baustellen-Assistent', subtitle='Scan, PDF, Angebot, Stunden', keywords='dokumentenscanner,pdf umwandeln,walkie talkie,dwg viewer,elektriker,kabelquerschnitt,aufmaß,bau',
     promo='Pläne, Mengen, Berechnungen, Angebote, Abrechnung, Baustellenverwaltung, Datei-Werkzeuge und Handwerkerforum in einer App. Die ersten 3 Tage alles frei.',
     description='SantiyeX ist die App für Elektriker, Installateure, Ingenieure, Bauleiter, Subunternehmer, Bauunternehmer und Büroteams.\n\nZEICHNUNGEN UND MENGEN\n- DWG-, DXF- und PDF-Pläne auf dem Handy öffnen; Länge, Fläche und Trassen messen, Notizen und Fotos anheften\n- RAR- und ZIP-Projektarchive öffnen und aus allen Plänen ungefähre Mengen und Kosten ermitteln\n- Revisionsvergleich\n\nDATEI-WERKZEUGE\n- PDF zu Word, Excel und Bild; Word, Excel und Bilder zu PDF\n- PDF zusammenfügen, teilen, verkleinern, unterschreiben, drehen, Seitenzahlen, Wasserzeichen\n- Text und Tabellen aus Fotos, jede Datei drucken\n\nBERECHNUNGEN\nKabelquerschnitt, Spannungsfall, Trafo, Generator, USV, Photovoltaik, Beleuchtung, Motor; Beton, Bewehrung, Schalung, Mauerwerk, Putz, Farbe, Fliesen, Trockenbau, Aushub; Rohrdurchmesser, Heizung, Klima.\n\nBAUSTELLE\nFortschritt nach Block und Geschoss, Bautagesbericht mit Fotos, Mängelliste, Materialanforderung und Lager, Sicherheits- und Messprotokolle, Zeiterfassung mit Standort.\n\nFINANZEN\nAngebote, Abschlagsrechnungen, Lohnrechner, Kontokorrent, Schecks, Gewinn und Verlust, Vertragsvorlagen.\n\nGEMEINSCHAFT\nHandwerkerforum, Jobs, Ausschreibungsjournal (Türkei).\n\nDie ersten 3 Tage sind alle Funktionen kostenlos; danach bleiben Berechnungen, Planansicht und Zeiterfassung mit Werbung kostenlos.' + '''
 
