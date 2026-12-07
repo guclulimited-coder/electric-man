@@ -271,12 +271,12 @@ def version():
         'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
-YENILIK = { # bu sürümde ne var (4 Aralık 2026, 1.0.4)
-    'tr': 'Yeni: Telsizde cep modu. Ekran kararır ve dokunmaya kapanır, telsiz açık kalır; ekrana iki parmakla basılı tutarak konuşursun. Teklif listesi dar ekranlarda düzeltildi: iş kartı ve tahsilat düğmeleri artık ayrı satırda. Ana ekranda çevrilmemiş kalan yazılar çevrildi.',
-    'en-US': 'New: pocket mode for the radio. The screen goes dark and ignores touches while the radio stays on; hold two fingers on the screen to talk. The quote list is fixed on narrow screens: job card and payment buttons now sit on their own line. Remaining untranslated home screen texts were translated.',
-    'ar': 'جديد: وضع الجيب في اللاسلكي. تُعتم الشاشة وتتوقف عن الاستجابة للمس ويبقى اللاسلكي يعمل؛ اضغط بإصبعين على الشاشة للتحدث. إصلاح قائمة العروض على الشاشات الضيقة: زرّا بطاقة العمل والتحصيل أصبحا في سطر مستقل. ترجمة النصوص المتبقية في الشاشة الرئيسية.',
-    'ru': 'Новое: режим «в кармане» для рации. Экран гаснет и не реагирует на касания, рация остаётся включённой; чтобы говорить, удерживайте экран двумя пальцами. Список предложений исправлен на узких экранах: кнопки карточки работы и оплаты теперь на отдельной строке. Переведены оставшиеся тексты главного экрана.',
-    'de-DE': 'Neu: Taschenmodus für das Funkgerät. Der Bildschirm wird dunkel und reagiert nicht auf Berührungen, das Funkgerät bleibt an; zum Sprechen zwei Finger auf den Bildschirm halten. Die Angebotsliste ist auf schmalen Bildschirmen korrigiert: Auftragskarte und Zahlung stehen jetzt in einer eigenen Zeile. Restliche Texte der Startseite wurden übersetzt.',
+YENILIK = { # bu sürümde ne var (7 Aralık 2026, 1.0.6)
+    'tr': 'İlk açılış sadeleşti: ne yapmak istediğini seç, doğrudan o işe gir. Ücretsiz deneme sürerken hatırlatma bildirimi eklendi. Küçük düzeltmeler.',
+    'en-US': 'Simpler first launch: choose what you want to do and go straight to it. Added a reminder while the free trial is running. Minor fixes.',
+    'ar': 'بداية أبسط: اختر ما تريد فعله وانتقل إليه مباشرة. أضيف تذكير خلال فترة التجربة المجانية. إصلاحات بسيطة.',
+    'ru': 'Первый запуск стал проще: выберите, что хотите сделать, и сразу переходите к делу. Добавлено напоминание во время пробного периода. Мелкие исправления.',
+    'de-DE': 'Einfacherer erster Start: wähle, was du tun möchtest, und leg direkt los. Erinnerung während der kostenlosen Testphase hinzugefügt. Kleine Korrekturen.',
 }
 LOC_IDS = {}
 for loc, t in L.items():
