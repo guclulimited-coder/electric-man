@@ -876,8 +876,22 @@ git('ana');
 if (ilkAcilis) setTimeout(() => { olay('ilk_goruldu'); perde(`<h2>Ne yapmak istiyorsun?</h2><p class="alt-baslik">Birini seç, hemen başlayalım. 3 gün boyunca bütün özellikler açık.</p>
   <div class="izgara">${[['tarama', '📄', 'Belge tara', 'Kâğıdı PDF yap'], ['teklif', '📝', 'Teklif hazırla', 'Logolu PDF, dakikalar içinde'], ['puantaj', '📅', 'Puantaj tut', 'İşçi, mesai, ay sonu'], ['hesap', '🧮', 'Hesap yap', 'Kablo, gerilim düşümü, akım']].map(([k, ik, ad, alt]) => `<button class="secim" data-ilk="${k}"><span class="ik">${ik}</span><b>${ad}</b><span>${alt}</span></button>`).join('')}</div>
   <button class="dugme ikincil tam" data-ilk="ana" style="margin-top:10px">Önce bir bakayım</button>`, (p, kapat) => {
-  p.querySelectorAll('[data-ilk]').forEach(b => b.onclick = () => { const k = b.dataset.ilk; depo.koy('ilkSecim', k); olay('ilk:' + k); kapat(); if (k !== 'ana') git(k); });
+  p.querySelectorAll('[data-ilk]').forEach(b => b.onclick = () => { const k = b.dataset.ilk; depo.koy('ilkSecim', k); olay('ilk:' + k); kapat(); if (k !== 'ana') git(k); denemeHatirlat(); });
+  // 7 Aralık 2026: pencerenin dışına dokunup kapatanlar ölçülmüyordu ve soru her açılışta yeniden çıkıyordu; artık sayılır ve bir daha sorulmaz.
+  p.onclick = e => { if (e.target !== p) return; depo.koy('ilkSecim', 'ana'); olay('ilk:kapat'); kapat(); denemeHatirlat(); };
 }); }, 700);
+else denemeHatirlat();
+// 7 Aralık 2026: gelenlerin neredeyse hiçbiri ertesi gün dönmüyordu. Deneme sürerken iki hatırlatma kurulur: ertesi gün ve denemenin son günü. Abone olana kurulmaz, bir kez kurulur.
+function denemeHatirlat(){
+  try {
+    if (!(window.EMNative && window.EMNative.call) || Paket.vip || depo.al('denemeHatirlat', 0)) return;
+    const bas = depo.al('denemeBas', 0), cv = m => window.SXCevir ? window.SXCevir(m) : m; if (!bas) return;
+    const kur = (id, zaman, baslik, metin) => { if (zaman > Date.now() + 36e5) window.EMNative.call({action: 'bildirim', id, baslik: cv(baslik), metin: cv(metin), zaman}).catch(() => {}); };
+    kur('deneme-1', bas + 22 * 36e5, 'Denemenin 2 günü kaldı', 'Belge tara, teklif hazırla, puantaj tut: bütün özellikler açık.');
+    kur('deneme-2', bas + Paket.DENEME_GUN * 864e5 - 5 * 36e5, 'Ücretsiz deneme bugün bitiyor', 'Tekliflerin ve taramaların sende kalsın: paketini seç, kesintisiz devam et.');
+    depo.koy('denemeHatirlat', Date.now());
+  } catch(e){}
+}
 </script>
 </body>
 </html>
