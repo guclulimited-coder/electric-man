@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS izle_oturum (cihaz TEXT PRIMARY KEY, hesap TEXT DEFAU
 CREATE INDEX IF NOT EXISTS izle_oturum_son ON izle_oturum(son);
 -- 5 Aralık 2026: cihazın bağlandığı ülke (iki harfli kod). Reklamın hangi ülkede işe yaradığını görmek için; ayrı tablo ki eski kurulumda sütun ekleme gerekmesin.
 CREATE TABLE IF NOT EXISTS izle_ulke (cihaz TEXT PRIMARY KEY, ulke TEXT NOT NULL, zaman INTEGER NOT NULL);
+-- 7 Aralık 2026: abonelik hunisi. Cihaz başına olay sayacı (ilk açılış seçimi, abonelik ekranını görme, pakete basma, satın alma).
+CREATE TABLE IF NOT EXISTS izle_olay (cihaz TEXT NOT NULL, olay TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, ilk INTEGER NOT NULL, son INTEGER NOT NULL, PRIMARY KEY (cihaz, olay));
 CREATE TABLE IF NOT EXISTS izle_hata (id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, cihaz TEXT DEFAULT '', platform TEXT DEFAULT '', surum TEXT DEFAULT '', tur TEXT NOT NULL, mesaj TEXT NOT NULL, yigin TEXT DEFAULT '', ekran TEXT DEFAULT '');
 CREATE INDEX IF NOT EXISTS izle_hata_zaman ON izle_hata(zaman);
 

@@ -7,9 +7,12 @@ export function baslat({depo, SUNUCU, paket}){
   const bilgi = {platform: (ios ? 'iOS' : android ? 'Android' : 'Web') + (yerli ? '' : ' tarayıcı'), surum: window.HU_TESTFLIGHT ? 'TestFlight' : '', model: ''};
   const ekran = () => { const e = document.querySelector('#ekran'); const h = e && e.querySelector('h2, h1'); return ((h && h.textContent) || (e && e.dataset.sekme) || '').trim().slice(0, 60); };
   let kuyruk = [], zaman = null, cokmeVar = false; const gorulen = new Map();
+  // 7 Aralık 2026: abonelik hunisi ölçümü. Olay adları sabit ve kişisel veri içermez (ör. 'kilit', 'paket:aylik', 'satin'); sunucu cihaz başına sayar.
+  let olaylar = [], oz = null;
+  window.__olay = ad => { try { if (olaylar.length < 20) olaylar.push(String(ad).slice(0, 40)); clearTimeout(oz); oz = setTimeout(() => gonder(), 2500); } catch(e){} };
   const gonder = (ek = {}) => {
     const govde = {cihaz: cihaz(), ...bilgi, dil: document.documentElement.lang || 'tr', paket: (() => { try { return paket(); } catch(e){ return ''; } })(), ekran: ekran(),
-      hesap: ((depo.al('sxHesap', null) || {}).id || ''), hatalar: kuyruk.splice(0, 10), ...ek};
+      hesap: ((depo.al('sxHesap', null) || {}).id || ''), hatalar: kuyruk.splice(0, 10), olaylar: ek.yalnizHata ? [] : olaylar.splice(0, 20), ...ek};
     // sunucu kabul etmezse hatalar kuyruğa geri döner; dönen söz (Promise) gönderimin başarılı olup olmadığını söyler
     try { return fetch(SUNUCU + '/izle', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(govde), keepalive: true}).then(r => { if (!r.ok) throw new Error(r.status); return true; }).catch(() => { kuyruk.unshift(...govde.hatalar); return false; }); } catch(e){ kuyruk.unshift(...govde.hatalar); return Promise.resolve(false); }
   };

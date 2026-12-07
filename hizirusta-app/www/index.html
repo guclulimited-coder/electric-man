@@ -164,7 +164,8 @@ const Paket = {
   denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
   async satinAl(id = 'usta_paketi_aylik'){
     if (window.EMNative && window.EMNative.call){
-      try { const r = await window.EMNative.call({action: 'subscribe', id}); if (r && r.ok){ depo.koy('abone', true); rozet(); return true; } } catch(e){}
+      olay('paket:' + id.replace('usta_paketi_', ''));
+      try { const r = await window.EMNative.call({action: 'subscribe', id}); if (r && r.ok){ depo.koy('abone', true); rozet(); olay('satin:' + id.replace('usta_paketi_', '')); return true; } } catch(e){}
       toast('Satın alma tamamlanmadı'); return false;
     }
     toast('Abonelik telefon uygulamasından alınır'); return false;
@@ -327,12 +328,13 @@ function aboneBagla(){
 }
 function kilitEkrani(neIcin){
   const deneme = !Paket.denemeBasladi;
+  olay(Paket.denemeBasladi ? 'kilit_bitti' : 'kilit');
   ekran.innerHTML = `<div class="kart kilit"><div class="ik">⭐</div><h2>VIP Paket</h2><p class="alt-baslik">${neIcin} VIP Paket'te.</p>
   <ul class="vipliste"><li>Logolu teklif ve keşif, dakikalar içinde PDF</li><li>Şantiye, hakediş ve finans takibi</li><li>Dosya çevirme: PDF, Word, Excel</li><li>Hiç reklam yok</li><li>İstediğin zaman iptal et</li></ul>
   ${deneme ? `<button class="dugme tam" id="dene">3 gün ücretsiz dene</button><div class="not" style="margin-top:14px">Ya da hemen abone ol:</div>${paketSecim()}` : `<div class="not">Deneme süreniz bitti. Paket seçin:</div>${paketSecim()}`}${aboneBilgi()}</div>`;
   aboneBagla();
   fiyatlariAl().then(d => { if (d && document.querySelector('.kilit')) kilitEkrani(neIcin); }); // mağaza fiyatı geldiyse ekran yerel para birimiyle yenilenir
-  const d = $('#dene'); if (d) d.onclick = () => { Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
+  const d = $('#dene'); if (d) d.onclick = () => { olay('deneme'); Paket.denemeBaslat(); toast('3 günlük deneme başladı'); git(aktifSekme); };
   paketBagla(() => git(aktifSekme));
 }
 
@@ -532,6 +534,7 @@ function puantajEkrani(){
     open('https://wa.me/?text=' + encodeURIComponent(metin), '_blank');
   };
 }
+const olay = ad => { try { window.__olay && window.__olay(ad); } catch(e){} }; // abonelik hunisi ölçümü (izle.mjs)
 function perde(html, kur){
   const p = document.createElement('div'); p.className = 'perde'; p.innerHTML = `<div class="sayfa-alt">${html}</div>`;
   p.onclick = e => { if (e.target === p) p.remove(); }; document.body.appendChild(p); kur(p, () => p.remove()); return p;
@@ -866,8 +869,15 @@ function git(s){
 document.querySelectorAll('#altMenu button').forEach(b => b.onclick = () => git(b.dataset.s));
 // 29 Kasım 2026: ekip ve test telefonları logoya 7 kez dokunarak "test telefonu" yapılır; o telefonda yalnız Google'ın deneme reklamı çıkar (AdMob askısı sonrası)
 { let n = 0, t0 = 0; const lg = document.querySelector('header .logo'); if (lg) lg.addEventListener('click', () => { const t = Date.now(); if (t - t0 > 3000) n = 0; t0 = t; if (++n >= 7 && window.EMNative && window.EMNative.call){ n = 0; window.EMNative.call({action: 'adtest'}).then(r => toast(r && r.on ? 'Test telefonu: gerçek reklam kapalı' : 'Test telefonu kapatıldı')).catch(() => {}); } }); }
-if (!Paket.denemeBasladi){ Paket.denemeBaslat(); setTimeout(() => toast('3 günlük deneme başladı: bütün özellikler açık'), 900); }
+const ilkAcilis = !Paket.denemeBasladi && !depo.al('ilkSecim', '');
+if (!Paket.denemeBasladi){ Paket.denemeBaslat(); if (!ilkAcilis) setTimeout(() => toast('3 günlük deneme başladı: bütün özellikler açık'), 900); }
 git('ana');
+// 7 Aralık 2026: ilk açılış. Gelenlerin çoğu ana ekrandan hiç çıkmıyordu; ilk dakikada ne yapmak istediği sorulur ve doğrudan o işe girilir.
+if (ilkAcilis) setTimeout(() => { olay('ilk_goruldu'); perde(`<h2>Ne yapmak istiyorsun?</h2><p class="alt-baslik">Birini seç, hemen başlayalım. 3 gün boyunca bütün özellikler açık.</p>
+  <div class="izgara">${[['tarama', '📄', 'Belge tara', 'Kâğıdı PDF yap'], ['teklif', '📝', 'Teklif hazırla', 'Logolu PDF, dakikalar içinde'], ['puantaj', '📅', 'Puantaj tut', 'İşçi, mesai, ay sonu'], ['hesap', '🧮', 'Hesap yap', 'Kablo, gerilim düşümü, akım']].map(([k, ik, ad, alt]) => `<button class="secim" data-ilk="${k}"><span class="ik">${ik}</span><b>${ad}</b><span>${alt}</span></button>`).join('')}</div>
+  <button class="dugme ikincil tam" data-ilk="ana" style="margin-top:10px">Önce bir bakayım</button>`, (p, kapat) => {
+  p.querySelectorAll('[data-ilk]').forEach(b => b.onclick = () => { const k = b.dataset.ilk; depo.koy('ilkSecim', k); olay('ilk:' + k); kapat(); if (k !== 'ana') git(k); });
+}); }, 700);
 </script>
 </body>
 </html>

@@ -117,6 +117,8 @@ export default {
         // ülke: Cloudflare'in bağlantıdan bulduğu iki harfli kod (kişisel veri değil); yalnız sayım için tutulur
         const ulke = String((req.cf && req.cf.country) || req.headers.get('CF-IPCountry') || '').toUpperCase();
         if (!govde.yalnizHata && /^[A-Z]{2}$/.test(ulke)) adim.push(env.DB.prepare('INSERT INTO izle_ulke (cihaz, ulke, zaman) VALUES (?, ?, ?) ON CONFLICT(cihaz) DO UPDATE SET ulke = excluded.ulke, zaman = excluded.zaman').bind(c, ulke, t));
+        for (const o of (Array.isArray(govde.olaylar) ? govde.olaylar : []).slice(0, 20)){ const ad = String(o || ''); if (/^[a-z_]{2,20}(:[\w-]{1,24})?$/.test(ad))
+          adim.push(env.DB.prepare('INSERT INTO izle_olay (cihaz, olay, n, ilk, son) VALUES (?, ?, 1, ?, ?) ON CONFLICT(cihaz, olay) DO UPDATE SET n = n + 1, son = excluded.son').bind(c, ad, t, t)); }
         for (const h of (Array.isArray(govde.hatalar) ? govde.hatalar : []).slice(0, 10))
           adim.push(env.DB.prepare('INSERT INTO izle_hata (zaman, cihaz, platform, surum, tur, mesaj, yigin, ekran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             .bind(+h.zaman && Math.abs(+h.zaman - t) < 30 * 864e5 ? +h.zaman : t, c, P('platform'), P('surum'), metin(h.tur, 12) || 'js', metin(h.mesaj, 400) || '?', metin(h.yigin, 3000), metin(h.ekran || govde.ekran, 60)));
