@@ -17,4 +17,5 @@ jobs:
           npx wrangler d1 execute santiyex --remote --json --command "SELECT ekran e, COUNT(*) n FROM izle_oturum WHERE platform='Android' GROUP BY e ORDER BY n DESC LIMIT 12" 2>&1 | grep -E '"(e|n)"' | paste - -
           npx wrangler d1 execute santiyex --remote --json --command "SELECT surum v, COUNT(*) n FROM izle_oturum WHERE platform='Android' GROUP BY v ORDER BY n DESC LIMIT 8" 2>&1 | grep -E '"(v|n)"' | paste - -
           npx wrangler d1 execute santiyex --remote --json --command "SELECT u.ulke k, o.platform p, COUNT(*) n, SUM(CASE WHEN o.acilis>1 THEN 1 ELSE 0 END) tekrar, SUM(CASE WHEN o.son-o.ilk > 86400000 THEN 1 ELSE 0 END) gunsonra, SUM(CASE WHEN o.ilk > (strftime('%s','now')-86400)*1000 THEN 1 ELSE 0 END) yeni24 FROM izle_ulke u JOIN izle_oturum o ON o.cihaz=u.cihaz GROUP BY k, p ORDER BY n DESC LIMIT 40" 2>&1 | grep -E '"(k|p|n|tekrar|gunsonra|yeni24)"' | paste - - - - - -
+          npx wrangler d1 execute santiyex --remote --json --command "SELECT olay o, COUNT(*) cihaz, SUM(n) kez FROM izle_olay GROUP BY o ORDER BY cihaz DESC LIMIT 30" 2>&1 | grep -E '"(o|cihaz|kez)"' | paste - - -
           echo "calisma 5 Aralik ulke"
