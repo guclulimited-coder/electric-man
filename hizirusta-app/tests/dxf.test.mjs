@@ -23,3 +23,22 @@ test('dxf okuma', () => {
 });
 test('dwg uyarısı', () => assert.throws(() => D.dxfOku('AC1032xxxx'), /DWG/));
 test('yapışma', () => assert.deepEqual(D.yapis([[0, 0], [10, 10]], 9, 9, 3), [10, 10]));
+
+test('dinamik sembolün gerçek adı sayıma yansır', () => {
+  const m = dxf([
+    ['0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'BLOCK_RECORD',
+     '0', 'BLOCK_RECORD', '5', '1E12', '2', 'ANAHTAR',
+     '0', 'BLOCK_RECORD', '5', '2A', '2', '*U7', '1001', 'AcDbBlockRepBTag', '1070', '1', '1005', '1e12',
+     '0', 'BLOCK_RECORD', '5', '2B', '2', '*U8',
+     '0', 'ENDTAB', '0', 'ENDSEC'],
+    ['0', 'SECTION', '2', 'BLOCKS',
+     '0', 'BLOCK', '8', '0', '2', '*U7', '10', '0', '20', '0', '0', 'LINE', '8', '0', '10', '0', '20', '0', '11', '10', '21', '0', '0', 'ENDBLK',
+     '0', 'BLOCK', '8', '0', '2', '*U8', '10', '0', '20', '0', '0', 'LINE', '8', '0', '10', '0', '20', '0', '11', '10', '21', '0', '0', 'ENDBLK', '0', 'ENDSEC'],
+    ['0', 'SECTION', '2', 'ENTITIES',
+     '0', 'INSERT', '8', 'E', '2', '*U7', '10', '0', '20', '0', '0', 'INSERT', '8', 'E', '2', '*U7', '10', '50', '20', '0',
+     '0', 'INSERT', '8', 'E', '2', '*U8', '10', '90', '20', '0', '0', 'ENDSEC', '0', 'EOF']
+  ]);
+  const d = D.dxfOku(m);
+  assert.deepEqual(d.sayim.map(s => [s.ad, s.n]), [['ANAHTAR', 2], ['*U8', 1]]);
+  assert.ok(d.cizgiler.every(c => c.b === 1));
+});

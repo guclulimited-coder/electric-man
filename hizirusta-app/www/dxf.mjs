@@ -154,6 +154,16 @@ export function dxfOku(metin){
     const ad = String(al(e, 2)), n = al(e, 62, 7), tc = al(e, 420, null), bay = al(e, 70, 0);
     katmanBilgi[ad] = {renk: tc !== null && tc !== '' ? gercekRenk(+tc) : aci(Math.abs(n) || 7), gizli: n < 0 || (bay & 1) === 1};
   }
+  // 8 Aralık 2026: dinamik sembollerin gerçek adı. AutoCAD, ayarı değişmiş dinamik blokları "*U166" gibi adsız kopyalara çevirir;
+  // kopyanın blok kaydındaki AcDbBlockRepBTag eki asıl bloğun tutamacını (1005) verir. Keşif sayımı asıl adla yapılır.
+  const gercekAd = {};
+  if (tb){ const tutamac = {}, bagli = [], ham = (e, k) => { for (const q of e.kod) if (q[0] === k) return q[1]; return ''; };
+    for (const e of varliklar(c, tb[0], tb[1])) if (e.tip === 'BLOCK_RECORD'){
+      const ad = ham(e, 2), h = ham(e, 5).toUpperCase(); if (h) tutamac[h] = ad;
+      if (ad[0] === '*'){ const i = e.kod.findIndex(q => q[0] === 1001 && q[1] === 'AcDbBlockRepBTag'); if (i >= 0){ const q = e.kod.slice(i + 1).find(z => z[0] === 1005 || z[0] === 1001); if (q && q[0] === 1005) bagli.push([ad, q[1].toUpperCase()]); } }
+    }
+    for (const [ad, h] of bagli){ const asil = tutamac[h]; if (asil && asil[0] !== '*') gercekAd[ad] = asil; }
+  }
   const bloklar = {}; const bb = bolum('BLOCKS');
   if (bb){ const v = varliklar(c, bb[0], bb[1]); let ad = null, ic = [], taban = [0, 0];
     for (const e of v){ if (e.tip === 'BLOCK'){ ad = String(al(e, 2)); ic = []; taban = [al(e, 10), al(e, 20)]; } else if (e.tip === 'ENDBLK'){ if (ad) bloklar[ad] = {ic: null, ham: ic, taban}; ad = null; } else if (ad) ic.push(e); } }
@@ -180,7 +190,7 @@ export function dxfOku(metin){
   };
   // keşif için blok sayımı (ölçü blokları hariç): ad + katman başına adet
   const say = new Map();
-  for (const ek of ana.ekler){ if (/^\*[DTd]/.test(ek.ad)) continue; const a = ek.ad + '\u0001' + ek.k; say.set(a, (say.get(a) || 0) + ek.kol * ek.sat); }
+  for (const ek of ana.ekler){ if (/^\*[DTd]/.test(ek.ad)) continue; const a = (gercekAd[ek.ad] || ek.ad) + '\u0001' + ek.k; say.set(a, (say.get(a) || 0) + ek.kol * ek.sat); }
   const sayim = [...say].map(([a, n]) => { const [ad, k] = a.split('\u0001'); return {ad, k, n}; }).sort((x, y) => y.n - x.n);
   for (const ek of ana.ekler) yerlestir(ek, 0, q => q, 1, null);
   // renk: katmana göre (BYLAYER) ve blok dışında kalan BYBLOCK beyaz
