@@ -15,16 +15,32 @@ async function dosyaOzeti(f){ try { if (!crypto.subtle) return null; const h = a
 /* ---------- depo (IndexedDB) ---------- */
 const VT = {
   db: null,
-  ac(){ return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('hizirusta-projeler', 2);
-    r.onupgradeneeded = () => { const d = r.result; for (const n of ['ozet', 'veri', 'dosya']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, {keyPath: 'id'}); };
-    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  ac(){ return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('hizirusta-projeler', 3);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const n of ['ozet', 'veri', 'dosya']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, {keyPath: 'id'});
+      r.transaction.objectStore('ozet').createIndex('dwgOzeti', 'oz');
+    };
+    r.onsuccess = () => {
+      const d = r.result;
+      d.onversionchange = () => { d.close(); this.db = null; };
+      ok(d);
+    };
+    r.onerror = () => { this.db = null; no(r.error); }; })); },
   async is(depo, kip, f){ const d = await this.ac(); return new Promise((ok, no) => { const t = d.transaction(depo, kip), s = t.objectStore(depo), r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); },
   liste(){ return this.is('ozet', 'readonly', s => s.getAll()); },
+  dwgAdaylari(oz){ return this.is('ozet', 'readonly', s => s.index('dwgOzeti').getAll(oz)); },
+  ozetAl(id){ return this.is('ozet', 'readonly', s => s.get(id)); },
   ozet(o){ return this.is('ozet', 'readwrite', s => s.put(o)); },
   veri(id){ return this.is('veri', 'readonly', s => s.get(id)); },
   veriKoy(v){ return this.is('veri', 'readwrite', s => s.put(v)); },
   dosya(id){ return this.is('dosya', 'readonly', s => s.get(id)); },
   dosyaKoy(v){ return this.is('dosya', 'readwrite', s => s.put(v)); },
+  async hamDosyayiSakla(id, blob, onbellek){
+    if (!onbellek || await this.is('dosya', 'readonly', s => s.getKey(id)) === undefined){
+      await this.dosyaKoy({id, blob, ham: 1});
+    }
+  },
   async sil(id){ await this.is('ozet', 'readwrite', s => s.delete(id)); await this.is('veri', 'readwrite', s => { s.delete(IDBKeyRange.bound(id + '#', id + '#\uffff')); return s.delete(id); }); await this.is('dosya', 'readwrite', s => s.delete(id)); }
 };
 
@@ -164,7 +180,7 @@ export function kur(o){
   }
 
   /* ---------- dosya içe alma: DXF telefonda, DWG sunucuda ---------- */
-  /** DWG/DXF dosyasını çizim verisine çevirip kaydeder; proje kimliğini döndürür (açmaz). */
+  /** DWG/DXF dosyasını hazırlar; görüntüleyici için proje ve çizim verisini birlikte döndürür. */
   async function donustur(f, durum = () => {}, ek = {}){
     const bas = new Uint8Array(await f.slice(0, 6).arrayBuffer()), imza = String.fromCharCode(...bas);
     let d;
@@ -172,8 +188,14 @@ export function kur(o){
     if (imza.startsWith('AC10')){
       oz = await dosyaOzeti(f);
       // Aynı dosya daha önce hazırlandıysa telefondaki kayıt açılır: sunucuya gidilmez, internet gerekmez.
-      if (oz && !ek.id){ const eskiP = (await VT.liste().catch(() => [])).find(q => q.oz === oz && q.tur !== 'ham' && q.tur !== 'pdf');
-        if (eskiP && await VT.veri(eskiP.id).catch(() => null)){ eskiP.acilis = Date.now(); await VT.ozet(eskiP).catch(() => {}); return eskiP.id; } }
+      if (oz && !ek.id){
+        const adaylar = await VT.dwgAdaylari(oz).catch(() => []);
+        for (const p of adaylar){
+          if (p.tur === 'ham' || p.tur === 'pdf') continue;
+          const v = await VT.veri(p.id).catch(() => null);
+          if (v?.d) return {p, v, onbellek: true};
+        }
+      }
       if (!navigator.onLine) throw new Error('INTERNET');
       durum('DWG çiziliyor (sunucuda çevriliyor)…');
       let r;
@@ -194,8 +216,9 @@ export function kur(o){
     const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, ...(oz ? {oz} : {}), resim: kucukResim(d)};
     delete p.tur;
     const eski = ek.id ? await VT.veri(id).catch(() => null) : null;
-    await VT.veriKoy({id, d, notlar: (eski && eski.notlar) || [], ...(eski && eski.kal ? {kal: eski.kal} : {})}); await VT.ozet(p);
-    return id;
+    const v = {id, d, notlar: (eski && eski.notlar) || [], ...(eski && eski.kal ? {kal: eski.kal} : {})};
+    await VT.veriKoy(v); await VT.ozet(p);
+    return {p, v};
   }
   /* ---------- çevrilmemiş (ham) çizimler: arşivden gelir, dokununca ya da arka planda çevrilir ---------- */
   async function hamKaydet(ad, veri, ek = {}){
@@ -251,7 +274,13 @@ export function kur(o){
     const bekle = perde(`<h2>Proje açılıyor…</h2><p class="alt-baslik" id="iDurum">${kacis(f.name)}</p><div class="not">Büyük projeler birkaç saniye sürebilir.</div>`, () => {});
     bekle.onclick = null;
     const durum = m => { const x = bekle.querySelector('#iDurum'); if (x) x.textContent = m; };
-    try { const id = await donustur(f, durum); VT.dosyaKoy({id, blob: f, ham: 1}).catch(() => {}); bekle.remove(); ac(id); }
+    try {
+      const hazir = await donustur(f, durum);
+      const {id} = hazir.p;
+      VT.hamDosyayiSakla(id, f, hazir.onbellek).catch(() => {});
+      bekle.remove();
+      return await ac(id, undefined, hazir);
+    }
     catch(e){ console.warn('proje acilamadi', e && e.message); bekle.remove(); toast(HATA(e)); }
   }
   async function arsivIce(f){
@@ -448,21 +477,21 @@ export function kur(o){
     }));
   }
 
-  async function ac(id, sayfa){
-    const ozetler0 = await VT.liste(), p0 = ozetler0.find(q => q.id === id);
+  async function ac(id, sayfa, hazir){
+    let p = hazir?.p || await VT.ozetAl(id);
     let arka = null;
-    if (p0 && p0.tur === 'pdf'){ arka = await pdfSayfa(p0, sayfa); if (!arka) return; }
-    if (p0 && p0.tur === 'ham'){
-      const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" id="hDurum">${kacis(p0.ad)}</p>`, () => {}); bekle.onclick = null;
-      try { await hamCevir(p0, m => { const x = bekle.querySelector('#hDurum'); if (x) x.textContent = m; }); bekle.remove(); }
+    if (p?.tur === 'pdf'){ arka = await pdfSayfa(p, sayfa); if (!arka) return; }
+    if (p?.tur === 'ham'){
+      const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" id="hDurum">${kacis(p.ad)}</p>`, () => {}); bekle.onclick = null;
+      try { await hamCevir(p, m => { const x = bekle.querySelector('#hDurum'); if (x) x.textContent = m; }); bekle.remove(); p = await VT.ozetAl(id); }
       catch(e){ bekle.remove(); return toast(HATA(e)); }
     }
     const vid = arka ? id + '#' + arka.no : id;
-    const [ozetler, v0] = await Promise.all([VT.liste(), VT.veri(vid)]);
+    const v0 = hazir?.v || await VT.veri(vid);
     const v = arka ? (v0 || {id: vid, notlar: []}) : v0;
     if (arka) v.d = {cizgiler: [], yazilar: [], katmanlar: [], sinir: [0, 0, arka.W, arka.H], birim: 4};
-    const p = ozetler.find(q => q.id === id); if (!p || !v) return toast('Proje bulunamadı');
-    p.acilis = Date.now(); VT.ozet(p);
+    if (!p || !v) return toast('Proje bulunamadı');
+    p.acilis = Date.now(); VT.ozet(p).catch(() => {});
     const d = v.d; d.katmanBilgi = d.katmanBilgi || {};
     const gizli = new Set(Object.entries(d.katmanBilgi).filter(([, b]) => b.gizli).map(([k]) => k));
     const notlar = v.notlar || [], geriY = [], ileriY = [];
