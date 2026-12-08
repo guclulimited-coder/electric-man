@@ -271,12 +271,12 @@ def version():
         'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
-YENILIK = { # bu sürümde ne var (7 Aralık 2026, 1.0.6)
-    'tr': 'İlk açılış sadeleşti: ne yapmak istediğini seç, doğrudan o işe gir. Ücretsiz deneme sürerken hatırlatma bildirimi eklendi. Küçük düzeltmeler.',
-    'en-US': 'Simpler first launch: choose what you want to do and go straight to it. Added a reminder while the free trial is running. Minor fixes.',
-    'ar': 'بداية أبسط: اختر ما تريد فعله وانتقل إليه مباشرة. أضيف تذكير خلال فترة التجربة المجانية. إصلاحات بسيطة.',
-    'ru': 'Первый запуск стал проще: выберите, что хотите сделать, и сразу переходите к делу. Добавлено напоминание во время пробного периода. Мелкие исправления.',
-    'de-DE': 'Einfacherer erster Start: wähle, was du tun möchtest, und leg direkt los. Erinnerung während der kostenlosen Testphase hinzugefügt. Kleine Korrekturen.',
+YENILIK = { # bu sürümde ne var (8 Aralık 2026, 1.0.7)
+    'tr': 'Projeden keşif iyileşti: semboller gerçek adlarıyla sayılıyor, sembol çizgileri uzunluğa katılmıyor. Küçük düzeltmeler.',
+    'en-US': 'Better takeoff from drawings: symbols are counted under their real names, and symbol outlines no longer add to lengths. Minor fixes.',
+    'ar': 'تحسين الحصر من المخطط: تُعدّ الرموز بأسمائها الحقيقية ولا تُحسب خطوط الرموز ضمن الأطوال. إصلاحات بسيطة.',
+    'ru': 'Улучшен подсчёт по чертежу: символы считаются под настоящими именами, линии символов не входят в длину. Мелкие исправления.',
+    'de-DE': 'Besseres Aufmaß aus Plänen: Symbole werden unter ihrem echten Namen gezählt, Symbollinien zählen nicht mehr zur Länge. Kleine Korrekturen.',
 }
 LOC_IDS = {}
 for loc, t in L.items():
