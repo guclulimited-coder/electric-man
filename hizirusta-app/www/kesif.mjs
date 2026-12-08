@@ -20,16 +20,17 @@ export function metraj(cizimler){
   const blok = new Map(), uz = new Map(), al = new Map();
   for (const {d, kal} of cizimler){
     const m = metre(d) * (+kal > 0 ? +kal : 1); // görüntüleyicide yapılan ölçek düzeltmesi keşfe de uygulanır
-    for (const s of d.sayim || []){ const x = blok.get(s.ad) || {ad: s.ad, n: 0, k: new Set()}; x.n += s.n; x.k.add(s.k); blok.set(s.ad, x); }
+    // 8 Aralık 2026: adsız semboller ("*U166" gibi) ad yerine katmanına göre tek satırda toplanır; sembollerin kendi çizgileri uzunluk ve alana katılmaz.
+    for (const s of d.sayim || []){ const adsiz = s.ad[0] === '*', a = adsiz ? '*@' + s.k : s.ad; const x = blok.get(a) || {ad: adsiz ? 'Adsız sembol' : s.ad, anahtar: a, n: 0, k: new Set()}; x.n += s.n; x.k.add(s.k); blok.set(a, x); }
     for (const c of d.cizgiler){
-      if (c.merkez) continue;
+      if (c.merkez || c.b) continue;
       if (c.kapali && c.p.length > 2){ al.set(c.k, (al.get(c.k) || 0) + D.alan(c.p) * m * m); }
       else uz.set(c.k, (uz.get(c.k) || 0) + D.uzunluk(c.p) * m);
     }
   }
   const sirala = (a, f) => [...a].filter(([, v]) => v > .05).sort((x, y) => y[1] - x[1]).map(f);
   return {
-    bloklar: [...blok.values()].sort((a, b) => b.n - a.n).map(b => ({anahtar: 'b:' + b.ad, ad: b.ad, alt: [...b.k].join(', '), miktar: b.n, birim: 'adet'})),
+    bloklar: [...blok.values()].sort((a, b) => b.n - a.n).map(b => ({anahtar: 'b:' + b.anahtar, ad: b.ad, alt: [...b.k].join(', '), miktar: b.n, birim: 'adet'})),
     uzunluklar: sirala(uz, ([k, v]) => ({anahtar: 'u:' + k, ad: k, alt: 'çizgi uzunluğu', miktar: Math.round(v * 10) / 10, birim: 'm'})),
     alanlar: sirala(al, ([k, v]) => ({anahtar: 'a:' + k, ad: k, alt: 'kapalı alan', miktar: Math.round(v * 10) / 10, birim: 'm²'}))
   };

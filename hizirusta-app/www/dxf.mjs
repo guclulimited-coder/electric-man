@@ -170,7 +170,7 @@ export function dxfOku(metin){
       const ox = b2 * ek.kx, oy = a * ek.ky;
       const T = ([x, y]) => { x = (x - bl.taban[0]) * ek.sx + ox; y = (y - bl.taban[1]) * ek.sy + oy; return donustur([ek.x + x * cs - y * sn, ek.y + x * sn + y * cs]); };
       const katman = k => k === '0' ? ek.k : k, rr = r => r === 'BLOK' ? benimRenk : r;
-      for (const ci of bl.ic.cizgiler){ sayac++; cizgiler.push({k: katman(ci.k), r: rr(ci.r), p: ci.p.map(T), kapali: ci.kapali, merkez: ci.merkez && T(ci.merkez)}); }
+      for (const ci of bl.ic.cizgiler){ sayac++; cizgiler.push({k: katman(ci.k), r: rr(ci.r), p: ci.p.map(T), kapali: ci.kapali, merkez: ci.merkez && T(ci.merkez), b: 1}); } // b: sembolün kendi çizgisi (keşifte uzunluğa katılmaz)
       for (const y of bl.ic.yazilar){
         const [x2, y2] = T([y.x, y.y]), h = y.h * Math.abs(ek.sy) * olcek;
         yazilar.push({...y, k: katman(y.k), r: rr(y.r), x: x2, y: y2, h, a: (ayna ? -y.a : y.a) + ek.d + (derin ? 0 : 0)});
