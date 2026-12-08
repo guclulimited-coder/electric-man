@@ -1,0 +1,26 @@
+# GameDistribution'a yüklenecek oyun paketini hazırlar (8 Aralık 2026). Elle çalıştırılır.
+name: GameDistribution paketi
+on:
+  workflow_dispatch:
+    inputs:
+      oyun:
+        description: "hunter = Electric Hunter, man = Electric Man"
+        default: hunter
+      gd:
+        description: "GameDistribution oyun kimliği (panelden); boşsa deneme paketi"
+        default: ""
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - name: Paketle
+        run: |
+          H=""; [ "${{ inputs.oyun }}" = "hunter" ] && H="hunter"
+          node scripts/bundle-portal.mjs cikti $H --site=gamedistribution --gd="${{ inputs.gd }}"
+          cd cikti && zip -qr ../gd-${{ inputs.oyun }}.zip . && cd .. && ls -la gd-${{ inputs.oyun }}.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: "gd-${{ inputs.oyun }}", path: "gd-${{ inputs.oyun }}.zip" }
