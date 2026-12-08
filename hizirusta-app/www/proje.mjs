@@ -29,6 +29,42 @@ async function sunucudaHazirDwg(oz){
   return null;
 }
 
+function dwgGonder(dosya, durum){
+  return new Promise((ok, no) => {
+    const istek = new XMLHttpRequest();
+    istek.open('POST', DWG_SUNUCU);
+    istek.responseType = 'json';
+    istek.setRequestHeader('Content-Type', 'application/octet-stream');
+    istek.setRequestHeader('X-HU', '1');
+    istek.upload.onprogress = e => durum('DWG yükleniyor…', e.lengthComputable ? e.loaded / e.total : null);
+    istek.upload.onload = () => durum('Çizim dönüştürülüyor…');
+    istek.onprogress = e => durum('Çizim indiriliyor…', e.lengthComputable ? e.loaded / e.total : null);
+    istek.onload = () => ok({ok: istek.status >= 200 && istek.status < 300, veri: istek.response});
+    istek.onerror = istek.onabort = () => no(new Error('SUNUCU_YOK'));
+    durum('DWG yükleniyor…', 0);
+    istek.send(dosya);
+  });
+}
+
+function yuklemeDurumu(kutu){
+  const durum = kutu.querySelector('[data-durum]');
+  const cubuk = kutu.querySelector('progress');
+  const oran = kutu.querySelector('[data-oran]');
+  return (metin, pay = null) => {
+    durum.textContent = metin;
+    if (pay === null || !Number.isFinite(pay)){
+      cubuk.removeAttribute('value');
+      oran.textContent = '';
+      return;
+    }
+    const yuzde = Math.min(100, Math.max(0, Math.floor(pay * 100)));
+    cubuk.value = yuzde;
+    oran.textContent = `% ${yuzde}`;
+  };
+}
+
+const YUKLEME_CUBUGU = '<div style="display:flex;align-items:center;gap:10px"><progress max="100" aria-label="Dosya aktarımı" style="width:100%;height:14px;accent-color:#ff9f1c"></progress><strong data-oran></strong></div>';
+
 /* ---------- depo (IndexedDB) ---------- */
 const VT = {
   db: null,
@@ -214,17 +250,15 @@ export function kur(o){
         }
       }
       if (!navigator.onLine) throw new Error('INTERNET');
-      durum('DWG çiziliyor (sunucuda çevriliyor)…');
-      let r;
+      durum('Hazır çizim kontrol ediliyor…');
       if (oz) d = await sunucudaHazirDwg(oz);
       if (!d){
-      if (f.size > 2e6) durum(`DWG gönderiliyor (${BOYUT(f.size)})…`);
-      try { r = await fetch(DWG_SUNUCU, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-HU': '1'}, body: f}); } catch(e){ throw new Error('SUNUCU_YOK'); }
-      durum('DWG çiziliyor (sunucuda çevriliyor)…');
-      const j = await r.json().catch(() => ({hata: 'SUNUCU'}));
-      if (!r.ok || j.hata) throw new Error(j.hata === 'DWG_DEGIL' ? 'BICIM' : j.hata === 'BOYUT' ? 'BOYUT' : j.hata === 'CEVRILEMEDI' ? 'BOZUK' : 'SUNUCU');
-      d = j;
+        const r = await dwgGonder(f, durum);
+        const j = r.veri || {hata: 'SUNUCU'};
+        if (!r.ok || j.hata) throw new Error(j.hata === 'DWG_DEGIL' ? 'BICIM' : j.hata === 'BOYUT' ? 'BOYUT' : j.hata === 'CEVRILEMEDI' ? 'BOZUK' : 'SUNUCU');
+        d = j;
       }
+      durum('Çizim ekrana hazırlanıyor…');
     } else {
       durum('DXF okunuyor…');
       d = D.dxfOku(await f.text());
@@ -246,15 +280,26 @@ export function kur(o){
     return id;
   }
   const cevriliyor = new Map();
-  function hamCevir(p, durum){
-    if (cevriliyor.has(p.id)) return cevriliyor.get(p.id);
+  function hamCevir(p, durum = () => {}){
+    const suren = cevriliyor.get(p.id);
+    if (suren){
+      suren.dinleyenler.add(durum);
+      if (suren.son) durum(...suren.son);
+      return suren.is;
+    }
+    const kayit = {dinleyenler: new Set([durum]), son: null};
+    const bildir = (...ilerleme) => {
+      kayit.son = ilerleme;
+      for (const dinleyen of kayit.dinleyenler) dinleyen(...ilerleme);
+    };
     const is = (async () => {
       const v = await VT.dosya(p.id); if (!v) throw new Error('YOK');
       const ek = {...p}; delete ek.tur; delete ek.dosyaAdi; delete ek.resim;
-      await donustur(new File([v.blob], p.dosyaAdi || p.ad + '.dwg'), durum, ek);
+      await donustur(new File([v.blob], p.dosyaAdi || p.ad + '.dwg'), bildir, ek);
       // asıl dosya saklanır: sunucu geliştikçe (ör. sembol sayımı) çizim yeniden hazırlanabilir
     })();
-    cevriliyor.set(p.id, is); is.finally(() => cevriliyor.delete(p.id)).catch(() => {});
+    kayit.is = is;
+    cevriliyor.set(p.id, kayit); is.finally(() => cevriliyor.delete(p.id)).catch(() => {});
     return is;
   }
   let arkaCalisiyor = false;
@@ -289,9 +334,9 @@ export function kur(o){
     return ice(f);
   }
   async function ice(f){
-    const bekle = perde(`<h2>Proje açılıyor…</h2><p class="alt-baslik" id="iDurum">${kacis(f.name)}</p><div class="not">Büyük projeler birkaç saniye sürebilir.</div>`, () => {});
+    const bekle = perde(`<h2>Proje açılıyor…</h2><p class="alt-baslik" data-durum role="status">${kacis(f.name)}</p>${YUKLEME_CUBUGU}`, () => {});
     bekle.onclick = null;
-    const durum = m => { const x = bekle.querySelector('#iDurum'); if (x) x.textContent = m; };
+    const durum = yuklemeDurumu(bekle);
     try {
       const hazir = await donustur(f, durum, {}, true);
       const {id} = hazir.p;
@@ -517,8 +562,8 @@ export function kur(o){
     let arka = null;
     if (p?.tur === 'pdf'){ arka = await pdfSayfa(p, sayfa); if (!arka) return; }
     if (p?.tur === 'ham'){
-      const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" id="hDurum">${kacis(p.ad)}</p>`, () => {}); bekle.onclick = null;
-      try { await hamCevir(p, m => { const x = bekle.querySelector('#hDurum'); if (x) x.textContent = m; }); bekle.remove(); p = await VT.ozetAl(id); }
+      const bekle = perde(`<h2>Çizim hazırlanıyor…</h2><p class="alt-baslik" data-durum role="status">${kacis(p.ad)}</p>${YUKLEME_CUBUGU}`, () => {}); bekle.onclick = null;
+      try { await hamCevir(p, yuklemeDurumu(bekle)); bekle.remove(); p = await VT.ozetAl(id); }
       catch(e){ bekle.remove(); return toast(HATA(e)); }
     }
     const vid = arka ? id + '#' + arka.no : id;

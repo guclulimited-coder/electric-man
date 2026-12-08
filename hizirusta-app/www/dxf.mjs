@@ -28,7 +28,7 @@ function varliklar(c, bas, son){
   const out = []; let cur = null;
   for (let i = bas; i < son; i++){
     const [k, v] = c[i];
-    if (k === 0){ cur = {tip: v, kod: []}; out.push(cur); } else if (cur) cur.kod.push([k, v]);
+    if (k === 0){ cur = {tip: v, kod: []}; out.push(cur); } else if (cur) cur.kod.push(c[i]);
   }
   return out;
 }
