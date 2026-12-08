@@ -7,10 +7,27 @@ import * as A from './arsiv.mjs';
 export const DWG_SUNUCU = 'https://hizirusta-dwg.guclu-limited.workers.dev/cevir';
 const DWG_KOK = DWG_SUNUCU.replace(/\/cevir$/, '');
 const SUNUCU_SURUM = 2; // sunucu güçlendikçe artar: eski sürümde açılamayan çizimler yeniden denenir
+const DWG_ONBELLEK_BEKLEME_MS = 600;
 const AYNI_ANDA = 2;    // arka planda aynı anda çevrilen çizim sayısı (6 iken bellek ve ağ baskısı yapıyor, dokunulan çizimi bekletiyordu)
 const AG_HATASI = e => !!e && ['INTERNET', 'SUNUCU_YOK'].includes(e.message); // bağlantı yokluğu dosya hatası değildir
 // dosyanın özeti: sunucu aynı dosyayı daha önce çevirdiyse sonuç yüklemeden gelir
 async function dosyaOzeti(f){ try { if (!crypto.subtle) return null; const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch(e){ return null; } }
+
+async function sunucudaHazirDwg(oz){
+  const denetim = new AbortController();
+  const zaman = setTimeout(() => denetim.abort(), DWG_ONBELLEK_BEKLEME_MS);
+  try {
+    const r = await fetch(DWG_KOK + '/sonuc/' + oz, {signal: denetim.signal});
+    if (r.ok){
+      // Süre sınırı önbelleğin bulunmasına kadar geçerli. Büyük hazır çizimi kesme.
+      clearTimeout(zaman);
+      const j = await r.json();
+      if (!j.hata) return j;
+    }
+  } catch(e){ /* önbellek yanıt vermezse doğrudan dönüştür */ }
+  finally { clearTimeout(zaman); }
+  return null;
+}
 
 /* ---------- depo (IndexedDB) ---------- */
 const VT = {
@@ -181,7 +198,7 @@ export function kur(o){
 
   /* ---------- dosya içe alma: DXF telefonda, DWG sunucuda ---------- */
   /** DWG/DXF dosyasını hazırlar; görüntüleyici için proje ve çizim verisini birlikte döndürür. */
-  async function donustur(f, durum = () => {}, ek = {}){
+  async function donustur(f, durum = () => {}, ek = {}, resimErtele = false){
     const bas = new Uint8Array(await f.slice(0, 6).arrayBuffer()), imza = String.fromCharCode(...bas);
     let d;
     let oz = null;
@@ -199,7 +216,7 @@ export function kur(o){
       if (!navigator.onLine) throw new Error('INTERNET');
       durum('DWG çiziliyor (sunucuda çevriliyor)…');
       let r;
-      if (oz){ try { const o = await fetch(DWG_KOK + '/sonuc/' + oz); if (o.ok){ const j = await o.json(); if (!j.hata){ d = j; } } } catch(e){} }
+      if (oz) d = await sunucudaHazirDwg(oz);
       if (!d){
       if (f.size > 2e6) durum(`DWG gönderiliyor (${BOYUT(f.size)})…`);
       try { r = await fetch(DWG_SUNUCU, {method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-HU': '1'}, body: f}); } catch(e){ throw new Error('SUNUCU_YOK'); }
@@ -213,7 +230,8 @@ export function kur(o){
       d = D.dxfOku(await f.text());
     }
     const id = ek.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, ...(oz ? {oz} : {}), resim: kucukResim(d)};
+    const p = {id, ad: f.name.replace(/\.(dwg|dxf)$/i, ''), boyut: f.size, tarih: Date.now(), acilis: Date.now(), fav: false, ...ek, ...(oz ? {oz} : {})};
+    if (!resimErtele) p.resim = kucukResim(d);
     delete p.tur;
     const eski = ek.id ? await VT.veri(id).catch(() => null) : null;
     const v = {id, d, notlar: (eski && eski.notlar) || [], ...(eski && eski.kal ? {kal: eski.kal} : {})};
@@ -275,11 +293,12 @@ export function kur(o){
     bekle.onclick = null;
     const durum = m => { const x = bekle.querySelector('#iDurum'); if (x) x.textContent = m; };
     try {
-      const hazir = await donustur(f, durum);
+      const hazir = await donustur(f, durum, {}, true);
       const {id} = hazir.p;
       VT.hamDosyayiSakla(id, f, hazir.onbellek).catch(() => {});
       bekle.remove();
-      return await ac(id, undefined, hazir);
+      await ac(id, undefined, hazir);
+      if (!hazir.p.resim) arkaPlandaResim(hazir);
     }
     catch(e){ console.warn('proje acilamadi', e && e.message); bekle.remove(); toast(HATA(e)); }
   }
@@ -421,6 +440,22 @@ export function kur(o){
     return c.toDataURL('image/jpeg', .7);
   }
 
+  function arkaPlandaResim({p, v}){
+    // Görüntüleyici ilk çizimini yaptıktan sonra liste küçük resmini hazırla.
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(async () => {
+      try {
+        const resim = kucukResim(v.d);
+        await VT.is('ozet', 'readwrite', s => {
+          const r = s.get(p.id);
+          r.onsuccess = () => {
+            const guncel = r.result;
+            if (guncel && !guncel.resim) s.put({...guncel, resim});
+          };
+        });
+      } catch(e){ /* küçük resim olmadan da proje açılır */ }
+    }, 0)));
+  }
+
   /* ---------- çizim ---------- */
   function gorunumSigdir(d, W, H){ const [x1, y1, x2, y2] = d.sinir, s = Math.min(W / ((x2 - x1) || 1), H / ((y2 - y1) || 1)) * .92; return {s, ox: W / 2 - (x1 + x2) / 2 * s, oy: H / 2 + (y1 + y2) / 2 * s}; }
   // Path2D önbelleği: renk başına tek yol, dünya koordinatında
@@ -498,7 +533,7 @@ export function kur(o){
     const birimM = () => (D.METRE[S.birim] || .001) * S.kal;
     const S = {arac: 'kaydir', kat: 'olcum', renk: '#ffcc00', kalin: 3, birim: d.birim && D.METRE[d.birim] ? d.birim : (Math.max(d.sinir[2] - d.sinir[0], d.sinir[3] - d.sinir[1]) > 2000 ? 4 : 6), kal: v.kal || (arka ? 0.35278 * 100 : 1), nokta: [], degisti: false, karsi: null};
     if (arka) S.renk = '#ff3b30';
-    const uclar = []; for (const c of d.cizgiler){ if (c.merkez){ uclar.push(c.merkez); continue; } uclar.push(c.p[0], c.p[c.p.length - 1]); if (c.p.length < 40) for (const q of c.p) uclar.push(q); }
+    let uclar;
 
     const kap = document.createElement('div');
     kap.id = 'cizici';
@@ -654,7 +689,15 @@ export function kur(o){
       if (t === 'foto') return fotoEkle(q);
       if (t === 'sil'){ const s = [...notlar].reverse().find(n => n.p.some(p2 => { const [a, b] = ekr(p2), [c, e] = ekr(q); return Math.hypot(a - c, b - e) < 24; })); if (s){ notlar.splice(notlar.indexOf(s), 1); geriY.push({tur: 'sil', n: s}); ileriY.length = 0; S.degisti = true; ciz(); } return; }
       if (t === 'yazi') return perde(`<h2>Yazı ekle</h2><input id="yT" placeholder="Not yaz"><div class="yanyana"><button class="dugme tam" id="yE">Ekle</button></div>`, (pp, k2) => { setTimeout(() => pp.querySelector('#yT').focus(), 50); pp.querySelector('#yE').onclick = () => { const v2 = pp.querySelector('#yT').value.trim(); k2(); if (v2) ekle({tur: 'yazi', p: [q], t: v2, renk: S.renk, boy: 16, olcek: g.s}); }; });
-      if (t !== 'kalem'){ const y = D.yapis(uclar, q[0], q[1], 16 / g.s); if (y) q = y; }
+      if (!uclar){
+        uclar = [];
+        for (const c of d.cizgiler){
+          if (c.merkez){ uclar.push(c.merkez); continue; }
+          uclar.push(c.p[0], c.p[c.p.length - 1]);
+          if (c.p.length < 40) uclar.push(...c.p);
+        }
+      }
+      const y = D.yapis(uclar, q[0], q[1], 16 / g.s); if (y) q = y;
       S.nokta.push(q);
       if (t === 'olcek' && S.nokta.length === 2){ const ham = D.uzunluk(S.nokta) * (D.METRE[S.birim] || .001); const nk = S.nokta; S.nokta = []; ciz();
         return perde(`<h2>Ölçek ayarla</h2><p class="alt-baslik">Seçtiğin iki nokta arası çizimde ${sayi(ham, 3)} m görünüyor. Gerçekte kaç metre?</p><label>Gerçek uzunluk (m)</label><input id="gr" type="number" step="0.01" inputmode="decimal">
