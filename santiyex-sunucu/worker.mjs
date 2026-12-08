@@ -898,6 +898,10 @@ async function izleRapor(env, saat){
       gun1: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 864e5)).n, gun30: (await tek('SELECT COUNT(*) n FROM izle_oturum WHERE son > ?', t - 30 * 864e5)).n, toplam: (await tek('SELECT COUNT(*) n FROM izle_oturum')).n},
     platform: await cok('SELECT platform, surum, COUNT(*) kisi, SUM(CASE WHEN son > ? THEN 1 ELSE 0 END) simdi FROM izle_oturum WHERE son > ? GROUP BY platform, surum ORDER BY kisi DESC LIMIT 20', t - 300e3, t - 30 * 864e5),
     ekranlar: await cok('SELECT ekran, COUNT(*) kisi FROM izle_oturum WHERE son > ? GROUP BY ekran ORDER BY kisi DESC LIMIT 15', t - 3600e3),
+    // Web'de her mağaza tıklaması yeni bir rastgele kimlikle kaydedilir: bu sayı kurulum değildir.
+    magaza_tiklamalari: await cok("SELECT olay, COUNT(*) tiklama FROM izle_olay WHERE olay LIKE 'magaza_tiklama:%' AND ilk > ? GROUP BY olay ORDER BY tiklama DESC LIMIT 100", bas),
+    // İlk olay zamanı esas alınır; aynı cihazın önceki dönemdeki toplamı bu döneme taşınmaz.
+    huni_ilk_olaylar: await cok("SELECT olay, COUNT(*) cihaz FROM izle_olay WHERE ilk > ? AND (olay = 'deneme_basladi' OR olay LIKE 'ilk:%' OR olay LIKE 'paket:%' OR olay LIKE 'satin:%') GROUP BY olay ORDER BY cihaz DESC LIMIT 50", bas),
     acik: await cok('SELECT substr(cihaz, 1, 10) cihaz, platform, surum, model, paket, ekran, son FROM izle_oturum WHERE son > ? ORDER BY son DESC LIMIT 30', t - 300e3),
     hata_gruplari: await cok('SELECT tur, platform, mesaj, COUNT(*) adet, COUNT(DISTINCT cihaz) cihaz, MAX(zaman) son, MAX(surum) surum FROM izle_hata WHERE zaman > ? GROUP BY tur, platform, mesaj ORDER BY adet DESC LIMIT 40', bas),
     cokmeler: await cok("SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, mesaj, yigin, ekran FROM izle_hata WHERE tur = 'cokme' AND zaman > ? ORDER BY zaman DESC LIMIT 15", bas),

@@ -25,6 +25,8 @@ jobs:
           print('AKTIF', r.get('aktif'))
           for p in r.get('platform', []): print('PLATFORM', p)
           for e in r.get('ekranlar', []): print('EKRAN', e)
+          for e in r.get('magaza_tiklamalari', []): print('MAGAZA_TIKLAMASI (kurulum degil)', e)
+          for e in r.get('huni_ilk_olaylar', []): print('HUNI_ILK_OLAY (gelir degil)', e)
           for h in r.get('hata_gruplari', []): print('HATA', h['adet'], 'kez', h['cihaz'], 'cihaz |', h['tur'], h['platform'], h['surum'], '|', h['mesaj'][:300], '| son', z(h['son']))
           for c in r.get('cokmeler', []): print('COKME', z(c['zaman']), c['platform'], c['surum'], c['ekran'], '|', c['mesaj'][:300], '\n', (c.get('yigin') or '')[:1500])
           for h in r.get('son_hatalar', [])[:25]: print('SON', z(h['zaman']), h['tur'], h['platform'], h['surum'], h['ekran'], '|', h['mesaj'][:200], '|', (h.get('yigin') or '')[:300].replace('\n', ' / '))

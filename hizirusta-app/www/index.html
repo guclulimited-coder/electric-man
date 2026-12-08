@@ -161,7 +161,7 @@ const Paket = {
   get denemeBasladi(){ return !!depo.al('denemeBas', 0); },
   // VIP: abonelik, promosyon kodu, ödül süresi ya da test sürümü. VIP'e hiç reklam çıkmaz (ücretsiz deneme VIP sayılmaz, reklamlıdır).
   get vip(){ return !!window.HU_TESTFLIGHT || !!depo.al('abone', false) || (depo.al('odulBitis', 0) || 0) > Date.now() || (depo.al('kodBitis', 0) || 0) > Date.now(); },
-  denemeBaslat(){ if (!this.denemeBasladi) depo.koy('denemeBas', Date.now()); rozet(); },
+  denemeBaslat(){ if (!this.denemeBasladi && depo.koy('denemeBas', Date.now())) olay('deneme_basladi'); rozet(); },
   async satinAl(id = 'usta_paketi_aylik'){
     if (window.EMNative && window.EMNative.call){
       olay('paket:' + id.replace('usta_paketi_', ''));
