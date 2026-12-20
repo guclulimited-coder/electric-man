@@ -1,0 +1,23 @@
+# SantiyeX otomatik gezinti sınaması: her değişiklikte uygulamanın bütün ekranlarına girip her düğmeye basar,
+# çöken ekranı ve tanımsız değişkeni mağazaya gitmeden yakalar. iPhone'un tarayıcı motoru (WebKit) da denenir.
+name: SantiyeX gezinti sinamasi
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['hizirusta-app/www/**', 'hizirusta-app/sinama/**', '.github/workflows/santiyex-gezinti.yml']
+jobs:
+  gez:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [chromium, webkit]
+        kip: [tarayici, uygulama]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd hizirusta-app && npm init -y >/dev/null && npm i --no-save playwright@1 && npx playwright install --with-deps ${{ matrix.motor }}
+      - run: cd hizirusta-app && node sinama/gez.mjs ${{ matrix.motor }} ${{ matrix.kip }}
