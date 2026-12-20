@@ -531,7 +531,7 @@ export default {
       }
       if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": bilgi tabanı + doğrulanmış hesap + hazır şema + ikinci kontrol
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
-        const basla = Date.now(); // toplam süre hedefi 45 sn: iPhone 60 sn'de bağlantıyı kesiyor (20 Aralık 2026). Her model çağrısı kalan süreyle sınırlanır.
+        const basla = Date.now(); // toplam süre hedefi 55 sn (asıl model 36 sn'ye, yedek model 54 sn'ye kadar): iPhone 60 sn'de bağlantıyı kesiyor (20 Aralık 2026). Her model çağrısı kalan süreyle sınırlanır.
         const gecen = () => Date.now() - basla;
         const sureli = (soz, ms) => Promise.race([soz, new Promise((_, red) => setTimeout(() => red(new Error('SURE_DOLDU')), Math.max(3000, ms)))]);
         const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
@@ -636,12 +636,12 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           const cevapAl = async ek => {
             const M = gecmis.map((m, i) => i === gecmis.length - 1 && ek ? {...m, content: m.content + '\n\n' + ek} : m);
             const ham = r => r.metin && /^\s*[{\[]/.test(r.metin) && !!jsonAyikla(r.metin); // model düz yazı yerine JSON döktüyse geçersiz say
-            try { const r = topla(await sureli(calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 4000, sicaklik: 0.2}), 38000 - gecen())); if (r.metin && !ham(r)) return r; throw new Error((r.metin ? 'HAM_JSON ' : 'BOS_CEVAP ') + modelSec); }
+            try { const r = topla(await sureli(calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 4000, sicaklik: 0.2}), 36000 - gecen())); if (r.metin && !ham(r)) return r; throw new Error((r.metin ? 'HAM_JSON ' : 'BOS_CEVAP ') + modelSec); }
             catch(e){
               kayit.hata = String(e.message || e).slice(0, 200);
               for (const yedek of [gorsel ? A.gorsel_model : A.temel_yedek, A.temel_model]){
-                if (gecen() > 44000) break;
-                try { const r = topla(await sureli(calistir(env, A, {model: yedek, sistem: sistem + '\nCevabı düz yazıyla ver; JSON ya da kod bloğu yazma.', mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2}), 48000 - gecen())); if (r.metin && !ham(r)) return r; } catch(_){}
+                if (gecen() > 50000) break;
+                try { const r = topla(await sureli(calistir(env, A, {model: yedek, sistem: sistem + '\nCevabı düz yazıyla ver; JSON ya da kod bloğu yazma.', mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2}), 54000 - gecen())); if (r.metin && !ham(r)) return r; } catch(_){}
               }
               return {metin: '', model: 'yok'};
             }
