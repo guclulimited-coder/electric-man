@@ -271,12 +271,12 @@ def version():
         'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
-YENILIK = { # bu sürümde ne var (20 Aralık 2026, 1.0.8)
-    'tr': 'Telsiz düzeltildi: kanal ekranı açılıyor ve bağlanıyor, uygulamaya dönünce kendiliğinden yeniden bağlanıyor. Mühendise sor: hata olursa sorunuz silinmiyor.',
-    'en-US': 'Walkie-talkie fixed: the channel screen opens and connects, and reconnects when you return to the app. Ask the Engineer: your question is kept if an error occurs.',
-    'ar': 'إصلاح اللاسلكي: شاشة القناة تفتح وتتصل، وتعيد الاتصال عند العودة إلى التطبيق. اسأل المهندس: لا يُحذف سؤالك عند حدوث خطأ.',
-    'ru': 'Рация исправлена: экран канала открывается и подключается, а при возврате в приложение соединение восстанавливается. Вопрос инженеру: при ошибке вопрос не удаляется.',
-    'de-DE': 'Funkgerät repariert: Der Kanal öffnet und verbindet sich und verbindet sich bei Rückkehr zur App erneut. Ingenieur fragen: Ihre Frage bleibt bei einem Fehler erhalten.',
+YENILIK = { # bu sürümde ne var (20 Aralık 2026, 1.0.8 ikinci derleme: bağımsız denetim düzeltmeleri)
+    'tr': 'Telsizde bas-konuş düğmesine basınca yaşanan kapanma giderildi; ses bağlantısı kesilince kendiliğinden toparlanıyor. Mühendise sor: boş cevapta soru hakkınız düşmüyor. Tarama, ihale, teklif ve puantajda düzeltmeler.',
+    'en-US': 'Fixed a crash when pressing push-to-talk in the walkie-talkie; audio now recovers after interruptions. Ask the Engineer: an empty answer no longer uses up a question. Fixes in scanning, tenders, quotes and attendance.',
+    'ar': 'إصلاح توقف التطبيق عند الضغط على زر التحدث في اللاسلكي؛ الصوت يعود تلقائياً بعد الانقطاع. اسأل المهندس: الإجابة الفارغة لا تستهلك سؤالاً. إصلاحات في المسح والمناقصات والعروض والحضور.',
+    'ru': 'Исправлен сбой при нажатии кнопки разговора в рации; звук восстанавливается после прерываний. Вопрос инженеру: пустой ответ больше не расходует вопрос. Исправления в сканировании, тендерах, сметах и табеле.',
+    'de-DE': 'Absturz beim Drücken der Sprechtaste im Funkgerät behoben; der Ton erholt sich nach Unterbrechungen. Ingenieur fragen: Eine leere Antwort verbraucht keine Frage mehr. Korrekturen bei Scan, Ausschreibungen, Angeboten und Anwesenheit.',
 }
 LOC_IDS = {}
 for loc, t in L.items():
