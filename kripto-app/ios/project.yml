@@ -1,0 +1,34 @@
+name: Kripto
+options:
+  bundleIdPrefix: com.tusneldax
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: tr
+targets:
+  Kripto:
+    type: application
+    platform: iOS
+    sources: [Kripto]
+    info:
+      path: Kripto/Info.plist
+      properties:
+        CFBundleDisplayName: CryptoAI
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSFaceIDUsageDescription: Uygulama kilidini açmak için Face ID kullanılır.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        LSRequiresIPhoneOS: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tusneldax.cryptoai
+        PRODUCT_NAME: Kripto
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "0.4.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        DEVELOPMENT_TEAM: YMAU5R6AA4
+        CODE_SIGN_STYLE: Automatic
