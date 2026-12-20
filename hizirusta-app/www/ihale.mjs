@@ -214,7 +214,9 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
         p.querySelector('#ihAraT').onclick = () => { const ara = p.querySelector('#ihAra').value.trim(); kapat(); ekapAc(ara); }; });
       async function ekapAc(ara){
         if (ara){ is.ekapAra = ara; await isKaydet(); }
-        let r; try { r = await window.EMNative.call({action: 'ihaleTarayici', url: 'https://ekapv2.kik.gov.tr/ekap/search', ara}); } catch(e){ return toast('Tarayıcı açılamadı'); }
+        let r; try { r = await window.EMNative.call({action: 'ihaleTarayici', url: 'https://ekapv2.kik.gov.tr/ekap/search', ara}); } catch(e){ // iPhone'da uygulama içi ihale tarayıcısı yok: EKAP Safari'de açılır, indirilen dosyalar "Dosya ekle" ile yüklenir
+          try { window.open('https://ekapv2.kik.gov.tr/ekap/search', '_blank'); } catch(_){}
+          return toast('EKAP tarayıcıda açıldı. Dosyaları indirip buradan "Dosya ekle" ile yükle.'); }
         const L = (r && r.dosyalar) || []; if (!L.length) return toast('Dosya indirilmedi');
         durumYaz('Dosyalar alınıyor…'); const S = [];
         for (const x of L){ try { const c = await fetch(x.url); if (!c.ok) throw 0; S.push(new File([await c.blob()], x.ad)); } catch(e){ toast(x.ad + ' alınamadı'); } }
