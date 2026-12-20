@@ -72,6 +72,7 @@ struct Sayfa: UIViewRepresentable {
         a.userContentController.add(context.coordinator, name: "giris")
         a.userContentController.add(context.coordinator, name: "tema")
         a.userContentController.add(context.coordinator, name: "ses")
+        a.userContentController.add(context.coordinator, name: "borsa")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -131,6 +132,7 @@ struct Sayfa: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
+            if m.name == "borsa" { borsaIstek(m); return }
             if m.name == "ses" { let k = (m.body as? String) ?? ""; if k.hasPrefix("basla") { let p = k.split(separator: ":"); dinleyici.basla(dil: p.count > 1 ? String(p[1]) : "tr-TR", sonuc: { [weak self] t, b in self?.sesBildir(["metin": t, "bitti": b]) }, hata: { [weak self] h in self?.sesBildir(["hata": h]) }) } else { dinleyici.bitir() }; return }
             if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); d.koyu = k; return }
             guard m.name == "kilit", let k = m.body as? String else { return }
@@ -138,6 +140,32 @@ struct Sayfa: UIViewRepresentable {
         }
         let d: Durum; weak var w: WKWebView?
         let dinleyici = Dinleyici()
+        // Gerçek hesap köprüsü: yalnız uygulamanın kendi sayfasından gelen istekler kabul edilir; emirler yerel onay ve Face ID ister (Borsa.swift).
+        private func borsaIstek(_ m: WKScriptMessage) {
+            guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.host?.lowercased() == ADRES.host?.lowercased(), let g = m.body as? [String: Any], let isAd = g["is"] as? String else { return }
+            let no = g["no"] as? Int ?? 0
+            let yanit: ([String: Any]) -> Void = { [weak self] v in
+                var c = v; c["is"] = isAd; c["no"] = no
+                guard let d = try? JSONSerialization.data(withJSONObject: c), let j = String(data: d, encoding: .utf8) else { return }
+                DispatchQueue.main.async { self?.w?.evaluateJavaScript("window.__borsaSonuc && window.__borsaSonuc(" + j + ")", completionHandler: nil) }
+            }
+            let b = Borsa.ortak
+            Task {
+                do {
+                    switch isAd {
+                    case "durum": yanit(["ok": true, "bagli": b.bagli, "ust": b.ustSinir])
+                    case "bagla": var h = try await b.bagla(); h["ok"] = true; h["bagli"] = true; h["ust"] = b.ustSinir; yanit(h)
+                    case "kopar": b.kopar(); yanit(["ok": true, "bagli": false, "ust": b.ustSinir])
+                    case "bakiye": var h = try await b.hesap(); h["ok"] = true; yanit(h)
+                    case "sinir": await b.sinirSor(); yanit(["ok": true, "bagli": b.bagli, "ust": b.ustSinir])
+                    case "plan":
+                        guard let t = g["taban"] as? String, let k = g["karsi"] as? String, let tu = (g["tutar"] as? NSNumber)?.doubleValue, let du = (g["durdur"] as? NSNumber)?.doubleValue, let he = (g["hedef"] as? NSNumber)?.doubleValue else { throw BorsaHata(mesaj: "Plan eksik.") }
+                        yanit(try await b.plan(taban: t, karsi: k, tutar: tu, durdur: du, hedef: he))
+                    default: yanit(["ok": false, "mesaj": "Bilinmeyen istek."])
+                    }
+                } catch let e as BorsaHata { yanit(["ok": false, "mesaj": e.mesaj]) } catch { yanit(["ok": false, "mesaj": "Beklenmeyen hata."]) }
+            }
+        }
         private func sesBildir(_ v: [String: Any]) {
             guard let d = try? JSONSerialization.data(withJSONObject: v), let j = String(data: d, encoding: .utf8) else { return }
             w?.evaluateJavaScript("window.__sesSonuc && window.__sesSonuc(" + j + ")", completionHandler: nil)
