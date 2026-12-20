@@ -1,3 +1,4 @@
+import {telsizArkadasYolu, ozelGiris} from './arkadas-telsiz.mjs';
 import {sinirDeger} from './sinir.mjs';
 export {Kanal} from './telsiz.mjs';
 import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
@@ -98,7 +99,7 @@ export default {
   async fetch(req, env){
     if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
     { const t = new URL(req.url).pathname.match(/^\/telsiz\/([A-Za-z0-9-]{6,40})$/); // telsiz kanalı (WebSocket)
-      if (t){ if (!env.KANAL) return new Response('telsiz yok', {status: 503}); return env.KANAL.get(env.KANAL.idFromName(t[1].toUpperCase())).fetch(req); } }
+      if (t){ if (t[1].toUpperCase().startsWith('DM-')) { const izin = await ozelGiris(req,env); if (!izin) return new Response('Birebir kanalına erişim yok', {status:403}); req=izin; } if (!env.KANAL) return new Response('telsiz yok', {status: 503}); return env.KANAL.get(env.KANAL.idFromName(t[1].toUpperCase())).fetch(req); } }
     const url = new URL(req.url), yol = url.pathname.replace(/\/+$/, ''), q = url.searchParams, M = req.method;
     if (yol === '/destek') return destekYolu(req, env);
     let govde = {}; if (M === 'POST' || M === 'PUT' || M === 'DELETE') { try { govde = await req.json(); } catch(e){ govde = {}; } } // DELETE gövdesi: engel kaldırma, arkadaşlıktan çıkarma
@@ -150,6 +151,7 @@ export default {
         return json({id, anahtar: id + '.' + gizli});
       }
       const k = await kimlik(req, env);
+      const yeniTelsiz = await telsizArkadasYolu({yol,M,k,govde,env,json,hata,rastgele}); if (yeniTelsiz) return yeniTelsiz;
       if (yol === '/ben'){
         if (!k) return hata('Giriş gerekli', 401);
         if (M === 'PUT'){
@@ -251,9 +253,9 @@ export default {
         };
         const iliskiYaz = async (h, durum) => { const [a, b] = cift(h); await env.DB.prepare('INSERT INTO arkadas (a, b, durum, isteyen, zaman) VALUES (?, ?, ?, ?, ?) ON CONFLICT(a, b) DO UPDATE SET durum = excluded.durum, zaman = excluded.zaman').bind(a, b, durum, k.id, simdi()).run(); };
         if (yol === '/arkadas' && M === 'GET'){
-          const { results } = await env.DB.prepare(`SELECT r.durum, r.isteyen, r.zaman, u.id, u.ad, u.meslek, u.sehir, u.firma, u.son FROM arkadas r JOIN kullanici u ON u.id = (CASE WHEN r.a = ?1 THEN r.b ELSE r.a END)
+          const { results } = await env.DB.prepare(`SELECT r.durum, r.isteyen, r.zaman, u.id, u.ad, u.meslek, u.sehir, u.firma, u.son, n.son AS telsizSon FROM arkadas r JOIN kullanici u ON u.id = (CASE WHEN r.a = ?1 THEN r.b ELSE r.a END) LEFT JOIN telsiz_nabiz n ON n.kid = u.id
             WHERE (r.a = ?1 OR r.b = ?1) AND u.yasakli = 0 ORDER BY u.ad`).bind(k.id).all();
-          const kisi = r => ({id: r.id, ad: r.ad, meslek: r.meslek, sehir: r.sehir, firma: r.firma, aktif: r.son});
+          const kisi = r => ({id: r.id, ad: r.ad, meslek: r.meslek, sehir: r.sehir, firma: r.firma, aktif: r.son, telsizSon: r.telsizSon || 0});
           const mesajlar = (await env.DB.prepare('SELECT m.id, m.tur, m.veri, m.zaman, u.ad FROM arkadas_mesaj m LEFT JOIN kullanici u ON u.id = m.gonderen WHERE m.alici = ? AND m.zaman > ? ORDER BY m.zaman DESC LIMIT 20').bind(k.id, simdi() - 7 * 864e5).all()).results
             .map(x => { let v = {}; try { v = JSON.parse(x.veri); } catch(e){} return {id: x.id, tur: x.tur, ad: x.ad, zaman: x.zaman, ...v}; });
           return json({kod: await benimKod(), arkadaslar: results.filter(r => r.durum === 'kabul').map(kisi),

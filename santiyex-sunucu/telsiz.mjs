@@ -4,7 +4,6 @@
 // Konuşma geçmişi: kanal ayarında açıksa son konuşmalar saklanır (kanalı açan VIP ise 30 gün, değilse 24 saat); kişi kendi kaydını, kanal sahibi hepsini silebilir.
 import {DurableObject} from 'cloudflare:workers';
 
-const AZAMI_SURE = 60e3;          // tek konuşma en çok 60 saniye
 const AZAMI_KAYIT = 600e3;        // bir kaydın en büyük boyutu (bayt)
 const yazi = o => JSON.stringify(o);
 
@@ -31,7 +30,7 @@ export class Kanal extends DurableObject {
     ikili[1].serializeAttachment({kim, ad, vip: u.searchParams.get('vip') === '1'});
     const M = this.meta();
     if (!M.kuruldu){ // kanalı ilk açan sahibi olur
-      const ayar = {kuruldu: Date.now(), sahip: kim, ad: (u.searchParams.get('kanal') || 'Kanal').slice(0, 40), sifreli: u.searchParams.get('sifreli') === '1', dogrulayici: (u.searchParams.get('dg') || '').slice(0, 60),
+      const ayar = {kuruldu: Date.now(), birebir: u.searchParams.get('birebir') === '1', sahip: kim, ad: (u.searchParams.get('kanal') || 'Kanal').slice(0, 40), sifreli: u.searchParams.get('sifreli') === '1', dogrulayici: (u.searchParams.get('dg') || '').slice(0, 60),
         kayit: u.searchParams.get('kayit') !== '0', saklama: u.searchParams.get('vip') === '1' ? 30 : 1};
       this.metaKoy(ayar);
     }
@@ -51,14 +50,12 @@ export class Kanal extends DurableObject {
     const ben = ws.deserializeAttachment() || {};
     if (typeof msg !== 'string'){ // ses parçası: yalnız konuşma izni olan gönderebilir
       const k = this.konusan; if (!k || k.kim !== ben.kim) return;
-      if (Date.now() - k.bas > AZAMI_SURE + 3000){ this.bitir(); return; }
       for (const w of this.ctx.getWebSockets()){ if (w === ws) continue; const a = w.deserializeAttachment() || {}; if (k.hedef && a.kim !== k.hedef) continue; try { w.send(msg); } catch(e){} }
       if (!k.hedef && this.meta().kayit && k.boyut < AZAMI_KAYIT){ k.parca.push(new Uint8Array(msg)); k.boyut += msg.byteLength; }
       return;
     }
     let o; try { o = JSON.parse(msg); } catch(e){ return; }
     if (o.t === 'bas'){
-      if (this.konusan && Date.now() - this.konusan.bas > AZAMI_SURE + 3000) this.bitir();
       if (this.konusan && this.konusan.kim !== ben.kim) return ws.send(yazi({t: 'izin', ok: false, konusan: this.konusan.ad}));
       this.konusan = {kim: ben.kim, ad: ben.ad, hedef: o.hedef ? String(o.hedef).slice(0, 64) : null, anons: !!o.anons, bas: Date.now(), parca: [], boyut: 0};
       ws.send(yazi({t: 'izin', ok: true}));
@@ -84,7 +81,8 @@ export class Kanal extends DurableObject {
       ws.send(yazi({t: 'silindi'}));
     } else if (o.t === 'ayar'){
       const M = this.meta(); if (M.sahip !== ben.kim) return;
-      const yeni = {}; if (typeof o.kayit === 'boolean') yeni.kayit = o.kayit; if (o.ad) yeni.ad = String(o.ad).slice(0, 40);
+      const yeni = {}; if (M.birebir) return;
+      if (typeof o.kayit === 'boolean') yeni.kayit = o.kayit; if (o.ad) yeni.ad = String(o.ad).slice(0, 40);
       this.metaKoy(yeni); if (yeni.kayit === false) this.sql.exec('DELETE FROM kayit');
       this.yay({t: 'meta', meta: this.meta()});
     } else if (o.t === 'ping') ws.send(yazi({t: 'pong'}));

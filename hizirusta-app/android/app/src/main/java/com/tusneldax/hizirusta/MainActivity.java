@@ -264,6 +264,18 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         if (Intent.ACTION_VIEW.equals(it.getAction())) u = it.getData();
         else if (Intent.ACTION_SEND.equals(it.getAction())) u = it.getParcelableExtra(Intent.EXTRA_STREAM);
         if (u == null) return;
+        if ("santiyex".equals(u.getScheme()) && "davet".equals(u.getHost())) {
+            final String davet = u.toString();
+            main.post(new Runnable() { int deneme;
+                public void run() {
+                    web.evaluateJavascript("!!window.__telsizDavet", v -> {
+                        if ("true".equals(v)) web.evaluateJavascript("window.__telsizDavet(" + JSONObject.quote(davet) + ")", null);
+                        else if (++deneme < 120) main.postDelayed(this, 250);
+                    });
+                }
+            });
+            return;
+        }
         final Uri uri = u;
         new Thread(() -> {
             try {

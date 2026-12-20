@@ -84,6 +84,18 @@ struct AppView: UIViewRepresentable {
         }
         /// "SantiyeX ile aç": dosya geçici klasöre kopyalanır, sayfa huapp://app/gelen/… adresinden okur.
         func gelenDosya(_ u: URL) {
+            if u.scheme == "santiyex", u.host == "davet" {
+                let arg = (try? String(data: JSONSerialization.data(withJSONObject: [u.absoluteString]), encoding: .utf8)) ?? "[]"
+                var deneme = 0
+                func ilet() {
+                    guard let v = view else { return }
+                    v.evaluateJavaScript("!!window.__telsizDavet") { r, _ in
+                        if (r as? Bool) == true { v.evaluateJavaScript("window.__telsizDavet(...\(arg))") }
+                        else if deneme < 120 { deneme += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ilet() } }
+                    }
+                }
+                ilet(); return
+            }
             let erisim = u.startAccessingSecurityScopedResource(); defer { if erisim { u.stopAccessingSecurityScopedResource() } }
             let fm = FileManager.default, dir = BundleSchemeHandler.gelenDizin
             try? fm.removeItem(at: dir); try? fm.createDirectory(at: dir, withIntermediateDirectories: true)

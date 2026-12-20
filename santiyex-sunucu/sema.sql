@@ -95,3 +95,9 @@ CREATE INDEX IF NOT EXISTS ortak_uye_kid ON ortak_uye (kid);
 CREATE TABLE IF NOT EXISTS ortak_gecmis (kod TEXT NOT NULL, t INTEGER NOT NULL, k TEXT DEFAULT '', h TEXT NOT NULL, e REAL DEFAULT 0, y REAL DEFAULT 0, olay TEXT DEFAULT '');
 CREATE INDEX IF NOT EXISTS ortak_gecmis_kod ON ortak_gecmis (kod);
 CREATE TABLE IF NOT EXISTS ortak_foto (kod TEXT NOT NULL, h TEXT NOT NULL, id TEXT NOT NULL, u TEXT NOT NULL, t INTEGER NOT NULL, k TEXT DEFAULT '', PRIMARY KEY (kod, id));
+
+-- Telsiz arkadaşları: eklemeli geçiş; eski kanal ve hesap kayıtlarını değiştirmez.
+CREATE TABLE IF NOT EXISTS telsiz_nabiz (kid TEXT PRIMARY KEY, son INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS telsiz_bilet (bilet TEXT PRIMARY KEY, kid TEXT NOT NULL, kanal TEXT NOT NULL, bitis INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS telsiz_bilet_bitis ON telsiz_bilet(bitis);
+CREATE TABLE IF NOT EXISTS telsiz_uye (kanal TEXT NOT NULL, kid TEXT NOT NULL, katilma INTEGER NOT NULL, PRIMARY KEY(kanal,kid));

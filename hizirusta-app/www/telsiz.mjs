@@ -1,3 +1,4 @@
+import * as ARK from './telsiz-arkadas.mjs';
 // SantiyeX Telsiz (30 Kasım 2026) — bas-konuş. Bu sürümde internet modu çalışır; yerel ağ ve doğrudan bağlantı sonraki sürümde.
 // Ses: 8 kHz, tek kanal, μ-law (telsiz kalitesi, düşük veri: dakikada ~0,5 MB). Uygulamada mikrofon ve hoparlör telefonun kendi ses
 // katmanıyla (Bluetooth kulaklık dahil) yönetilir; tarayıcıda Web Audio kullanılır.
@@ -127,6 +128,27 @@ function yerelTasima({rol, kanalAd, ben, ad, meta0}){
 
 export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   const SES = sesKatmani(toast);
+  let sekme='arkadas', baglanN=0, istekBirebir=false;
+  const AK=ARK.kur({depo,toast,kacis,perde,ac:(kod,ad,sifreli)=>kod?katil(kod,ad,sifreli):ac(),birebir});
+  async function birebir(a,davet=true){
+    if(!depo.al('telsizOnay',false))return onay(()=>birebir(a,davet));
+    if(istekBirebir)return; istekBirebir=true;
+    try{const v=await AK.api('/arkadas/telsiz/birebir',{hedef:a.id,davet});
+      hedef=null;anons=false;mod='internet';sekme='arkadas';
+      ac(); await baglan({kod:v.kanal,ad:'Birebir: '+a.ad,ozel:a.id,kayit:false,bilet:v.bilet});
+      if(davet)toast('Davet gönderildi. Arkadaşın uygulamayı açınca görür.');
+    }finally{istekBirebir=false;}
+  }
+  async function arkadasYenile(nabiz=false){
+    try{await AK.yenile(nabiz);
+      if(nabiz&&kanal&&!kanal.ozel&&!kanal.yerel&&depo.al('sxHesap',null)){const k=kanal;const v=await AK.api('/arkadas/telsiz/uyeler',{kanal:k.kod});if(kanal===k)depo.koy('telsizUyeler:'+k.kod,v.uyeler||[]);}
+      const el=ekran.querySelector('#tArk')||ekran.querySelector('#anaArkadas');if(el&&!basili)AK.ciz(el,{kisa:el.id==='anaArkadas'});}
+    catch(e){const el=ekran.querySelector('#tArk');if(el){el.querySelector('.arkHata')?.remove();const p=document.createElement('p');p.className='not arkHata';p.textContent=e.message;el.append(p);}}
+  }
+  setInterval(()=>{if(document.visibilityState==='visible'&&ekran.querySelector('#telsiz'))arkadasYenile(true);},30000);
+  window.__telsizDavet=s=>AK.davet(s);
+  function anaKutu(el){AK.ciz(el,{kisa:true});arkadasYenile(false);}
+
   let mod = depo.al('telsizMod', 'internet') === 'yerel' ? 'yerel' : 'internet', oturum = 0, izinCoz = null, durdurma = Promise.resolve(), baglanZ = null, ws = null, kanal = null, anahtar = null, ben = '', meta = {}, uyeler = [], konusan = null, basili = false, hedef = null, anons = false, gecmis = [], dinleniyor = null, hoparlor = true, yeniden = null, pingZ = null;
   const kanallar = () => depo.al('telsizKanallar', []) || [];
   const kanalKoy = L => depo.koy('telsizKanallar', L.slice(0, 20));
@@ -134,8 +156,8 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   const adim = () => depo.al('telsizAd', '') || ((depo.al('firma', {}) || {}).ad || '').split(' ')[0] || 'Usta';
   const vip = () => !!(depo.al('abone', false) || window.HU_TESTFLIGHT);
   // Kanalda daha önce görülen kişiler bu telefonda saklanır; çevrimdışı olsalar da listede görünür (en çok 60 kişi).
-  const tanidiklar = () => { try { const l = depo.al('telsizTanidik:' + (kanal || ''), []); return Array.isArray(l) ? l : []; } catch { return []; } };
-  const tanidikEkle = () => { if (!kanal || !Array.isArray(uyeler)) return; const m = new Map(tanidiklar().map(t => [t.kim, t])); for (const u of uyeler) if (u && u.kim && u.kim !== ben) m.set(u.kim, {kim: u.kim, ad: String(u.ad || '').slice(0, 40)}); try { depo.koy('telsizTanidik:' + kanal, [...m.values()].slice(-60)); } catch {} };
+  const tanidiklar = () => { try { const l = depo.al('telsizTanidik:' + (kanal?.kod || ''), []); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const tanidikEkle = () => { if (!kanal || !Array.isArray(uyeler)) return; const m = new Map(tanidiklar().map(t => [t.kim, t])); for (const u of uyeler) if (u && u.kim && u.kim !== ben) m.set(u.kim, {kim: u.kim, ad: String(u.ad || '').slice(0, 40)}); try { depo.koy('telsizTanidik:' + kanal.kod, [...m.values()].slice(-60)); } catch {} };
   const kodUret = () => 'SX-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
   function onay(sonra){
@@ -149,15 +171,20 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
 
   /* ---------- bağlantı ---------- */
   async function baglan(k){
-    kapat(); kanal = k; anahtar = null; meta = {}; uyeler = []; konusan = null; gecmis = [];
+    const n=++baglanN;
+    if(k.ozel&&!k.bilet){try{const v=await AK.api('/arkadas/telsiz/birebir',{hedef:k.ozel,davet:false});if(n!==baglanN)return;k={...k,bilet:v.bilet};}catch(e){toast(e.message);return;}}
+    if(n!==baglanN)return;
+    kapat(); hedef=null; anons=false; kanal = k; anahtar = null; meta = {}; uyeler = []; konusan = null; gecmis = [];
     if (k.sifre){ try { anahtar = await anahtarTuret(k.sifre, k.kod); } catch(e){ toast('Şifre hazırlanamadı'); } }
     const q = new URLSearchParams({kim: kimlik(), ad: adim(), vip: vip() ? '1' : '0', kanal: k.ad || 'Kanal', sifreli: k.sifre ? '1' : '0', dg: anahtar ? anahtar.dg : '', kayit: k.kayit === false ? '0' : '1'});
     if (k.yerel){
       ws = yerelTasima({rol: k.yerel.rol, kanalAd: k.ad, ben: kimlik(), ad: adim(), meta0: k.yerel.rol === 'ana' ? {ad: k.ad, sahip: kimlik(), sifreli: !!k.sifre, dogrulayici: anahtar ? anahtar.dg : '', kayit: false, yerel: true} : {yerel: true}});
-    } else { ws = new WebSocket(`${WS}/telsiz/${k.kod}?${q}`); ws.binaryType = 'arraybuffer'; }
+    } else { if(k.ozel)q.set('bilet',k.bilet); ws = new WebSocket(`${WS}/telsiz/${k.kod}?${q}`); ws.binaryType = 'arraybuffer'; }
     clearTimeout(baglanZ); baglanZ = setTimeout(() => { if (kanal === k && (!ws || ws.readyState !== 1)){ toast(k.yerel ? 'Yerel ağda ana cihaza ulaşılamadı; aynı ağda mısınız?' : (navigator.onLine === false ? 'İnternet yok. İnternetsiz konuşmak için Yerel ağ modunu seç.' : 'Kanala bağlanılamadı; tekrar deneniyor')); if (k.yerel){ kapat(); kanal = null; } ciz(); } }, 12000);
-    ws.onopen = () => { clearTimeout(baglanZ); ciz(); pingZ = setInterval(() => { try { ws.send(JSON.stringify({t: 'ping'})); } catch(e){} }, 25000); };
-    ws.onclose = () => { clearInterval(pingZ); if (kanal === k){ ciz(); if (k.yerel){ toast('Yerel ağ bağlantısı koptu'); kanal = null; ws = null; ciz(); return; } yeniden = setTimeout(() => kanal === k && baglan(k), 3000); } };
+    ws.onopen = () => { if(k.ozel)delete k.bilet;
+      if(!k.ozel&&!k.yerel&&depo.al('sxHesap',null))AK.api('/arkadas/telsiz/uyeler',{kanal:k.kod}).then(v=>{if(kanal===k){depo.koy('telsizUyeler:'+k.kod,v.uyeler||[]);ciz();}}).catch(()=>{});
+      clearTimeout(baglanZ); ciz(); pingZ = setInterval(() => { try { ws.send(JSON.stringify({t: 'ping'})); } catch(e){} }, 25000); };
+    ws.onclose = () => { clearInterval(pingZ); if (kanal === k){ birak(); ciz(); if (k.yerel){ toast('Yerel ağ bağlantısı koptu'); kanal = null; ws = null; ciz(); return; } yeniden = setTimeout(() => kanal === k && baglan(k), 3000); } };
     ws.onmessage = async e => {
       if (typeof e.data !== 'string'){ let u = new Uint8Array(e.data); if (anahtar){ try { u = await coz(anahtar.k, u); } catch(er){ return; } } SES.cal(u); return; }
       let o; try { o = JSON.parse(e.data); } catch(er){ return; }
@@ -199,7 +226,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     try { await SES.baslat(async u => { if (benim !== oturum || !basili || !ws || ws.readyState !== 1) return; ws.send(anahtar ? await sifrele(anahtar.k, u) : u); }); }
     catch(e){ if (benim === oturum){ basili = false; toast(e.message || 'Mikrofon açılamadı'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(er){} ciz(); } return; }
     if (benim !== oturum || !basili) return; // bırakma ses katmanındaki bekleyen açılışı zaten iptal etti
-    setTimeout(() => { if (basili && benim === oturum) birak(); }, 60000);
+
   }
   function birak(){ if (!basili) return; basili = false; oturum++; if (izinCoz){ izinCoz(false); izinCoz = null; } durdurma = SES.durdur(); SES.ton('bitti'); try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} tusGoster(); }
   // bas-konuş düğmesi konuşma sırasında yeniden çizilmez (parmağı bırakma olayı kaybolmasın); yalnız görünümü değişir
@@ -281,13 +308,13 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   }
   function kanalListesi(){
     const L = kanallar();
-    perde(`<h2>Kanallar</h2><p class="alt-baslik">Şantiye, blok, kat ya da ekip için ayrı kanal aç; kodu ekibinle paylaş.</p>
-      ${L.map((k, i) => `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="secim" data-kn="${i}" style="flex:1;text-align:left;padding:10px">${k.sifre ? '🔒 ' : ''}<b>${kacis(k.ad)}</b><div class="not" style="margin:0">${kacis(k.kod)}</div></button><button class="dugme ikincil" data-kp="${i}" style="padding:8px 10px">Paylaş</button>${cagir ? `<button class="dugme ikincil" data-kc="${i}" style="padding:8px 10px">Çağır</button>` : ''}<button class="dugme ikincil" data-ks="${i}" style="padding:8px 10px">✕</button></div>`).join('') || '<p class="not">Kayıtlı kanal yok.</p>'}
+    perde(`<h2>Kanallar</h2><p class="alt-baslik">Şantiye, blok, kat ya da ekip için ayrı kanal aç; davet bağlantısını ekibinle paylaş.</p>
+      ${L.map((k, i) => `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="secim" data-kn="${i}" style="flex:1;text-align:left;padding:10px">${k.sifre ? '🔒 ' : ''}<b>${kacis(k.ad)}</b><div class="not" style="margin:0">${kacis(k.kod)}</div></button><button class="dugme ikincil" data-kp="${i}" style="padding:8px 10px">Paylaş</button>${cagir ? `<button class="dugme ikincil" data-kc="${i}" style="padding:8px 10px">Kişi ekle</button>` : ''}<button class="dugme ikincil" data-ks="${i}" style="padding:8px 10px">✕</button></div>`).join('') || '<p class="not">Kayıtlı kanal yok.</p>'}
       <div class="yanyana"><button class="dugme" id="kY">+ Yeni kanal</button><button class="dugme ikincil" id="kJ">Kodla katıl</button></div>
       <label>Telsizde görünen adın</label><input id="kAd" value="${kacis(adim())}">`, (p, kp) => {
       p.querySelector('#kAd').onchange = e => depo.koy('telsizAd', e.target.value.trim().slice(0, 30));
       p.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => { kp(); baglan(L[+b.dataset.kn]); });
-      p.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => { const k = L[+b.dataset.kp]; wp(`ŞantiyeX Telsiz kanalına katıl: "${k.ad}"\nKanal kodu: ${k.kod}${k.sifre ? '\n(Şifreyi ayrıca sor)' : ''}\nŞantiyeX uygulamasında Telsiz → Kodla katıl.`); });
+      p.querySelectorAll('[data-kp]').forEach(b => b.onclick = () => { const k=L[+b.dataset.kp]; AK.paylas('kanal',k.kod,k.ad); });
       p.querySelectorAll('[data-kc]').forEach(b => b.onclick = () => { kp(); cagir(L[+b.dataset.kc]); });
       p.querySelectorAll('[data-ks]').forEach(b => b.onclick = () => { const k = L[+b.dataset.ks]; kanalKoy(L.filter(x => x !== k)); if (kanal && kanal.kod === k.kod){ kanal = null; kapat(); } kp(); kanalListesi(); ciz(); });
       p.querySelector('#kY').onclick = () => { kp(); kanalAyar(null); };
@@ -312,6 +339,9 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     if (basili && ekran.querySelector('#tB')){ tusGoster(); return; }
     const bagli = ws && ws.readyState === 1, baskasi = konusan && konusan.kim !== ben;
     ekran.querySelector('#telsiz').innerHTML = `
+      <div class="yanyana" role="tablist" aria-label="Telsiz"><button class="dugme ${sekme==='arkadas'?'':'ikincil'}" id="tArkTab" role="tab" aria-selected="${sekme==='arkadas'}">Arkadaşlarım</button><button class="dugme ${sekme==='kanal'?'':'ikincil'}" id="tKanalTab" role="tab" aria-selected="${sekme==='kanal'}">Kanallar</button></div>
+      ${sekme==='arkadas'?'<div id="tArk" style="margin-top:12px"></div>':'<div class="kart" style="margin-top:12px"><h2>Kanallar</h2><button class="dugme" id="tKanalAc">Kanal seç / oluştur</button><p class="not">Kayıtlı şantiye ve ekip kanalların korunur.</p></div>'}
+
       <div class="kart" style="background:#1f2937;color:#fff;border-color:#1f2937">
         <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0;color:#fff">📻 ŞantiyeX Telsiz</h2><button class="dugme ikincil" id="tK" style="background:#334155;color:#fff;border-color:#475569;padding:6px 10px">Kanallar</button></div>
         <div style="background:#334155;border-radius:12px;padding:10px 12px;margin-top:10px">
@@ -324,15 +354,19 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
         ${baskasi ? `<div style="text-align:center;margin-top:10px;color:#fbbf24;font-weight:700">${konusan.anons ? '📢 ANONS: ' : ''}${kacis(konusan.ad)} konuşuyor${konusan.hedef ? ' (sana özel)' : ''}…</div>` : ''}
         ${hedef ? `<div style="text-align:center;margin-top:8px">Birebir: <b>${kacis(hedef.ad)}</b> <a href="#" id="tHI" style="color:#93c5fd">kaldır</a></div>` : ''}${anons ? '<div style="text-align:center;margin-top:6px;color:#fbbf24">📢 Anons modu açık</div>' : ''}
         <div style="display:flex;justify-content:center;margin:18px 0 8px"><button id="tB" ${kanal && bagli ? '' : 'disabled'} style="width:170px;height:170px;border-radius:50%;border:10px solid #334155;background:${basili ? '#dc2626' : baskasi ? '#64748b' : '#f59e0b'};color:#fff;font-weight:900;font-size:${basili ? 16 : 20}px;touch-action:none;-webkit-user-select:none;user-select:none">🎙<br>${basili ? 'KONUŞUYORSUN' : 'BAS KONUŞ'}</button></div>
-        <div style="text-align:center;font-size:12px;opacity:.7">Basılı tut ve konuş; bırakınca gönderilir. En çok 60 saniye. Uygulama açıkken konuşma alınır.</div>
+        <div style="text-align:center;font-size:12px;opacity:.7">Basılı tut ve konuş; bırakınca mikrofon kapanır. Uygulama açıkken konuşma alınır.</div>
         ${SES.yerel && kanal ? '<button class="dugme ikincil" id="tCep" style="width:100%;margin-top:10px;background:#0f172a;color:#fff;border-color:#475569">📴 Cep modu: ekran kararsın, ' + (ios ? 'iki parmakla' : 'ses tuşuyla') + ' konuş</button>' : ''}
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px">
           <button class="dugme ikincil" id="tG" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">🕘 Geçmiş</button><button class="dugme ikincil" id="tH" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">${hoparlor ? '🔊 Hoparlör' : '🎧 Kulaklık'}</button>
           <button class="dugme ikincil" id="tA" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">📢 Anons</button><button class="dugme" id="tE" style="padding:8px 4px;font-size:12px;background:var(--kotu)">🚨 Acil</button></div></div>
-      ${kanal ? `<div class="kart"><h3 style="margin:0 0 6px">Bağlı olanlar</h3><p class="not" style="margin:0 0 6px">Birine dokun: yalnız ona konuş (birebir).</p>${uyeler.map(u => `<button class="secim" data-u="${kacis(u.kim)}" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px">${u.kim === ben ? '🙂 ' : '👷 '}${kacis(u.ad)}${u.kim === ben ? ' (sen)' : ''}${meta.sahip === u.kim ? ' · kanal sahibi' : ''}</button>`).join('')}${tanidiklar().filter(t => !uyeler.some(u => u.kim === t.kim)).map(t => `<div class="secim" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px;opacity:.55">👷 ${kacis(t.ad)} · çevrimdışı</div>`).join('')}</div>` : ''}`;
+      ${kanal ? `<div class="kart"><h3 style="margin:0 0 6px">Bağlı olanlar</h3><p class="not" style="margin:0 0 6px">Birine dokun: yalnız ona konuş (birebir).</p>${uyeler.map(u => `<button class="secim" data-u="${kacis(u.kim)}" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px">${u.kim === ben ? '🙂 ' : '👷 '}${kacis(u.ad)}${u.kim === ben ? ' (sen)' : ''}${meta.sahip === u.kim ? ' · kanal sahibi' : ''}</button>`).join('')}${(kanal&&!kanal.ozel?(depo.al('telsizUyeler:'+kanal.kod,[])||[]):[]).map(u=>'<div class="not" translate="no">'+kacis(u.ad)+' · '+ARK.durum(u)+'</div>').join('')}${tanidiklar().filter(t => !uyeler.some(u => u.kim === t.kim)).map(t => `<div class="secim" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px;opacity:.55">👷 ${kacis(t.ad)} · çevrimdışı</div>`).join('')}</div>` : ''}`;
+    ekran.querySelector('#tArkTab').onclick=()=>{birak();sekme='arkadas';ciz();arkadasYenile(true);};
+    ekran.querySelector('#tKanalTab').onclick=()=>{birak();sekme='kanal';ciz();};
+    ekran.querySelector('#tKanalAc')?.addEventListener('click',kanalListesi);
+    if(ekran.querySelector('#tArk'))AK.ciz(ekran.querySelector('#tArk'));
     const B = ekran.querySelector('#tB');
     if (B){ const bas = e => { e.preventDefault(); if (!basili) basla(); }, birakE = e => { e.preventDefault(); birak(); };
-      B.addEventListener('pointerdown', bas); B.addEventListener('pointerup', birakE); B.addEventListener('pointercancel', birakE); B.addEventListener('pointerleave', e => { if (basili) birakE(e); }); B.oncontextmenu = e => e.preventDefault(); }
+      B.addEventListener('pointerdown', e=>{try{B.setPointerCapture(e.pointerId);}catch{}bas(e);}); B.addEventListener('pointerup', birakE); B.addEventListener('pointercancel', birakE); B.oncontextmenu = e => e.preventDefault(); }
     ekran.querySelector('#tK').onclick = () => mod === 'yerel' ? yerelSec() : kanalListesi();
     ekran.querySelectorAll('input[name=tm]').forEach(r => r.onchange = () => { if (r.value === 'yerel') yerelSec(); else { mod = 'internet'; depo.koy('telsizMod', mod); kapat(); kanal = null; const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); ciz(); } });
     const tc = ekran.querySelector('#tCep'); if (tc) tc.onclick = cepAc;
@@ -346,19 +380,19 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   function ac(){
     ekran.innerHTML = '<button class="geri">‹ Geri</button><div id="telsiz"></div>';
     ekran.querySelector('.geri').onclick = () => { geri(); };
-    onay(() => { ciz(); if (!kanal){ if (mod === 'yerel') return yerelSec(); // internetsiz kullanıyorsa internet kanalına bağlanmaya çalışma
-      if (navigator.onLine === false) return toast('İnternet yok. İnternetsiz konuşmak için Yerel ağ modunu seç.');
-      const L = kanallar(); if (L.length) baglan(L[0]); else kanalListesi(); } else ciz(); });
+    arkadasYenile(true);
+    onay(() => { ciz(); });
     ciz();
   }
-  function katil(kod, ad, sifreli){ // arkadaşın çağrısından kanala gir
-    kod = String(kod || '').toUpperCase(); if (!/^[A-Z0-9-]{6,40}$/.test(kod)) return toast('Kanal kodu geçersiz');
-    const var0 = kanallar().find(x => x.kod === kod);
-    if (sifreli && !(var0 && var0.sifre)){ ac(); setTimeout(() => kanalAyar({kod, ad: ad || 'Kanal'}), 300); return; }
-    kanalKoy([var0 || {kod, ad: (ad || 'Kanal').slice(0, 40), sifre: '', kayit: true}, ...kanallar().filter(x => x.kod !== kod)]);
-    if (mod !== 'internet' || (kanal && kanal.kod !== kod)){ kapat(); kanal = null; mod = 'internet'; }
-    ac();
+  function katil(kod,ad,sifreli){
+    kod=String(kod||'').toUpperCase();
+    if(kod.startsWith('DM-')){const ids=kod.slice(3).split('-').map(s=>s.toLowerCase()), me=depo.al('sxHesap',null)?.id;const h=ids.find(x=>x!==me);if(ids.length!==2||!ids.includes(me))return toast('Birebir daveti geçersiz');return birebir({id:h,ad:ad||'Arkadaşın'},false).catch(e=>toast(e.message));}
+    if(!/^[A-Z0-9-]{6,40}$/.test(kod))return toast('Kanal kodu geçersiz');
+    const eski=kanallar().find(x=>x.kod===kod);
+    if(sifreli&&!eski?.sifre){ac();kanalAyar({kod,ad:ad||'Kanal'},true);return;}
+    const k=eski||{kod,ad:ad||'Kanal',sifre:'',kayit:true};
+    kanalKoy([k,...kanallar().filter(x=>x.kod!==kod)]);
+    hedef=null;anons=false;mod='internet';sekme='kanal';ac();baglan(k);
   }
-  return {ac, kapat, katil};
+  return {ac,kapat,katil,anaKutu,arkadasApi:AK.api,davet:AK.davet};
 }
-

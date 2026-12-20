@@ -48,6 +48,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="santiyex" android:host="davet" />
+            </intent-filter>
             <!-- DWG / DXF / PDF ve RAR / ZIP proje arşivlerini "SantiyeX ile aç" ve "paylaş" -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
