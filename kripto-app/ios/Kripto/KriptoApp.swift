@@ -11,13 +11,14 @@ private let ADRES = URL(string: "https://tusneldax-token.omerguclu17081987.chatg
 private let IZINLI_SUNUCULAR: Set<String> = ["tusneldax-token.omerguclu17081987.chatgpt.site", "www.tusneldax.com", "tusneldax.com", "auth.openai.com", "chatgpt.com", "accounts.google.com", "appleid.apple.com"]
 
 @main struct KriptoApp: App {
-    var body: some Scene { WindowGroup { Kok().preferredColorScheme(.light) } }
+    var body: some Scene { WindowGroup { Kok() } }
 }
 
 final class Durum: ObservableObject {
     @Published var kilitli = UserDefaults.standard.bool(forKey: "kilit")
     @Published var hata: String? = nil
     @Published var yukleniyor = true
+    @Published var koyu = UserDefaults.standard.bool(forKey: "koyuTema")
     @Published var kilitAcik = UserDefaults.standard.bool(forKey: "kilit") { didSet { UserDefaults.standard.set(kilitAcik, forKey: "kilit") } }
     var yenile: (() -> Void)? = nil
     func ac() {
@@ -30,11 +31,12 @@ final class Durum: ObservableObject {
 struct Kok: View {
     @StateObject private var d = Durum()
     @Environment(\.scenePhase) private var evre
-    private let zemin = Color(red: 244 / 255, green: 247 / 255, blue: 251 / 255)
+    // Üst şerit (saat ve pil alanı) sayfa başlığıyla aynı renktedir; sayfa bu alanın altından başlar, başlık saatin altına girmez.
+    private var zemin: Color { d.koyu ? Color(red: 11 / 255, green: 16 / 255, blue: 25 / 255) : .white }
     var body: some View {
         ZStack {
             zemin.ignoresSafeArea()
-            Sayfa(d: d).ignoresSafeArea().opacity(d.hata == nil ? 1 : 0)
+            Sayfa(d: d).ignoresSafeArea(.container, edges: [.bottom, .horizontal]).ignoresSafeArea(.keyboard).opacity(d.hata == nil ? 1 : 0)
             if d.yukleniyor && d.hata == nil { ProgressView().tint(.mint) }
             if let h = d.hata {
                 VStack(spacing: 14) {
@@ -53,6 +55,7 @@ struct Kok: View {
                 }
             }
         }
+        .preferredColorScheme(d.koyu ? .dark : .light)
         .onAppear { if d.kilitli { d.ac() } }
         .onChange(of: evre) { e in if e == .background && d.kilitAcik { d.kilitli = true } else if e == .active && d.kilitli { d.ac() } }
     }
@@ -125,7 +128,7 @@ struct Sayfa: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
-            if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); return }
+            if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); d.koyu = k; return }
             guard m.name == "kilit", let k = m.body as? String else { return }
             if k == "ac" { d.kilitAcik = true } else if k == "kapat" { d.kilitAcik = false } else if k == "simdi" { d.kilitli = true }
         }
