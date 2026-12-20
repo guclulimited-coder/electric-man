@@ -1,0 +1,47 @@
+name: Paket kimliği – Apple ile giriş yetkisi
+# Yalnız elle çalışır. Seçilen paket kimliğinde "Apple ile giriş" yetkisini açar; başka hiçbir şeyi değiştirmez.
+on:
+  workflow_dispatch:
+    inputs:
+      paket:
+        type: choice
+        options: [com.tusneldax.learnworld]
+        default: com.tusneldax.learnworld
+permissions:
+  contents: read
+jobs:
+  yetki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Yetkiyi aç
+        env:
+          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
+          ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
+          PAKET: ${{ inputs.paket }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install 'PyJWT[crypto]==2.10.1'
+          "$RUNNER_TEMP/asc/bin/python" - <<'PY'
+          import json, os, re, sys, textwrap, time, urllib.request, urllib.error, jwt
+          env = os.environ
+          body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', env['API_PRIVATE_KEY'].replace('\\n', '\n')))
+          key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
+          def api(method, path, govde=None):
+              tok = jwt.encode({'iss': env['ISSUER'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': env['KEY_ID'], 'typ': 'JWT'})
+              req = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=method, data=json.dumps(govde).encode() if govde else None, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r: return json.load(r) if r.status != 204 else {}
+              except urllib.error.HTTPError as e:
+                  print('::error::' + method + ' ' + path.split('?')[0] + ' -> ' + str(e.code)); sys.exit(1)
+          ad = env['PAKET']
+          bulunan = [b for b in api('GET', '/v1/bundleIds?filter[identifier]=' + ad)['data'] if b['attributes']['identifier'] == ad]
+          if len(bulunan) != 1: print('::error::Paket kimliği bulunamadı'); sys.exit(1)
+          kimlik = bulunan[0]['id']
+          yet = api('GET', '/v1/bundleIds/' + kimlik + '/bundleIdCapabilities')['data']
+          if any(c['attributes']['capabilityType'] == 'APPLE_ID_AUTH' for c in yet): print('::notice::Apple ile giriş yetkisi zaten açık')
+          else:
+              api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
+              print('::notice::Apple ile giriş yetkisi açıldı')
+          PY
