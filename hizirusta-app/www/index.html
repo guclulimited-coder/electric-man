@@ -612,7 +612,7 @@ const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kil
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 IZL.baslat({depo, SUNUCU: TPL.SUNUCU, paket: () => depo.al('abone', false) ? 'vip' : (depo.al('kodBitis', 0) || 0) > Date.now() ? 'vip-kod' : Paket.kalanGun > 0 ? 'deneme' : 'ucretsiz'});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), telsizAc: (kod, ad, sifreli) => { aktifSekme = 'ana'; TEL.katil(kod, ad, sifreli); }});
-const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => TP.telsizCagir(k)});
+const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => depo.al('sxHesap',null) ? TP.telsizCagir(k) : toast('Mevcut topluluk hesabınla giriş yapmalısın.')});
 const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {
   kesif: () => { toast('Projenin ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); }, hazirkesif: () => PR.hazirKesif(),
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),
@@ -812,7 +812,8 @@ async function anaEkran(){
     <h3 style="margin:16px 2px 8px">İş fırsatları</h3>
     <div class="izgara" style="grid-template-columns:1fr 1fr;gap:8px">${kutu('ihale', 'İhaleler', 'Yeni ihaleler ve sonuçlar')}${kutu('ilan', 'Usta ve ekip bul', 'İş ilanları, taşeron')}</div>
     ${abone ? '' : `<div class="kart" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-top:12px"><span style="flex:1;font-size:14px">${kalan > 0 ? `Ücretsiz deneme: ${kalan} gün kaldı` : 'Ücretsiz sürüm (reklamlı)'}</span><button class="dugme ikincil" id="paketGor" style="padding:8px 12px">VIP Paket</button></div>`}
-    <div id="anaTopluluk"></div><div id="anaProje"></div></div></div>`;
+    <div id="anaTopluluk"></div><div id="anaProje"></div><div id="anaArkadas"></div></div></div>`;
+  TEL.anaKutu($('#anaArkadas'));
   $('#tumArac').onclick = tumAraclar;
   const ara = $('#anaAra'), sonuc = $('#anaSonuc'), govde = $('#anaGovde');
   ara.oninput = () => { const q = ara.value.trim().toLocaleLowerCase('tr'); govde.style.display = q ? 'none' : '';
@@ -897,3 +898,8 @@ function denemeHatirlat(){
 </body>
 </html>
 
+
+<script type="module">
+function davetAc(){const p=new URLSearchParams(location.hash.slice(1)),s=p.get('davet');if(s&&window.__telsizDavet){history.replaceState(null,'',location.pathname+location.search);window.__telsizDavet(s);}}
+window.addEventListener('hashchange',davetAc);setTimeout(davetAc,500);
+</script>
