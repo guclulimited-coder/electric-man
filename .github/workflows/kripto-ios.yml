@@ -132,7 +132,7 @@ jobs:
           AUTH=(-authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           xcodebuild -project kripto-app/ios/Kripto.xcodeproj -scheme Kripto -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/Kripto.xcarchive CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$(cat $RUNNER_TEMP/em-sign-id)" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME_CI" DEVELOPMENT_TEAM="$TEAM_ID" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/em.keychain-db" \
+            KRIPTO_PROFIL="$PROFILE_NAME_CI" DEVELOPMENT_TEAM="$TEAM_ID" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/em.keychain-db" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive > archive.log 2>&1 \
             || { set +e; { grep -E "error:|Signing|signing" archive.log | sort -u | head -20; tail -15 archive.log; } | while read -r l; do echo "::error::$l"; done; exit 1; }
           xcodebuild -exportArchive -archivePath build/Kripto.xcarchive -exportPath release -exportOptionsPlist ExportOptions.plist "${AUTH[@]}" > export.log 2>&1 \

@@ -44,3 +44,4 @@ targets:
         DEVELOPMENT_TEAM: YMAU5R6AA4
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: Kripto/Kripto.entitlements
+        PROVISIONING_PROFILE_SPECIFIER: "$(KRIPTO_PROFIL)"
