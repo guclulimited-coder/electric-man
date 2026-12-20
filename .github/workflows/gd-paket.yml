@@ -12,6 +12,8 @@ on:
 jobs:
   paket:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,3 +26,10 @@ jobs:
           cd cikti && zip -qr ../gd-${{ inputs.oyun }}.zip . && cd .. && ls -la gd-${{ inputs.oyun }}.zip
       - uses: actions/upload-artifact@v4
         with: { name: "gd-${{ inputs.oyun }}", path: "gd-${{ inputs.oyun }}.zip" }
+      - name: Paketi gd-paketler dalina koy
+        run: |
+          cp gd-${{ inputs.oyun }}.zip /tmp/
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git checkout -q --orphan gd-paketler && git rm -rfq . && cp /tmp/gd-${{ inputs.oyun }}.zip .
+          git add gd-${{ inputs.oyun }}.zip && git commit -qm "gd-${{ inputs.oyun }}"
+          git push -f origin gd-paketler
