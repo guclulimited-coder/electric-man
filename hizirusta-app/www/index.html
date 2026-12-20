@@ -612,7 +612,7 @@ const FN = FIN.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, Paket, kil
 const KN = KNM.kur({ekran, toast, perde, kacis, depo, Reklam, yazdir, geri: () => puantajEkrani()});
 IZL.baslat({depo, SUNUCU: TPL.SUNUCU, paket: () => depo.al('abone', false) ? 'vip' : (depo.al('kodBitis', 0) || 0) > Date.now() ? 'vip-kod' : Paket.kalanGun > 0 ? 'deneme' : 'ucretsiz'});
 const TP = TPL.kur({ekran, toast, perde, kacis, depo, Reklam, Paket, yazdir, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), telsizAc: (kod, ad, sifreli) => { aktifSekme = 'ana'; TEL.katil(kod, ad, sifreli); }});
-const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => depo.al('sxHesap',null) ? TP.telsizCagir(k) : toast('Mevcut topluluk hesabınla giriş yapmalısın.')});
+const TEL = TLZ.kur({ekran, toast, kacis, depo, perde, Paket, wp: m => open('https://wa.me/?text=' + encodeURIComponent(m), '_blank'), geri: () => git(aktifSekme), cagir: k => depo.al('sxHesap',null) ? TP.telsizCagir(k,(yol,ayar)=>TEL.arkadasApi(yol,ayar?.govde)) : toast('Mevcut topluluk hesabınla giriş yapmalısın.')});
 const AST = ASI.kur({ekran, toast, kacis, depo, Paket, yazdir, perde, kilit: ad => kilitEkrani(ad), geri: () => git(aktifSekme), araclar: {
   kesif: () => { toast('Projenin ⋮ menüsünden "Keşif ve maliyet"i seç'); projeEkrani(); }, hazirkesif: () => PR.hazirKesif(),
   incele: () => { toast('Klasörün ⋮ menüsünden "Klasörü incele"yi seç'); projeEkrani(); }, teklif: () => git('teklif'),

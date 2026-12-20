@@ -140,7 +140,9 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     }finally{istekBirebir=false;}
   }
   async function arkadasYenile(nabiz=false){
-    try{await AK.yenile(nabiz);const el=ekran.querySelector('#tArk')||ekran.querySelector('#anaArkadas');if(el&&!basili)AK.ciz(el,{kisa:el.id==='anaArkadas'});}
+    try{await AK.yenile(nabiz);
+      if(nabiz&&kanal&&!kanal.ozel&&!kanal.yerel&&depo.al('sxHesap',null)){const k=kanal;const v=await AK.api('/arkadas/telsiz/uyeler',{kanal:k.kod});if(kanal===k)depo.koy('telsizUyeler:'+k.kod,v.uyeler||[]);}
+      const el=ekran.querySelector('#tArk')||ekran.querySelector('#anaArkadas');if(el&&!basili)AK.ciz(el,{kisa:el.id==='anaArkadas'});}
     catch(e){const el=ekran.querySelector('#tArk');if(el){el.querySelector('.arkHata')?.remove();const p=document.createElement('p');p.className='not arkHata';p.textContent=e.message;el.append(p);}}
   }
   setInterval(()=>{if(document.visibilityState==='visible'&&ekran.querySelector('#telsiz'))arkadasYenile(true);},30000);
@@ -379,9 +381,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     ekran.innerHTML = '<button class="geri">‹ Geri</button><div id="telsiz"></div>';
     ekran.querySelector('.geri').onclick = () => { geri(); };
     arkadasYenile(true);
-    onay(() => { ciz(); if (!kanal){ if (mod === 'yerel') return yerelSec(); // internetsiz kullanıyorsa internet kanalına bağlanmaya çalışma
-      if (navigator.onLine === false) return toast('İnternet yok. İnternetsiz konuşmak için Yerel ağ modunu seç.');
-      if(sekme==='kanal'){const L = kanallar(); if (L.length) baglan(L[0]);} } else ciz(); });
+    onay(() => { ciz(); });
     ciz();
   }
   function katil(kod,ad,sifreli){
@@ -394,5 +394,5 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     kanalKoy([k,...kanallar().filter(x=>x.kod!==kod)]);
     hedef=null;anons=false;mod='internet';sekme='kanal';ac();baglan(k);
   }
-  return {ac,kapat,katil,anaKutu,davet:AK.davet};
+  return {ac,kapat,katil,anaKutu,arkadasApi:AK.api,davet:AK.davet};
 }

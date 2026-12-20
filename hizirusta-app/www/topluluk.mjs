@@ -409,12 +409,12 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, Paket, kilit, ger
     } catch(e){ hataGoster(kutu, e); }
   }
   // telsizden: arkadaş seçip kanala çağır
-  async function telsizCagir(k){
-    try { const v = await api('/arkadas');
-      if (!v.arkadaslar.length) return toast('Önce arkadaş ekle: Profilim → Arkadaşlarım');
-      perde(`<h2>Kanala çağır</h2><p class="alt-baslik">${kacis(k.ad)} · ${kacis(k.kod)}${k.sifre ? ' (şifreyi ayrıca söyle)' : ''}</p>${v.arkadaslar.map(a => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--cizgi)"><input type="checkbox" value="${a.id}" style="width:auto"> <span><b>${kacis(a.ad)}</b> <span class="not">${kacis(a.meslek || '')}</span></span></label>`).join('')}<div class="yanyana"><button class="dugme tam" id="cG">Çağır</button></div>`, (q, k2) => {
+  async function telsizCagir(k, apiCagir=api){
+    try { const v = await apiCagir('/arkadas');
+      if (!v.arkadaslar.length) return toast('Önce Telsiz → Arkadaşlarım bölümünden arkadaş ekle');
+      perde(`<h2>Kişi ekle</h2><p class="not">Arkadaşın uygulamayı açınca görür.</p><p class="alt-baslik">${kacis(k.ad)} · ${kacis(k.kod)}${k.sifre ? ' (şifreyi ayrıca söyle)' : ''}</p>${v.arkadaslar.map(a => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--cizgi)"><input type="checkbox" value="${a.id}" style="width:auto"> <span><b>${kacis(a.ad)}</b> <span class="not">${kacis(a.meslek || '')}</span></span></label>`).join('')}<div class="yanyana"><button class="dugme tam" id="cG">Çağır</button></div>`, (q, k2) => {
         q.querySelector('#cG').onclick = async () => { const S = [...q.querySelectorAll('input:checked')].map(x => x.value); if (!S.length) return toast('Arkadaş seç');
-          let n = 0; for (const h of S){ try { await api('/arkadas/telsiz', {yontem: 'POST', govde: {hedef: h, kanal: k.kod, kanalAd: k.ad, sifreli: !!k.sifre}}); n++; } catch(e){} }
+          let n = 0; for (const h of S){ try { await apiCagir('/arkadas/telsiz', {yontem: 'POST', govde: {hedef: h, kanal: k.kod, kanalAd: k.ad, sifreli: !!k.sifre}}); n++; } catch(e){} }
           k2(); toast(n ? `${n} arkadaşın çağrıldı` : 'Çağrı gönderilemedi'); }; });
     } catch(e){ toast(e.message); }
   }

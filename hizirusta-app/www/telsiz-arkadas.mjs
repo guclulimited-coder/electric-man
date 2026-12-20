@@ -41,13 +41,14 @@ export async function karekod(el,metin){
 }
 export function kur({depo,toast,kacis,perde,ac,birebir}){
   const api=servis(depo); let veri={arkadaslar:[],mesajlar:[]}, yukleniyor=false;
-  const sakli=depo.al('telsizArkadaslar',[]); if(Array.isArray(sakli)) veri.arkadaslar=sakli;
+  const cacheKey=()=> 'telsizArkadaslar:'+(depo.al('sxHesap',null)?.id||'yok');
+  const sakli=depo.al(cacheKey(),[]); if(Array.isArray(sakli)) veri.arkadaslar=sakli;
   async function yenile(nabiz=false){
     if(yukleniyor) return veri; if(!depo.al('sxHesap',null)) return veri;
     yukleniyor=true;
     try {if(nabiz) await api('/arkadas/telsiz/nabiz',{});
       const v=await api('/arkadas'); veri={...v,arkadaslar:v.arkadaslar||[],mesajlar:v.mesajlar||[]};
-      depo.koy('telsizArkadaslar',veri.arkadaslar);return veri;
+      depo.koy(cacheKey(),veri.arkadaslar);return veri;
     } finally {yukleniyor=false;}
   }
   function paylas(tur,kod,ad){
@@ -72,10 +73,11 @@ export function kur({depo,toast,kacis,perde,ac,birebir}){
     const L=kisa?veri.arkadaslar.filter(a=>durum(a).includes('Çevrimiçi')).slice(0,6):veri.arkadaslar;
     el.innerHTML='<div class="kart"><h2>Arkadaşlarım</h2>'+L.map((a,i)=>'<button class="secim" data-ark="'+i+'" style="width:100%;margin-bottom:6px"><b translate="no">'+kacis(a.ad)+'</b><span>'+durum(a)+'</span></button>').join('')+
       (!L.length?'<p class="not">'+(kisa?'Şu an çevrimiçi arkadaş görünmüyor.':'Henüz arkadaşın yok. Davet bağlantını paylaşarak ekleyebilirsin.')+'</p>':'')+
-      '<div class="yanyana"><button class="dugme" id="aEkle">Arkadaş ekle</button>'+(kisa?'<button class="dugme ikincil" id="aTum">Tüm arkadaşlar</button>':'')+'</div><p class="not">Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.</p></div>'+
+      '<div class="yanyana"><button class="dugme" id="aEkle">Arkadaş ekle</button>'+(kisa&&veri.mesajlar.length?'<button class="dugme ikincil" id="aDavetler">Telsiz davetleri ('+veri.mesajlar.length+')</button>':'')+(kisa?'<button class="dugme ikincil" id="aTum">Tüm arkadaşlar</button>':'')+'</div><p class="not">Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.</p></div>'+
       (!kisa&&veri.mesajlar.length?'<div class="kart"><h3>Telsiz davetleri</h3>'+veri.mesajlar.map((m,i)=>'<button class="secim" data-dav="'+i+'" style="width:100%;margin-bottom:6px"><b translate="no">'+kacis(m.ad||'Arkadaşın')+'</b><span>'+kacis(m.birebir?'Birebir konuşma':m.kanalAd||'Kanala katıl')+'</span></button>').join('')+'</div>':'');
     el.querySelectorAll('[data-ark]').forEach(b=>b.onclick=()=>birebir(L[+b.dataset.ark]).catch(e=>toast(e.message)));
     el.querySelector('#aEkle').onclick=ekle;
+    el.querySelector('#aDavetler')?.addEventListener('click',()=>ac());
     const tum=el.querySelector('#aTum');if(tum)tum.onclick=()=>ac();
     el.querySelectorAll('[data-dav]').forEach(b=>b.onclick=()=>{const m=veri.mesajlar[+b.dataset.dav];if(m.birebir)birebir({id:m.birebir,ad:m.ad},false).catch(e=>toast(e.message));else ac(m.kanal,m.kanalAd,m.sifreli);});
   }

@@ -35,11 +35,12 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: 24}
-      - run: cd hizirusta-app && npm install --ignore-scripts --no-save playwright@1.58.2 && npx playwright install --with-deps ${{ matrix.motor }}
+      - run: cd hizirusta-app && npm install --ignore-scripts --no-save playwright@1.58.2 jsqr@1.4.0 && npx playwright install --with-deps ${{ matrix.motor }}
       - run: cd hizirusta-app && node sinama/gez.mjs ${{ matrix.motor }} ${{ matrix.kip }}
       - run: cd hizirusta-app && node sinama/denetim.mjs ${{ matrix.motor }}
         if: always()
       - run: cd hizirusta-app && node sinama/telsiz-arkadas.mjs ${{ matrix.motor }}
+      - run: cd hizirusta-app && node sinama/karekod.mjs
   server:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

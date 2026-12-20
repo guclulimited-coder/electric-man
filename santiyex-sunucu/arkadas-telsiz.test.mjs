@@ -38,3 +38,21 @@ test('kanal üyeliği eklemeli ve tekrar edilebilir; özel kanal genel üyeliğe
  assert.match(db.writes[0].sql,/DO NOTHING/);
  const bad=await telsizArkadasYolu({...base,govde:{kanal:birebirKod(a,b)}});assert.equal(bad.status,400);
 });
+
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+test('şema geçişi iki kez uygulanır ve eski kayıt değişmeden kalır',()=>{
+ const script=`import sqlite3, pathlib, sys
+db=sqlite3.connect(':memory:')
+db.executescript(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+db.execute("INSERT OR REPLACE INTO ayar VALUES ('sentetik-eski','koru')")
+sql=pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')
+db.executescript(sql)
+db.executescript(sql)
+assert db.execute("SELECT deger FROM ayar WHERE anahtar='sentetik-eski'").fetchone()[0]=='koru'
+for t in ['telsiz_nabiz','telsiz_bilet','telsiz_uye']:
+ assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?",(t,)).fetchone()
+`;
+ const r=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-c',script,fileURLToPath(new URL('./sema.sql',import.meta.url)),fileURLToPath(new URL('./migrations/20261220-telsiz-arkadas.sql',import.meta.url))],{encoding:'utf8'});
+ assert.equal(r.status,0,r.stderr);
+});
