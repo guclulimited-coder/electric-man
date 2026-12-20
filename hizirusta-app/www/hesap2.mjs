@@ -1,7 +1,12 @@
 // SantiyeX — Elektrik, inşaat, mekanik hesapları ve yaklaşık maliyet (29 Kasım 2026).
 // Sonuçlar yol göstericidir; kesin değerler proje ve üretici verisiyle doğrulanmalıdır.
 
-const yukari = (liste, x) => liste.find(s => s >= x) ?? liste[liste.length - 1];
+const yukari = (liste, x) => {
+  if (!Number.isFinite(x) || x <= 0) throw new RangeError('Geçerli bir pozitif değer girin.');
+  const secim = liste.find(s => s >= x);
+  if (secim === undefined) throw new RangeError('Gereken kapasite tablonun üstünde; proje mühendisine danışın.');
+  return secim;
+};
 const R = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 
 // Bakanlık 2026 yapı yaklaşık birim maliyetleri (TL/m², KDV hariç; arsa, çevre düzenlemesi ve altyapı hariç)
@@ -146,7 +151,7 @@ export function kur({ekran, toast, kacis, Reklam, geri, teklifeAktar}){
         document.getElementById('sonuc2').innerHTML = r.filter(z => z[3]).map(([a, x, b]) => `<div class="alt-baslik">${kacis(a)}</div><div class="buyuk">${yaz(x, b)}</div>`).join('') +
           `<dl>${r.filter(z => !z[3]).map(([a, x, b]) => `<dt>${kacis(a)}</dt><dd>${yaz(x, b)}</dd>`).join('')}</dl>`;
       }
-      catch(e){ document.getElementById('sonuc2').innerHTML = '<div class="not">Değerleri kontrol edin.</div>'; }
+      catch(e){ document.getElementById('sonuc2').innerHTML = '<div class="not">' + kacis(e instanceof RangeError ? e.message : 'Değerleri kontrol edin.') + '</div>'; }
     };
     document.getElementById('f2').addEventListener('input', calis); document.getElementById('f2').addEventListener('submit', e => e.preventDefault()); calis();
     if (h.teklif) document.getElementById('hTek').onclick = () => { teklifeAktar(h.teklif(deger()), h.ad); Reklam.islem(); };
@@ -154,3 +159,4 @@ export function kur({ekran, toast, kacis, Reklam, geri, teklifeAktar}){
   };
   return {ac};
 }
+

@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +15,7 @@ jobs:
         with: {node-version: 24}
       - run: node --test hizirusta-app/tests/*.test.mjs santiyex-sunucu/*.test.mjs
   navigation:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -31,6 +31,28 @@ jobs:
       - run: cd hizirusta-app && node sinama/gez.mjs ${{ matrix.motor }} ${{ matrix.kip }}
       - run: cd hizirusta-app && node sinama/denetim.mjs ${{ matrix.motor }}
         if: always()
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm install --ignore-scripts --no-save wrangler@4
+      - run: npx wrangler d1 execute santiyex-audit-local --local --file santiyex-sunucu/sema.sql -c santiyex-sunucu/wrangler.denetim.toml
+      - name: Local server and two synthetic radio clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler dev --local --ip 127.0.0.1 --port 8799 -c santiyex-sunucu/wrangler.denetim.toml > "$RUNNER_TEMP/sx-local.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8799/saglik >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8799/saglik >/dev/null
+          node santiyex-sunucu/telsiz-test.mjs http://127.0.0.1:8799
   swift:
     runs-on: macos-15
     timeout-minutes: 10

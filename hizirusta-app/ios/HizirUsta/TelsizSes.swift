@@ -3,6 +3,7 @@
 import AVFoundation
 import AudioToolbox
 import WebKit
+import UIKit
 
 final class TelsizSes {
     static let shared = TelsizSes()
@@ -29,9 +30,13 @@ final class TelsizSes {
         guard gozculer.isEmpty else { return }
         let m = NotificationCenter.default
         for ad in [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
-                   Notification.Name.AVAudioEngineConfigurationChange] {
-            gozculer.append(m.addObserver(forName: ad, object: ad == Notification.Name.AVAudioEngineConfigurationChange ? motor : nil, queue: .main) { [weak self] _ in
+                   Notification.Name.AVAudioEngineConfigurationChange, UIApplication.willResignActiveNotification] {
+            gozculer.append(m.addObserver(forName: ad, object: ad == Notification.Name.AVAudioEngineConfigurationChange ? motor : nil, queue: .main) { [weak self] bildirim in
                 guard let self = self else { return }
+                if ad == AVAudioSession.routeChangeNotification,
+                   let n = bildirim.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                   let neden = AVAudioSession.RouteChangeReason(rawValue: n),
+                   neden == .categoryChange || neden == .override { return }
                 self.durdur()
                 self.motor.stop()
                 self.web?.evaluateJavaScript("window.__telsizKesildi && window.__telsizKesildi()", completionHandler: nil)
