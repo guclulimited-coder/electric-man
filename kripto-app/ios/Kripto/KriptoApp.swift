@@ -180,6 +180,7 @@ struct Sayfa: UIViewRepresentable {
                     case "bagla": var h = try await b.bagla(); h["ok"] = true; h["bagli"] = true; h["ust"] = b.ustSinir; yanit(h)
                     case "kopar": b.kopar(); yanit(["ok": true, "bagli": false, "ust": b.ustSinir])
                     case "bakiye": var h = try await b.hesap(); h["ok"] = true; yanit(h)
+                    case "pariteler": yanit(["ok": true, "pariteler": try await b.pariteler()])
                     case "sinir": await b.sinirSor(); yanit(["ok": true, "bagli": b.bagli, "ust": b.ustSinir])
                     case "plan":
                         guard let t = g["taban"] as? String, let k = g["karsi"] as? String, let tu = (g["tutar"] as? NSNumber)?.doubleValue, let du = (g["durdur"] as? NSNumber)?.doubleValue, let he = (g["hedef"] as? NSNumber)?.doubleValue else { throw BorsaHata(mesaj: "Plan eksik.") }

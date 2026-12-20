@@ -87,6 +87,11 @@ final class Borsa {
         guard let s = semboller.first(where: { ($0["baseAsset"] as? String) == taban && ($0["quoteAsset"] as? String) == karsi }) else { throw BorsaHata(mesaj: taban + "/" + karsi + " bu borsada işlem görmüyor.") }
         return s
     }
+    // Borsada işlem gören pariteler (herkese açık liste; anahtar gerekmez).
+    func pariteler() async throws -> [[String: String]] {
+        if semboller.isEmpty { let j = try await cagri("GET", "/open/v1/common/symbols", imzali: false); semboller = ((j["data"] as? [String: Any])?["list"] as? [[String: Any]]) ?? [] }
+        return semboller.compactMap { s in guard let t = s["baseAsset"] as? String, let k = s["quoteAsset"] as? String, (s["spotTradingEnable"] as? Int ?? 1) == 1 else { return nil }; return ["taban": t, "karsi": k] }
+    }
     private func suzgec(_ s: [String: Any], _ tur: String, _ alan: String) -> Decimal {
         for f in (s["filters"] as? [[String: Any]] ?? []) where (f["filterType"] as? String) == tur { if let d = sayi(f[alan]) { return d } }
         return 0
