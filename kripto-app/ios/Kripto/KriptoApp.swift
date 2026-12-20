@@ -6,6 +6,8 @@ import SwiftUI
 import WebKit
 import LocalAuthentication
 import AuthenticationServices
+import Speech
+import AVFoundation
 
 private let ADRES = URL(string: "https://tusneldax-token.omerguclu17081987.chatgpt.site/cryptoal/")!
 private let IZINLI_SUNUCULAR: Set<String> = ["tusneldax-token.omerguclu17081987.chatgpt.site", "www.tusneldax.com", "tusneldax.com", "auth.openai.com", "chatgpt.com", "accounts.google.com", "appleid.apple.com"]
@@ -69,6 +71,7 @@ struct Sayfa: UIViewRepresentable {
         a.userContentController.add(context.coordinator, name: "kilit")
         a.userContentController.add(context.coordinator, name: "giris")
         a.userContentController.add(context.coordinator, name: "tema")
+        a.userContentController.add(context.coordinator, name: "ses")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -128,11 +131,17 @@ struct Sayfa: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
+            if m.name == "ses" { let k = (m.body as? String) ?? ""; if k.hasPrefix("basla") { let p = k.split(separator: ":"); dinleyici.basla(dil: p.count > 1 ? String(p[1]) : "tr-TR", sonuc: { [weak self] t, b in self?.sesBildir(["metin": t, "bitti": b]) }, hata: { [weak self] h in self?.sesBildir(["hata": h]) }) } else { dinleyici.bitir() }; return }
             if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); d.koyu = k; return }
             guard m.name == "kilit", let k = m.body as? String else { return }
             if k == "ac" { d.kilitAcik = true } else if k == "kapat" { d.kilitAcik = false } else if k == "simdi" { d.kilitli = true }
         }
         let d: Durum; weak var w: WKWebView?
+        let dinleyici = Dinleyici()
+        private func sesBildir(_ v: [String: Any]) {
+            guard let d = try? JSONSerialization.data(withJSONObject: v), let j = String(data: d, encoding: .utf8) else { return }
+            w?.evaluateJavaScript("window.__sesSonuc && window.__sesSonuc(" + j + ")", completionHandler: nil)
+        }
         init(_ d: Durum) { self.d = d }
         @objc func cek(_ y: UIRefreshControl) { d.hata = nil; if w?.url == nil { w?.load(URLRequest(url: ADRES)) } else { w?.reload() }; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { y.endRefreshing() } }
         func webView(_ w: WKWebView, decidePolicyFor n: WKNavigationAction, decisionHandler karar: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -152,5 +161,51 @@ struct Sayfa: UIViewRepresentable {
         func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { bildir(e) }
         func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
         private func bildir(_ e: Error) { let k = (e as NSError).code; if k == NSURLErrorCancelled || k == 102 { return }; d.yukleniyor = false; d.hata = "İnternet bağlantını kontrol et. (" + e.localizedDescription + ")" }
+    }
+}
+
+// Sesli soru: mikrofon düğmesine basılınca konuşma yazıya çevrilir ve sayfadaki yazma kutusuna verilir. Ses kaydedilmez, saklanmaz.
+final class Dinleyici {
+    private let motor = AVAudioEngine()
+    private var istek: SFSpeechAudioBufferRecognitionRequest?
+    private var gorev: SFSpeechRecognitionTask?
+    private var acik = false
+    func basla(dil: String, sonuc: @escaping (String, Bool) -> Void, hata: @escaping (String) -> Void) {
+        SFSpeechRecognizer.requestAuthorization { d in DispatchQueue.main.async {
+            guard d == .authorized else { hata("Konuşma tanıma izni verilmedi. Ayarlar'dan açabilirsin."); return }
+            AVAudioSession.sharedInstance().requestRecordPermission { ok in DispatchQueue.main.async {
+                guard ok else { hata("Mikrofon izni verilmedi. Ayarlar'dan açabilirsin."); return }
+                self.calistir(dil: dil, sonuc: sonuc, hata: hata)
+            } }
+        } }
+    }
+    private func calistir(dil: String, sonuc: @escaping (String, Bool) -> Void, hata: @escaping (String) -> Void) {
+        bitir(); gorev?.cancel(); gorev = nil
+        guard let tanir = SFSpeechRecognizer(locale: Locale(identifier: dil)) ?? SFSpeechRecognizer(), tanir.isAvailable else { hata("Konuşma tanıma şu an kullanılamıyor."); return }
+        do {
+            let o = AVAudioSession.sharedInstance()
+            try o.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+            try o.setActive(true, options: .notifyOthersOnDeactivation)
+            let r = SFSpeechAudioBufferRecognitionRequest(); r.shouldReportPartialResults = true
+            let g = motor.inputNode, b = g.outputFormat(forBus: 0)
+            guard o.isInputAvailable, b.sampleRate > 0, b.channelCount > 0 else { throw NSError(domain: "ses", code: 1) }
+            g.removeTap(onBus: 0)
+            g.installTap(onBus: 0, bufferSize: 1024, format: nil) { buf, _ in r.append(buf) }
+            motor.prepare(); try motor.start(); istek = r; acik = true
+            gorev = tanir.recognitionTask(with: r) { [weak self] s, e in DispatchQueue.main.async {
+                guard let self = self else { return }
+                let son = s?.isFinal ?? false
+                if let s = s { sonuc(s.bestTranscription.formattedString, son) }
+                if e != nil || son { let acikti = self.acik; self.bitir(); self.gorev = nil; if e != nil && s == nil && acikti { hata("Ses anlaşılamadı; yeniden dene.") } else if e != nil { sonuc(s?.bestTranscription.formattedString ?? "", true) } }
+            } }
+        } catch { bitir(); hata("Mikrofon açılamadı.") }
+    }
+    func bitir() {
+        guard acik || motor.isRunning else { return }
+        acik = false
+        if motor.isRunning { motor.stop() }
+        motor.inputNode.removeTap(onBus: 0)
+        istek?.endAudio(); istek = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
