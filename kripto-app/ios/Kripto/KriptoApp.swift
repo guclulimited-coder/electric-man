@@ -5,6 +5,7 @@
 import SwiftUI
 import WebKit
 import LocalAuthentication
+import AuthenticationServices
 
 private let ADRES = URL(string: "https://tusneldax-token.omerguclu17081987.chatgpt.site/cryptoal/")!
 private let IZINLI_SUNUCULAR: Set<String> = ["tusneldax-token.omerguclu17081987.chatgpt.site", "www.tusneldax.com", "tusneldax.com", "auth.openai.com", "chatgpt.com", "accounts.google.com", "appleid.apple.com"]
@@ -63,6 +64,7 @@ struct Sayfa: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let a = WKWebViewConfiguration(); a.websiteDataStore = .default(); a.allowsInlineMediaPlayback = true
         a.userContentController.add(context.coordinator, name: "kilit")
+        a.userContentController.add(context.coordinator, name: "giris")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -95,8 +97,29 @@ struct Sayfa: UIViewRepresentable {
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
 
-    final class Yonetici: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    final class Yonetici: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+        // Apple ile giriş: yerel pencere açılır, Apple'ın imzalı kimlik belirteci sayfaya verilir; sunucu belirteci doğrular. Parola uygulamaya gelmez.
+        func appleGiris() {
+            let i = ASAuthorizationAppleIDProvider().createRequest(); i.requestedScopes = [.fullName, .email]
+            let k = ASAuthorizationController(authorizationRequests: [i]); k.delegate = self; k.presentationContextProvider = self; k.performRequests()
+        }
+        func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { w?.window ?? ASPresentationAnchor() }
+        private func sonuc(_ v: [String: String]) {
+            guard let d = try? JSONSerialization.data(withJSONObject: v), let j = String(data: d, encoding: .utf8) else { return }
+            w?.evaluateJavaScript("window.__girisSonuc && window.__girisSonuc(" + j + ")", completionHandler: nil)
+        }
+        func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization a: ASAuthorization) {
+            guard let c = a.credential as? ASAuthorizationAppleIDCredential, let t = c.identityToken, let b = String(data: t, encoding: .utf8) else { sonuc(["hata": "Apple kimliği alınamadı."]); return }
+            var v = ["belirtec": b]
+            let ad = [c.fullName?.givenName, c.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
+            if !ad.isEmpty { v["ad"] = ad }
+            sonuc(v)
+        }
+        func authorizationController(controller: ASAuthorizationController, didCompleteWithError e: Error) {
+            sonuc(["hata": (e as NSError).code == ASAuthorizationError.canceled.rawValue ? "Giriş iptal edildi." : "Apple ile giriş tamamlanamadı."])
+        }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+            if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
             guard m.name == "kilit", let k = m.body as? String else { return }
             if k == "ac" { d.kilitAcik = true } else if k == "kapat" { d.kilitAcik = false } else if k == "simdi" { d.kilitli = true }
         }

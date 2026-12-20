@@ -91,6 +91,14 @@ jobs:
           bid_name = env['BUNDLE_ID']
           found = [b for b in api('GET', '/v1/bundleIds?filter[identifier]=' + bid_name)['data'] if b['attributes']['identifier'] == bid_name]
           bid = found[0] if found else api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': bid_name, 'name': 'Tusneldax CryptoAI', 'platform': 'IOS'}}})['data']
+          # "Apple ile giriş" yeteneği paket kimliğinde açık olmalı; yoksa açılır (profil bundan sonra üretilir)
+          try:
+              yet = api('GET', '/v1/bundleIds/' + bid['id'] + '/bundleIdCapabilities')['data']
+              if not any(c['attributes']['capabilityType'] == 'APPLE_ID_AUTH' for c in yet):
+                  api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid['id']}}}}})
+                  print('::notice::Apple ile giris yetenegi acildi')
+              else: print('::notice::Apple ile giris yetenegi zaten acik')
+          except Exception as e: print('::warning::yetenek denetimi: ' + str(e)[:200])
           # shared persistent CI distribution certificate (ci-signing branch, sealed with a key derived from the ASC API key).
           # No certificate is created or revoked here any more: one app's upload can no longer invalidate another app's build.
           sys.path.insert(0, 'ci-vault'); import ci_vault
