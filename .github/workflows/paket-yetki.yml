@@ -1,5 +1,6 @@
 name: Paket kimliği – Apple ile giriş yetkisi
-# Yalnız elle çalışır. Seçilen paket kimliğinde "Apple ile giriş" yetkisini açar; başka hiçbir şeyi değiştirmez.
+# Yalnız elle çalışır. Seçilen paket kimliğinde "Apple ile giriş" yetkisini açar; istenirse aynı paket için
+# var olan dağıtım sertifikasıyla yeni bir App Store profili üretir. Sertifikaya ve başka paketlere dokunmaz.
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +8,10 @@ on:
         type: choice
         options: [com.tusneldax.learnworld]
         default: com.tusneldax.learnworld
+      profil_sertifika:
+        description: 'Boş değilse: bu sertifika kimliğiyle yeni App Store profili üret'
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -20,6 +25,7 @@ jobs:
           KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
           ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
           PAKET: ${{ inputs.paket }}
+          SERTIFIKA: ${{ inputs.profil_sertifika }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install 'PyJWT[crypto]==2.10.1'
@@ -44,4 +50,10 @@ jobs:
           else:
               api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
               print('::notice::Apple ile giriş yetkisi açıldı')
+          sert = env.get('SERTIFIKA', '')
+          if sert:
+              if not re.fullmatch(r'[A-Z0-9]{10}', sert): print('::error::Sertifika kimliği geçersiz'); sys.exit(1)
+              ad2 = 'Tusneldax Learn World App Store ' + time.strftime('%Y%m%d%H%M', time.gmtime())
+              yeni = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {'name': ad2, 'profileType': 'IOS_APP_STORE'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}, 'certificates': {'data': [{'type': 'certificates', 'id': sert}]}}}})['data']
+              print('::notice::Yeni profil üretildi: ' + ad2 + ' (' + yeni['attributes']['profileState'] + ')')
           PY
