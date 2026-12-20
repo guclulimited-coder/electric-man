@@ -73,6 +73,7 @@ struct Sayfa: UIViewRepresentable {
         a.userContentController.add(context.coordinator, name: "tema")
         a.userContentController.add(context.coordinator, name: "ses")
         a.userContentController.add(context.coordinator, name: "borsa")
+        a.userContentController.add(context.coordinator, name: "cuzdan")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -133,6 +134,7 @@ struct Sayfa: UIViewRepresentable {
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
             if m.name == "borsa" { borsaIstek(m); return }
+            if m.name == "cuzdan" { cuzdanIstek(m); return }
             if m.name == "ses" { let k = (m.body as? String) ?? ""; if k.hasPrefix("basla") { let p = k.split(separator: ":"); dinleyici.basla(dil: p.count > 1 ? String(p[1]) : "tr-TR", sonuc: { [weak self] t, b in self?.sesBildir(["metin": t, "bitti": b]) }, hata: { [weak self] h in self?.sesBildir(["hata": h]) }) } else { dinleyici.bitir() }; return }
             if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); d.koyu = k; return }
             guard m.name == "kilit", let k = m.body as? String else { return }
@@ -140,6 +142,27 @@ struct Sayfa: UIViewRepresentable {
         }
         let d: Durum; weak var w: WKWebView?
         let dinleyici = Dinleyici()
+        // Cüzdan köprüsü: sayfaya yalnız açık adres verilir; kurtarma ifadesi yerel pencerede kalır.
+        private func cuzdanIstek(_ m: WKScriptMessage) {
+            guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.host?.lowercased() == ADRES.host?.lowercased(), let g = m.body as? [String: Any], let isAd = g["is"] as? String else { return }
+            let no = g["no"] as? Int ?? 0
+            let yanit: ([String: Any]) -> Void = { [weak self] v in
+                var c = v; c["is"] = isAd; c["no"] = no
+                guard let d = try? JSONSerialization.data(withJSONObject: c), let j = String(data: d, encoding: .utf8) else { return }
+                DispatchQueue.main.async { self?.w?.evaluateJavaScript("window.__cuzdanSonuc && window.__cuzdanSonuc(" + j + ")", completionHandler: nil) }
+            }
+            Task {
+                do {
+                    let c = Cuzdan.ortak
+                    switch isAd {
+                    case "durum": yanit(["ok": true, "adres": c.adres ?? "", "saglam": c.saglam])
+                    case "olustur": yanit(["ok": true, "adres": try c.olustur(), "saglam": true])
+                    case "yedek": try await c.yedekGoster(); yanit(["ok": true])
+                    default: yanit(["ok": false, "mesaj": "Bilinmeyen istek."])
+                    }
+                } catch let e as BorsaHata { yanit(["ok": false, "mesaj": e.mesaj]) } catch { yanit(["ok": false, "mesaj": "Beklenmeyen hata."]) }
+            }
+        }
         // Gerçek hesap köprüsü: yalnız uygulamanın kendi sayfasından gelen istekler kabul edilir; emirler yerel onay ve Face ID ister (Borsa.swift).
         private func borsaIstek(_ m: WKScriptMessage) {
             guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.host?.lowercased() == ADRES.host?.lowercased(), let g = m.body as? [String: Any], let isAd = g["is"] as? String else { return }

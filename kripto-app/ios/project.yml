@@ -4,11 +4,18 @@ options:
   deploymentTarget:
     iOS: "16.0"
   developmentLanguage: tr
+packages:
+  web3swift:
+    url: https://github.com/web3swift-team/web3swift
+    from: 3.2.0
 targets:
   Kripto:
     type: application
     platform: iOS
     sources: [Kripto]
+    dependencies:
+      - package: web3swift
+        product: web3swift
     info:
       path: Kripto/Info.plist
       properties:
@@ -30,7 +37,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tusneldax.cryptoai
         PRODUCT_NAME: Kripto
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.7.0"
+        MARKETING_VERSION: "0.8.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
