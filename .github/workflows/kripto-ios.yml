@@ -95,7 +95,7 @@ jobs:
           try:
               yet = api('GET', '/v1/bundleIds/' + bid['id'] + '/bundleIdCapabilities')['data']
               if not any(c['attributes']['capabilityType'] == 'APPLE_ID_AUTH' for c in yet):
-                  api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid['id']}}}}})
+                  api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid['id']}}}}})
                   print('::notice::Apple ile giris yetenegi acildi')
               else: print('::notice::Apple ile giris yetenegi zaten acik')
           except Exception as e: print('::warning::yetenek denetimi: ' + str(e)[:200])
