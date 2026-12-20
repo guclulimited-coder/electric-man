@@ -44,7 +44,7 @@ import {fileURLToPath} from 'node:url';
 test('şema geçişi iki kez uygulanır ve eski kayıt değişmeden kalır',()=>{
  const script=`import sqlite3, pathlib, sys
 db=sqlite3.connect(':memory:')
-db.executescript(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+db.executescript(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').split('-- Telsiz arkadaşları:')[0])
 db.execute("INSERT OR REPLACE INTO ayar VALUES ('sentetik-eski','koru')")
 sql=pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')
 db.executescript(sql)

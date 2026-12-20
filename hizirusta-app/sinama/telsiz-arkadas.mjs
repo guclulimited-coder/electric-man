@@ -69,6 +69,13 @@ try {
   assert.equal(await page.evaluate(()=>window.calls.some(o=>o.path==='/hesap')),false);
   assert.equal(await page.evaluate(()=>window.fixtureData.get('telsizKanallar')[0].kod),'SX-ESKIKI');
   console.log('PASS friend selection, invitation QR, private channel, pointer capture, release and legacy data');
+  await page.evaluate(()=>{window.EMNative.call=async o=>{window.native.push(o);return o.action==='telsizMikrofon'&&o.ac?{ok:false,hata:'Mikrofon izni reddedildi'}:{ok:true};};});
+  const mic=await page.locator('#tB').boundingBox();
+  await page.mouse.move(mic.x+mic.width/2,mic.y+mic.height/2);await page.mouse.down();
+  await page.waitForFunction(()=>window.notices.includes('Mikrofon izni reddedildi'));
+  await page.mouse.up();
+  assert.match(await page.locator('#tB').textContent(),/BAS KONUŞ/);
+  console.log('PASS microphone rejection shows clear message and releases PTT');
   const beats=await page.evaluate(async()=>{
     const fn=window.beats.find(x=>x.ms===30000).f;
     const before=window.calls.filter(x=>x.path.endsWith('/nabiz')).length;

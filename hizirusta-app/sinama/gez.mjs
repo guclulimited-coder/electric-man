@@ -27,6 +27,11 @@ sayfa.on('console', m => { if (m.type() === 'error' && !/503|Failed to load reso
 await sayfa.goto(ADRES); await sayfa.waitForTimeout(1500);
 const kapat = async () => { await sayfa.evaluate(() => { document.querySelectorAll('.perde').forEach(p => p.remove()); }); };
 await kapat();
+// Telsizin yeni iki sekmesi onay düğmesine basmadan da çizilmeli; dış ağ zaten kapalı.
+await sayfa.evaluate(()=>document.querySelector('[data-k="telsiz"]')?.click());
+await kapat();
+if (!await sayfa.locator('#tArkTab').count() || !await sayfa.locator('#tKanalTab').count()) HATA.push({konum:'telsiz',hata:'Arkadaşlarım/Kanallar sekmeleri eksik'});
+await sayfa.evaluate(()=>document.querySelector('#altMenu [data-s="ana"]').click());
 const SEKME = await sayfa.evaluate(() => [...document.querySelectorAll('#altMenu button')].map(b => b.dataset.s));
 let basilan = 0; const GORULEN = new Set();
 const dugmeler = () => sayfa.evaluate(() => [...document.querySelectorAll('main button, main .secim, main [data-a], main [data-s], main [data-p], .perde button, .perde .secim')]
