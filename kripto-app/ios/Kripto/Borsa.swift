@@ -48,13 +48,19 @@ final class Borsa {
             let tam = metin + "&signature=" + imza
             if yontem == "GET" { istek = URLRequest(url: URL(string: taban + yol + "?" + tam)!) }
             else { istek = URLRequest(url: URL(string: taban + yol)!); istek.httpBody = Data(tam.utf8); istek.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type") }
+            guard a.unicodeScalars.allSatisfy({ $0.value > 32 && $0.value < 127 }) else { throw BorsaHata(mesaj: "API anahtarında boşluk ya da geçersiz karakter var; bağlantıyı kesip anahtarı yeniden yapıştır.") }
             istek.setValue(a, forHTTPHeaderField: "X-MBX-APIKEY")
         } else {
             istek = URLRequest(url: URL(string: taban + yol + (parca.isEmpty ? "" : "?" + parca.joined(separator: "&")))!)
         }
-        istek.httpMethod = yontem; istek.timeoutInterval = 15; istek.cachePolicy = .reloadIgnoringLocalCacheData
+        istek.httpMethod = yontem; istek.timeoutInterval = 25; istek.cachePolicy = .reloadIgnoringLocalCacheData
         let (veri, yanit): (Data, URLResponse)
-        do { (veri, yanit) = try await URLSession.shared.data(for: istek) } catch { throw BorsaHata(mesaj: "Borsaya ulaşılamadı; internetini kontrol et.") }
+        do { (veri, yanit) = try await URLSession.shared.data(for: istek) }
+        catch {
+            // Bir kez daha dene; yine olmazsa hatanın türü kodla bildirilir (anahtar ya da adres yazılmaz).
+            do { try await Task.sleep(nanoseconds: 800_000_000); (veri, yanit) = try await URLSession.shared.data(for: istek) }
+            catch let e as NSError { throw BorsaHata(mesaj: "Borsaya ulaşılamadı (" + e.domain.replacingOccurrences(of: "NSURLErrorDomain", with: "ağ") + " " + String(e.code) + "). İnternetini kontrol edip yeniden dene.") }
+        }
         let j = (try? JSONSerialization.jsonObject(with: veri)) as? [String: Any] ?? [:]
         let kod = (j["code"] as? Int) ?? ((yanit as? HTTPURLResponse)?.statusCode == 200 ? 0 : -1)
         if kod != 0 { throw BorsaHata(mesaj: "Borsa isteği reddetti: " + String(describing: j["msg"] ?? j["message"] ?? "bilinmeyen hata").prefix(140) + " (kod " + String(kod) + ")") }
