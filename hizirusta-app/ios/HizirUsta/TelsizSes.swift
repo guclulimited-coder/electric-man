@@ -56,9 +56,16 @@ final class TelsizSes {
     private func motorHazirla() throws {
         if motor.isRunning { return }
         try grafHazirla()
+        try cikisDogrula()
         motor.prepare()
         try motor.start()
         calici.play()
+    }
+    private func cikisDogrula() throws {
+        let bicim = motor.outputNode.outputFormat(forBus: 0)
+        guard bicim.sampleRate.isFinite, bicim.sampleRate > 0, bicim.channelCount > 0 else {
+            throw NSError(domain: "TelsizSes", code: 2)
+        }
     }
     func mikrofon(ac: Bool, cevap: @escaping (Any?, String?) -> Void) {
         guard Thread.isMainThread else {
@@ -118,7 +125,7 @@ final class TelsizSes {
             }
         }
         kayitta = true
-        do { motor.prepare(); try motor.start(); calici.play() }
+        do { try cikisDogrula(); motor.prepare(); try motor.start(); calici.play() }
         catch { durdur(); throw error }
     }
     func durdur() {
