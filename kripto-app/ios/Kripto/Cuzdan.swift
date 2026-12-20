@@ -6,6 +6,7 @@
 //  • Adres üretimi yaygın açık kaynak kitaplıkla yapılır ve her açılışta bilinen sınama değeriyle doğrulanır; doğrulama geçmezse cüzdan oluşturulmaz.
 import Foundation
 import UIKit
+import CoreImage
 import Security
 import LocalAuthentication
 import web3swift
@@ -38,6 +39,13 @@ final class Cuzdan {
     }
     var adres: String? { if let a = UserDefaults.standard.string(forKey: "cuzdanAdres") { return a }; guard let i = kasaOku(), let a = adresUret(i) else { return nil }; UserDefaults.standard.set(a, forKey: "cuzdanAdres"); return a }
 
+    // Adresin karekodu (PNG, base64): telefonda üretilir.
+    func karekod() -> String {
+        guard let a = adres, let f = CIFilter(name: "CIQRCodeGenerator") else { return "" }
+        f.setValue(Data(a.utf8), forKey: "inputMessage"); f.setValue("M", forKey: "inputCorrectionLevel")
+        guard let c = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)), let g = CIContext().createCGImage(c, from: c.extent) else { return "" }
+        return UIImage(cgImage: g).pngData()?.base64EncodedString() ?? ""
+    }
     func olustur() throws -> String {
         guard saglam else { throw BorsaHata(mesaj: "Cüzdan doğrulaması geçmedi; güvenlik için cüzdan oluşturulmadı.") }
         if let a = adres { return a } // tek cüzdan: var olan korunur

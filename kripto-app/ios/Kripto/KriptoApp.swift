@@ -155,8 +155,8 @@ struct Sayfa: UIViewRepresentable {
                 do {
                     let c = Cuzdan.ortak
                     switch isAd {
-                    case "durum": yanit(["ok": true, "adres": c.adres ?? "", "saglam": c.saglam])
-                    case "olustur": yanit(["ok": true, "adres": try c.olustur(), "saglam": true])
+                    case "durum": yanit(["ok": true, "adres": c.adres ?? "", "saglam": c.saglam, "karekod": c.karekod()])
+                    case "olustur": let a = try c.olustur(); yanit(["ok": true, "adres": a, "saglam": true, "karekod": c.karekod()])
                     case "yedek": try await c.yedekGoster(); yanit(["ok": true])
                     default: yanit(["ok": false, "mesaj": "Bilinmeyen istek."])
                     }
