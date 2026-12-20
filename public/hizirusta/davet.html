@@ -1,0 +1,7 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ŞantiyeX daveti</title><body style="font:18px system-ui;max-width:520px;margin:40px auto;padding:20px"><h1>ŞantiyeX daveti</h1><p id="bilgi">Davet kontrol ediliyor…</p><p><a id="uygulama">ŞantiyeX uygulamasında aç</a></p><p><a id="web">Tarayıcıda devam et</a></p><script type="module">
+import {davetOku} from './telsiz-arkadas.mjs';
+const d=davetOku(location.href);
+if(d){document.querySelector('#bilgi').textContent=d.tur==='arkadas'?'Arkadaşını ekle, bas-konuş ile konuş.':'Ekip kanalına katıl.';
+const q=new URLSearchParams(d);document.querySelector('#uygulama').href='santiyex://davet?'+q;document.querySelector('#web').href='./index.html#davet='+encodeURIComponent(location.href);
+}else{document.querySelector('#bilgi').textContent='Davet bağlantısı geçersiz.';document.querySelector('#uygulama').remove();document.querySelector('#web').remove();}
+</script></body></html>
