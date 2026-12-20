@@ -271,12 +271,12 @@ def version():
         'attributes': {'copyright': '2026 Tusnelda Enerji', 'releaseType': 'AFTER_APPROVAL'}}})
 version()
 
-YENILIK = { # bu sürümde ne var (8 Aralık 2026, 1.0.7)
-    'tr': 'Projeden keşif iyileşti: semboller gerçek adlarıyla sayılıyor, sembol çizgileri uzunluğa katılmıyor. Küçük düzeltmeler.',
-    'en-US': 'Better takeoff from drawings: symbols are counted under their real names, and symbol outlines no longer add to lengths. Minor fixes.',
-    'ar': 'تحسين الحصر من المخطط: تُعدّ الرموز بأسمائها الحقيقية ولا تُحسب خطوط الرموز ضمن الأطوال. إصلاحات بسيطة.',
-    'ru': 'Улучшен подсчёт по чертежу: символы считаются под настоящими именами, линии символов не входят в длину. Мелкие исправления.',
-    'de-DE': 'Besseres Aufmaß aus Plänen: Symbole werden unter ihrem echten Namen gezählt, Symbollinien zählen nicht mehr zur Länge. Kleine Korrekturen.',
+YENILIK = { # bu sürümde ne var (20 Aralık 2026, 1.0.8)
+    'tr': 'Telsiz düzeltildi: kanal ekranı açılıyor ve bağlanıyor, uygulamaya dönünce kendiliğinden yeniden bağlanıyor. Mühendise sor: hata olursa sorunuz silinmiyor.',
+    'en-US': 'Walkie-talkie fixed: the channel screen opens and connects, and reconnects when you return to the app. Ask the Engineer: your question is kept if an error occurs.',
+    'ar': 'إصلاح اللاسلكي: شاشة القناة تفتح وتتصل، وتعيد الاتصال عند العودة إلى التطبيق. اسأل المهندس: لا يُحذف سؤالك عند حدوث خطأ.',
+    'ru': 'Рация исправлена: экран канала открывается и подключается, а при возврате в приложение соединение восстанавливается. Вопрос инженеру: при ошибке вопрос не удаляется.',
+    'de-DE': 'Funkgerät repariert: Der Kanal öffnet und verbindet sich und verbindet sich bei Rückkehr zur App erneut. Ingenieur fragen: Ihre Frage bleibt bei einem Fehler erhalten.',
 }
 LOC_IDS = {}
 for loc, t in L.items():
