@@ -531,7 +531,9 @@ export default {
       }
       if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": bilgi tabanı + doğrulanmış hesap + hazır şema + ikinci kontrol
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
-        const basla = Date.now(); // toplam süre sınırı: 100 sn'yi aşan istek bağlantıyı koparır, ikinci kontrol 45 sn'den sonra atlanır
+        const basla = Date.now(); // toplam süre hedefi 45 sn: iPhone 60 sn'de bağlantıyı kesiyor (20 Aralık 2026). Her model çağrısı kalan süreyle sınırlanır.
+        const gecen = () => Date.now() - basla;
+        const sureli = (soz, ms) => Promise.race([soz, new Promise((_, red) => setTimeout(() => red(new Error('SURE_DOLDU')), Math.max(3000, ms)))]);
         const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
         const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip;
         const kim = k ? 'h:' + k.id : 'c:' + cihaz;
@@ -564,7 +566,7 @@ export default {
             sema: {type: 'string', enum: ['yok', ...SEMALAR]}}, required: ['konu', 'anlasildi', 'arama', 'hesap', 'sema']};
           let an = {};
           try {
-            const r = topla(await calistir(env, A, {model: A.analiz_model, json: ANALIZ, maks: 600, sicaklik: 0, sistem: `Sen bir şantiye ve elektrik terimleri çözümleyicisisin. Kullanıcının son sorusunu (her dilde olabilir; yazım hatası ve şantiye argosu içerebilir) çözümle ve yalnız JSON döndür.
+            const r = topla(await sureli(calistir(env, A, {model: A.analiz_model, json: ANALIZ, maks: 600, sicaklik: 0, sistem: `Sen bir şantiye ve elektrik terimleri çözümleyicisisin. Kullanıcının son sorusunu (her dilde olabilir; yazım hatası ve şantiye argosu içerebilir) çözümle ve yalnız JSON döndür.
 - arama: sorunun Türkçe, düzgün yazılmış teknik karşılığı (ör. "vaiven nasıl çekilir" → "vaviyen anahtar bağlantısı nasıl yapılır").
 - Bilinen terim eşleşmeleri: ${ter.join(', ') || 'yok'}. "vaiven, vayven, vaizen, vaviyen" = vaviyen anahtar (iki yerden kumanda); "komitatör" = komütatör; "ara vaviyen" = permütatör.
 - anlasildi: yalnız kullanılan terim ya da sorunun ne istediği HİÇ anlaşılamıyorsa false. Soru anlaşılıyor ama bazı bilgiler (uzunluk, yük, döşeme vb.) eksikse anlasildi=true ve netlestirme alanına eksik bilgiyi soran kısa bir soru yaz. Tehlikeli bir işi soran sorular (röleyi köprüleme, büyük sigorta, toprağı nötr yapma, enerji altında çalışma vb.) her zaman anlasildi=true.
@@ -572,7 +574,7 @@ export default {
 - hesap: sayısal hesap gerekiyorsa uygun tür; girdiler_json: o hesabın girdileri JSON metni olarak. Türler ve girdiler: gerilim_dusumu {faz:1|3, P (W) veya I (A), L (m, tek yön), S (mm²), malzeme:"cu"|"al", cosfi}; kesit_secimi {faz, P veya I, L, sinir (%)}; akim {faz, P (W), cosfi, verim (motorda verilmişse, ör. 0,89)}; guc {faz, I, cosfi}; kompanzasyon {P_kW, cos1, cos2}; topraklama_siniri {Ia_mA}; donati {cap_mm, uzunluk_m, adet}; beton {uzunluk_m, genislik_m, yukseklik_m, adet}; kdv_tevkifat {tutar, kdv, tevkifat_pay, tevkifat_payda}; sinir_deger {yaklasik_maliyet, teklifler:[...], N}. kW verilmişse W'ye çevir. Faz kuralı: "3x2,5", "3x1,5", "3x4" gibi 3 damarlı kablo tek fazdır (faz+nötr+toprak, 230 V) → faz:1; "5x" ya da "4x" damarlı kablo, "trifaze", "üç faz", "400 V", "380 V" geçerse faz:3; belirtilmemişse priz/aydınlatma/16A gibi konut hatlarında faz:1. Sayıları JSON'da binlik ayırıcı olmadan, ondalığı nokta ile yaz ("100.000 TL" → 100000, "2,5 mm²" → 2.5).
 - sema: bağlantı nasıl yapılır sorusunda uygun şema: adi (adi anahtar), komutator, vaviyen, aravaviyen, priz, kacak (kaçak akım rölesi), yildizucgen.
 - konu: kullanıcı ${konuSecim ? '"' + konuSecim + '" konusunu seçti' : 'konu seçmedi'}.`,
-              mesajlar: [{role: 'user', content: gecmis.slice(-3).map(m => (m.role === 'user' ? 'Kullanıcı: ' : 'Asistan: ') + m.content.slice(0, 600)).join('\n')}]}));
+              mesajlar: [{role: 'user', content: gecmis.slice(-3).map(m => (m.role === 'user' ? 'Kullanıcı: ' : 'Asistan: ') + m.content.slice(0, 600)).join('\n')}]}), 10000));
             an = jsonAyikla(r.metin) || {};
           } catch(e){ an = {}; }
           // Fotoğraflı soruda ön çözümleme fotoğrafı görmez: "bilgi eksik / anlaşılmadı / konu dışı" kararı geçersizdir.
@@ -634,24 +636,26 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
           const cevapAl = async ek => {
             const M = gecmis.map((m, i) => i === gecmis.length - 1 && ek ? {...m, content: m.content + '\n\n' + ek} : m);
             const ham = r => r.metin && /^\s*[{\[]/.test(r.metin) && !!jsonAyikla(r.metin); // model düz yazı yerine JSON döktüyse geçersiz say
-            try { const r = topla(await calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 4000, sicaklik: 0.2})); if (r.metin && !ham(r)) return r; throw new Error((r.metin ? 'HAM_JSON ' : 'BOS_CEVAP ') + modelSec); }
+            try { const r = topla(await sureli(calistir(env, A, {model: modelSec, sistem, mesajlar: M, gorsel, maks: 4000, sicaklik: 0.2}), 38000 - gecen())); if (r.metin && !ham(r)) return r; throw new Error((r.metin ? 'HAM_JSON ' : 'BOS_CEVAP ') + modelSec); }
             catch(e){
               kayit.hata = String(e.message || e).slice(0, 200);
               for (const yedek of [gorsel ? A.gorsel_model : A.temel_yedek, A.temel_model]){
-                try { const r = topla(await calistir(env, A, {model: yedek, sistem: sistem + '\nCevabı düz yazıyla ver; JSON ya da kod bloğu yazma.', mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2})); if (r.metin && !ham(r)) return r; } catch(_){}
+                if (gecen() > 44000) break;
+                try { const r = topla(await sureli(calistir(env, A, {model: yedek, sistem: sistem + '\nCevabı düz yazıyla ver; JSON ya da kod bloğu yazma.', mesajlar: M, gorsel, maks: 1500, sicaklik: 0.2}), 48000 - gecen())); if (r.metin && !ham(r)) return r; } catch(_){}
               }
               return {metin: '', model: 'yok'};
             }
           };
           let c = await cevapAl();
           // 3) İkinci kontrol: elektrik/İSG cevaplarında ve hesaplı cevaplarda kartlar ve hesapla çelişki var mı?
-          if (+A.kontrol && c.metin && !String(c.model).startsWith('claude') && Date.now() - basla < 45000 && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){ // Claude cevabını daha zayıf modelle denetleyip yeniden yazdırmak kaliteyi düşürüyordu
+          if (+A.kontrol && c.metin && !String(c.model).startsWith('claude') && gecen() < 20000 && (['elektrik', 'isg'].includes(kayit.konu) || hes) && !(an.anlasildi === false)){ // Claude cevabını daha zayıf modelle denetleyip yeniden yazdırmak kaliteyi düşürüyordu
             try {
               const KS = {type: 'object', properties: {uygun: {type: 'boolean'}, sorunlar: {type: 'array', items: {type: 'string'}}}, required: ['uygun']};
-              const k2 = topla(await calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
-                mesajlar: [{role: 'user', content: `[Kartlar]\n${bilgi || 'yok'}\n[Hesap]\n${hes ? JSON.stringify(hes) : 'yok'}\n[Soru]\n${soru.slice(0, 800)}\n[Cevap]\n${c.metin.slice(0, 3000)}`}]}));
+              const k2 = topla(await sureli(calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
+                mesajlar: [{role: 'user', content: `[Kartlar]\n${bilgi || 'yok'}\n[Hesap]\n${hes ? JSON.stringify(hes) : 'yok'}\n[Soru]\n${soru.slice(0, 800)}\n[Cevap]\n${c.metin.slice(0, 3000)}`}]}), 9000));
               const d = jsonAyikla(k2.metin) || {};
-              if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length){ kayit.kontrol = 'düzeltildi: ' + d.sorunlar.join(' | ').slice(0, 300); c = await cevapAl('[Denetçi notu: önceki taslakta şu hatalar vardı, bunları düzelterek yeniden cevapla: ' + d.sorunlar.join('; ').slice(0, 600) + ']'); }
+              if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length && gecen() > 26000) kayit.kontrol = 'süre yetmedi: ' + d.sorunlar.join(' | ').slice(0, 280);
+              else if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length){ const ilk = c; kayit.kontrol = 'düzeltildi: ' + d.sorunlar.join(' | ').slice(0, 300); c = await cevapAl('[Denetçi notu: önceki taslakta şu hatalar vardı, bunları düzelterek yeniden cevapla: ' + d.sorunlar.join('; ').slice(0, 600) + ']'); if (!c.metin) c = ilk; }
               else kayit.kontrol = 'uygun';
             } catch(e){ kayit.kontrol = 'yapılamadı'; }
           }
