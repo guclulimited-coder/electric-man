@@ -17,7 +17,7 @@ export function davetOku(s){
 export function durum(a,simdi=Date.now()){
   const t=Number(a.telsizSon)||0, fark=simdi-t;
   if (t>0 && fark>=0 && fark<=90000) return '● Çevrimiçi';
-  return t>0 ? 'Son görülme: '+new Date(t).toLocaleString('tr-TR') : 'Son görülme bilgisi yok';
+  return t>0 ? (globalThis.__t?.('Son görülme')||'Son görülme')+': '+new Date(t).toLocaleString(globalThis.document?.documentElement?.lang||'tr-TR') : 'Son görülme bilgisi yok';
 }
 export function servis(depo){
   return async function api(yol,govde){
@@ -26,7 +26,7 @@ export function servis(depo){
     const c=new AbortController(), z=setTimeout(()=>c.abort(),12000);
     try { const r=await fetch(SUNUCU+yol,{method:govde?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+a.anahtar},body:govde?JSON.stringify(govde):undefined,signal:c.signal});
       const v=await r.json(); if(!r.ok) throw new Error(r.status===401?'Hesabına yeniden giriş yapmalısın. Kayıtların korunuyor.':v.hata||'İstek tamamlanamadı'); return v;
-    } catch(e){ if(e.name==='AbortError') throw new Error('Bağlantı zaman aşımına uğradı; tekrar dene.'); throw e; } finally {clearTimeout(z);}
+    } catch(e){ if(e.name==='AbortError') throw new Error('Bağlantı zaman aşımına uğradı; tekrar dene.'); if(e instanceof TypeError)throw new Error('Sunucuya ulaşılamadı; internet bağlantını kontrol et.'); if(e instanceof SyntaxError)throw new Error('Sunucudan geçersiz yanıt alındı; tekrar dene.'); throw e; } finally {clearTimeout(z);}
   };
 }
 let qrHazir;

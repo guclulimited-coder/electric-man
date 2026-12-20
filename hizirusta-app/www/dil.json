@@ -1941,7 +1941,20 @@
     "Kişi ekle": "Add people",
     "Şu an çevrimiçi arkadaş görünmüyor.": "No friends appear online right now.",
     "Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.": "Status reflects radio activity in the last 90 seconds. Your friend will see it when they open the app.",
-    "Kanal seç / oluştur": "Select / create channel"
+    "Kanal seç / oluştur": "Select / create channel",
+    "Son görülme": "Last seen",
+    "Davet bağlantısı geçersiz": "Invalid invitation link",
+    "Arkadaş daveti": "Friend invitation",
+    "Birebir konuşma": "One-to-one conversation",
+    "Bağlantıyı veya karekodu paylaş. Telefon numarası gerekmez.": "Share the link or QR code. No phone number is needed.",
+    "Bu kişiyi ekleyince ikiniz de birbirinizin arkadaş listesinde görüneceksiniz.": "Adding this person puts both of you on each other's friend lists.",
+    "Henüz arkadaşın yok. Davet bağlantını paylaşarak ekleyebilirsin.": "No friends yet. Share your invitation link to add them.",
+    "Kayıtlı şantiye ve ekip kanalların korunur.": "Your saved site and team channels are preserved.",
+    "Telsiz davetleri ({n})": "Radio invitations ({n})",
+    "Arkadaşlar için mevcut topluluk hesabınla giriş yapmalısın.": "Sign in with your existing community account to use friends.",
+    "Bağlantı zaman aşımına uğradı; tekrar dene.": "Connection timed out; try again.",
+    "Hesabına yeniden giriş yapmalısın. Kayıtların korunuyor.": "Sign in again. Your records are preserved.",
+    "Davet gönderildi. Arkadaşın uygulamayı açınca görür.": "Invitation sent. Your friend will see it when they open the app."
   },
   "ar": {
     "%{n} ucuz": "خصم {n}%",
@@ -3885,7 +3898,20 @@
     "Kişi ekle": "إضافة أشخاص",
     "Şu an çevrimiçi arkadaş görünmüyor.": "لا يظهر أصدقاء متصلون الآن.",
     "Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.": "تعتمد الحالة على نشاط اللاسلكي خلال آخر 90 ثانية. سيرى صديقك الدعوة عند فتح التطبيق.",
-    "Kanal seç / oluştur": "اختيار / إنشاء قناة"
+    "Kanal seç / oluştur": "اختيار / إنشاء قناة",
+    "Son görülme": "آخر ظهور",
+    "Davet bağlantısı geçersiz": "رابط الدعوة غير صالح",
+    "Arkadaş daveti": "دعوة صداقة",
+    "Birebir konuşma": "محادثة فردية",
+    "Bağlantıyı veya karekodu paylaş. Telefon numarası gerekmez.": "شارك الرابط أو رمز الاستجابة السريعة. لا يلزم رقم هاتف.",
+    "Bu kişiyi ekleyince ikiniz de birbirinizin arkadaş listesinde görüneceksiniz.": "بإضافة هذا الشخص ستظهران في قائمة أصدقاء بعضكما.",
+    "Henüz arkadaşın yok. Davet bağlantını paylaşarak ekleyebilirsin.": "ليس لديك أصدقاء بعد. شارك رابط الدعوة لإضافتهم.",
+    "Kayıtlı şantiye ve ekip kanalların korunur.": "تظل قنوات الموقع والفريق المحفوظة محفوظة.",
+    "Telsiz davetleri ({n})": "دعوات اللاسلكي ({n})",
+    "Arkadaşlar için mevcut topluluk hesabınla giriş yapmalısın.": "سجّل الدخول بحساب المجتمع الحالي لاستخدام الأصدقاء.",
+    "Bağlantı zaman aşımına uğradı; tekrar dene.": "انتهت مهلة الاتصال؛ حاول مجددًا.",
+    "Hesabına yeniden giriş yapmalısın. Kayıtların korunuyor.": "سجّل الدخول مجددًا. سجلاتك محفوظة.",
+    "Davet gönderildi. Arkadaşın uygulamayı açınca görür.": "تم إرسال الدعوة. سيراها صديقك عند فتح التطبيق."
   },
   "ru": {
     "%{n} ucuz": "скидка {n}%",
@@ -5829,7 +5855,20 @@
     "Kişi ekle": "Добавить участников",
     "Şu an çevrimiçi arkadaş görünmüyor.": "Сейчас нет друзей в сети.",
     "Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.": "Статус учитывает активность рации за последние 90 секунд. Друг увидит приглашение при открытии приложения.",
-    "Kanal seç / oluştur": "Выбрать / создать канал"
+    "Kanal seç / oluştur": "Выбрать / создать канал",
+    "Son görülme": "Последнее посещение",
+    "Davet bağlantısı geçersiz": "Недействительная ссылка-приглашение",
+    "Arkadaş daveti": "Приглашение в друзья",
+    "Birebir konuşma": "Личный разговор",
+    "Bağlantıyı veya karekodu paylaş. Telefon numarası gerekmez.": "Поделитесь ссылкой или QR-кодом. Номер телефона не нужен.",
+    "Bu kişiyi ekleyince ikiniz de birbirinizin arkadaş listesinde görüneceksiniz.": "После добавления вы появитесь в списках друзей друг друга.",
+    "Henüz arkadaşın yok. Davet bağlantını paylaşarak ekleyebilirsin.": "Друзей пока нет. Поделитесь ссылкой-приглашением.",
+    "Kayıtlı şantiye ve ekip kanalların korunur.": "Сохранённые каналы стройки и команды сохраняются.",
+    "Telsiz davetleri ({n})": "Приглашения в рацию ({n})",
+    "Arkadaşlar için mevcut topluluk hesabınla giriş yapmalısın.": "Для друзей войдите в существующую учётную запись сообщества.",
+    "Bağlantı zaman aşımına uğradı; tekrar dene.": "Время ожидания истекло; попробуйте снова.",
+    "Hesabına yeniden giriş yapmalısın. Kayıtların korunuyor.": "Войдите снова. Ваши записи сохранены.",
+    "Davet gönderildi. Arkadaşın uygulamayı açınca görür.": "Приглашение отправлено. Друг увидит его при открытии приложения."
   },
   "de": {
     "%{n} ucuz": "{n} % günstiger",
@@ -7773,6 +7812,19 @@
     "Kişi ekle": "Personen hinzufügen",
     "Şu an çevrimiçi arkadaş görünmüyor.": "Derzeit sind keine Freunde online.",
     "Durum son 90 saniyedeki telsiz etkinliğine göredir. Arkadaşın uygulamayı açınca görür.": "Der Status zeigt Funkaktivität der letzten 90 Sekunden. Dein Freund sieht die Einladung beim Öffnen der App.",
-    "Kanal seç / oluştur": "Kanal wählen / erstellen"
+    "Kanal seç / oluştur": "Kanal wählen / erstellen",
+    "Son görülme": "Zuletzt online",
+    "Davet bağlantısı geçersiz": "Ungültiger Einladungslink",
+    "Arkadaş daveti": "Freundschaftseinladung",
+    "Birebir konuşma": "Einzelgespräch",
+    "Bağlantıyı veya karekodu paylaş. Telefon numarası gerekmez.": "Teile den Link oder QR-Code. Eine Telefonnummer ist nicht nötig.",
+    "Bu kişiyi ekleyince ikiniz de birbirinizin arkadaş listesinde görüneceksiniz.": "Nach dem Hinzufügen erscheint ihr in den Freundeslisten des jeweils anderen.",
+    "Henüz arkadaşın yok. Davet bağlantını paylaşarak ekleyebilirsin.": "Noch keine Freunde. Teile deinen Einladungslink.",
+    "Kayıtlı şantiye ve ekip kanalların korunur.": "Gespeicherte Baustellen- und Teamkanäle bleiben erhalten.",
+    "Telsiz davetleri ({n})": "Funk-Einladungen ({n})",
+    "Arkadaşlar için mevcut topluluk hesabınla giriş yapmalısın.": "Melde dich mit deinem bestehenden Community-Konto an.",
+    "Bağlantı zaman aşımına uğradı; tekrar dene.": "Zeitüberschreitung; versuche es erneut.",
+    "Hesabına yeniden giriş yapmalısın. Kayıtların korunuyor.": "Melde dich erneut an. Deine Daten bleiben erhalten.",
+    "Davet gönderildi. Arkadaşın uygulamayı açınca görür.": "Einladung gesendet. Dein Freund sieht sie beim Öffnen der App."
   }
 }
