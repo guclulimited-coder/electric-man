@@ -11,7 +11,7 @@ private let ADRES = URL(string: "https://tusneldax-token.omerguclu17081987.chatg
 private let IZINLI_SUNUCULAR: Set<String> = ["tusneldax-token.omerguclu17081987.chatgpt.site", "www.tusneldax.com", "tusneldax.com", "auth.openai.com", "chatgpt.com", "accounts.google.com", "appleid.apple.com"]
 
 @main struct KriptoApp: App {
-    var body: some Scene { WindowGroup { Kok().preferredColorScheme(.dark) } }
+    var body: some Scene { WindowGroup { Kok().preferredColorScheme(.light) } }
 }
 
 final class Durum: ObservableObject {
@@ -30,7 +30,7 @@ final class Durum: ObservableObject {
 struct Kok: View {
     @StateObject private var d = Durum()
     @Environment(\.scenePhase) private var evre
-    private let zemin = Color(red: 10 / 255, green: 17 / 255, blue: 28 / 255)
+    private let zemin = Color(red: 244 / 255, green: 247 / 255, blue: 251 / 255)
     var body: some View {
         ZStack {
             zemin.ignoresSafeArea()
@@ -65,6 +65,7 @@ struct Sayfa: UIViewRepresentable {
         let a = WKWebViewConfiguration(); a.websiteDataStore = .default(); a.allowsInlineMediaPlayback = true
         a.userContentController.add(context.coordinator, name: "kilit")
         a.userContentController.add(context.coordinator, name: "giris")
+        a.userContentController.add(context.coordinator, name: "tema")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -87,7 +88,7 @@ struct Sayfa: UIViewRepresentable {
         a.userContentController.addUserScript(WKUserScript(source: betik, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: a)
         w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator
-        w.isOpaque = false; w.backgroundColor = UIColor(red: 10 / 255, green: 17 / 255, blue: 28 / 255, alpha: 1); w.scrollView.backgroundColor = w.backgroundColor
+        w.isOpaque = false; Sayfa.renk(w, koyu: UserDefaults.standard.bool(forKey: "koyuTema"))
         w.allowsBackForwardNavigationGestures = false; w.scrollView.contentInsetAdjustmentBehavior = .never
         w.scrollView.alwaysBounceHorizontal = false; w.scrollView.showsHorizontalScrollIndicator = false; w.scrollView.bouncesZoom = false; w.scrollView.minimumZoomScale = 1; w.scrollView.maximumZoomScale = 1
         let y = UIRefreshControl(); y.tintColor = .systemMint; y.addTarget(context.coordinator, action: #selector(Yonetici.cek(_:)), for: .valueChanged); w.scrollView.refreshControl = y
@@ -96,6 +97,10 @@ struct Sayfa: UIViewRepresentable {
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
+    static func renk(_ w: WKWebView?, koyu: Bool) {
+        let r = koyu ? UIColor(red: 11 / 255, green: 16 / 255, blue: 25 / 255, alpha: 1) : UIColor(red: 244 / 255, green: 247 / 255, blue: 251 / 255, alpha: 1)
+        w?.backgroundColor = r; w?.scrollView.backgroundColor = r
+    }
 
     final class Yonetici: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
         // Apple ile giriş: yerel pencere açılır, Apple'ın imzalı kimlik belirteci sayfaya verilir; sunucu belirteci doğrular. Parola uygulamaya gelmez.
@@ -120,6 +125,7 @@ struct Sayfa: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
+            if m.name == "tema" { let k = (m.body as? String) == "koyu"; UserDefaults.standard.set(k, forKey: "koyuTema"); Sayfa.renk(w, koyu: k); return }
             guard m.name == "kilit", let k = m.body as? String else { return }
             if k == "ac" { d.kilitAcik = true } else if k == "kapat" { d.kilitAcik = false } else if k == "simdi" { d.kilitli = true }
         }
