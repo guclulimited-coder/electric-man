@@ -104,15 +104,16 @@ final class Borsa {
     func plan(taban tb: String, karsi: String, tutar: Double, durdur: Double, hedef: Double) async throws -> [String: Any] {
         guard !mesgul else { throw BorsaHata(mesaj: "Önceki emir hâlâ işleniyor.") }
         guard tb.range(of: "^[A-Z0-9]{1,15}$", options: .regularExpression) != nil, ["TRY", "USDT"].contains(karsi) else { throw BorsaHata(mesaj: "Geçersiz parite.") }
-        guard tutar > 0, durdur > 0, hedef > durdur else { throw BorsaHata(mesaj: "Seviyeler geçersiz: kâr alma, zarar durdurmanın üstünde olmalı.") }
+        // Seviyeler isteğe bağlıdır: 0 gönderilen seviye kapalıdır.
+        guard tutar > 0, durdur >= 0, hedef >= 0, (durdur == 0 || hedef == 0 || hedef > durdur) else { throw BorsaHata(mesaj: "Seviyeler geçersiz: kâr alma, zarar durdurmanın üstünde olmalı.") }
         guard tutar <= ustSinir else { throw BorsaHata(mesaj: "Tutar emir başına üst sınırı aşıyor (" + String(Int(ustSinir)) + "). Sınırı Hesap ekranından değiştirebilirsin.") }
         let s = try await sembol(tb, karsi)
         guard (s["spotTradingEnable"] as? Int ?? 1) == 1, let ad = s["symbol"] as? String else { throw BorsaHata(mesaj: "Bu paritede işlem kapalı.") }
         let oco = (s["ocoEnable"] as? Int ?? 0) == 1, enAz = suzgec(s, "NOTIONAL", "minNotional"), fiyatAdim = suzgec(s, "PRICE_FILTER", "tickSize"), miktarAdim = suzgec(s, "LOT_SIZE", "stepSize")
-        guard oco else { throw BorsaHata(mesaj: "Bu paritede zarar durdurma ve kâr alma birlikte kurulamıyor; plan uygulanmadı.") }
+        if durdur > 0, hedef > 0, !oco { throw BorsaHata(mesaj: "Bu paritede zarar durdurma ve kâr alma birlikte kurulamıyor; birini kapatıp yeniden dene.") }
         if enAz > 0, Decimal(tutar) < enAz * Decimal(1.05) { throw BorsaHata(mesaj: "Tutar bu parite için en az " + NSDecimalNumber(decimal: enAz * Decimal(1.05)).stringValue + " " + karsi + " olmalı.") }
         let birim = karsi == "TRY" ? "TL" : "USDT", hs = asagi(Decimal(hedef), fiyatAdim), ds = asagi(Decimal(durdur), fiyatAdim), dl = asagi(Decimal(durdur) * Decimal(0.995), fiyatAdim)
-        let ozet = "GERÇEK PARA\n\n" + tb + " alımı: " + String(format: "%.2f", tutar) + " " + birim + " (piyasa fiyatından)\nZarar durdurma: " + ds + " " + birim + "\nKâr alma: " + hs + " " + birim + "\n\nAlım hemen gerçekleşir ve geri alınamaz. Ardından satış emirleri birlikte kurulur; biri gerçekleşince diğeri iptal olur."
+        let ozet = "GERÇEK PARA\n\n" + tb + " alımı: " + String(format: "%.2f", tutar) + " " + birim + " (piyasa fiyatından)\nZarar durdurma: " + (durdur > 0 ? ds + " " + birim : "kapalı") + "\nKâr alma: " + (hedef > 0 ? hs + " " + birim : "kapalı") + "\n\nAlım hemen gerçekleşir ve geri alınamaz." + (durdur > 0 && hedef > 0 ? " Ardından satış emirleri birlikte kurulur; biri gerçekleşince diğeri iptal olur." : durdur > 0 || hedef > 0 ? " Ardından satış emri kurulur." : " Otomatik satış emri kurulmaz.")
         guard await onay("Emirleri gönder?", ozet, "Onayla ve gönder") else { throw BorsaHata(mesaj: "Vazgeçildi; emir gönderilmedi.") }
         guard await kimlik("Gerçek emirleri onayla") else { throw BorsaHata(mesaj: "Kimlik doğrulanmadı; emir gönderilmedi.") }
         mesgul = true; defer { mesgul = false }
@@ -126,14 +127,17 @@ final class Borsa {
             if let d = (try? await cagri("GET", "/open/v1/orders/detail", [("orderId", no)]))?["data"] as? [String: Any] { alinan = sayi(d["executedQty"]) ?? 0; odenen = sayi(d["executedQuoteQty"]) ?? 0; if alinan > 0 { break } }
         }
         let ort = alinan > 0 ? NSDecimalNumber(decimal: odenen / alinan).doubleValue : 0
+        if durdur == 0 && hedef == 0 && alinan > 0 { return ["ok": true, "adim": "tamam", "alinan": NSDecimalNumber(decimal: alinan).doubleValue, "ortalama": ort, "mesaj": "Alındı."] }
         guard alinan > 0 else { return ["ok": false, "adim": "alim", "mesaj": "Alım emri gönderildi (no " + no + ") ama gerçekleşen miktar okunamadı. Koruma kurulmadı; borsadan denetle."] }
         // 3) koruma: ücret düşmüş olabilir, eldeki serbest miktar esas alınır
         do {
             let h = try await hesap(), serbest = ((h["varliklar"] as? [[String: Any]])?.first { ($0["varlik"] as? String) == tb }?["serbest"] as? Double) ?? 0
             let miktar = asagi(min(alinan, Decimal(serbest)), miktarAdim)
             guard (Decimal(string: miktar) ?? 0) > 0 else { throw BorsaHata(mesaj: "satılabilir miktar çok küçük") }
-            _ = try await cagri("POST", "/open/v1/orders/oco", [("symbol", ad), ("side", "1"), ("quantity", miktar), ("price", hs), ("stopPrice", ds), ("stopLimitPrice", dl)])
-            return ["ok": true, "adim": "tamam", "alinan": NSDecimalNumber(decimal: alinan).doubleValue, "ortalama": ort, "mesaj": "Alındı ve koruma kuruldu."]
+            if durdur > 0 && hedef > 0 { _ = try await cagri("POST", "/open/v1/orders/oco", [("symbol", ad), ("side", "1"), ("quantity", miktar), ("price", hs), ("stopPrice", ds), ("stopLimitPrice", dl)]) }
+            else if hedef > 0 { _ = try await cagri("POST", "/open/v1/orders", [("symbol", ad), ("side", "1"), ("type", "1"), ("quantity", miktar), ("price", hs)]) } // yalnız kâr alma: limit satış
+            else if durdur > 0 { _ = try await cagri("POST", "/open/v1/orders", [("symbol", ad), ("side", "1"), ("type", "4"), ("quantity", miktar), ("price", dl), ("stopPrice", ds)]) } // yalnız zarar durdurma
+            return ["ok": true, "adim": "tamam", "alinan": NSDecimalNumber(decimal: alinan).doubleValue, "ortalama": ort, "mesaj": "Alındı."]
         } catch let e as BorsaHata {
             return ["ok": false, "adim": "koruma", "alinan": NSDecimalNumber(decimal: alinan).doubleValue, "ortalama": ort, "mesaj": "ALIM YAPILDI ama zarar durdurma ve kâr alma kurulamadı: " + e.mesaj + " Coin hesabında korumasız duruyor; borsadan elle kur ya da sat."]
         }
