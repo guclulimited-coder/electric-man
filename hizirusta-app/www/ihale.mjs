@@ -360,8 +360,12 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
           for (const x of B){ if (x.d !== d || parca.length >= (tekTek ? 1 : 6) || (parca.length && uz + x.uz > 12000)) break; parca.push(x); uz += x.uz; }
           const sayfalar = []; for (const x of parca){ const s = await VT.al('sayfa', [d.id, x.no]); sayfalar.push({no: x.no, metin: (s.metin || '').slice(0, 14000)}); }
           durumYaz(`Şartlar okunuyor: ${biten}/${toplam} sayfa (${d.ad})`);
-          const r = await fetch(SUNUCU + '/ihale/incele', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, body: JSON.stringify({paket: paketAd(), dosya: d.ad, sayfalar})});
-          const j = await r.json().catch(() => ({}));
+          const kontrol = new AbortController(), zaman = setTimeout(() => kontrol.abort(), 90000);
+          let r, j;
+          try {
+            r = await fetch(SUNUCU + '/ihale/incele', {method: 'POST', signal: kontrol.signal, headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, body: JSON.stringify({paket: paketAd(), dosya: d.ad, sayfalar})});
+            j = await r.json();
+          } finally { clearTimeout(zaman); }
           if (!r.ok){ hataMesaj = j.hata || 'Şartname incelemesi şu an cevap veremedi'; break; }
           const g = is.gider = is.gider || {cagri: 0, sayfa: 0, giris: 0, cikis: 0, tl: 0, atilan: 0};
           g.cagri++; if (!(j.kesildi && parca.length > 1)) g.sayfa += parca.length; g.giris += j.giris || 0; g.cikis += j.cikis || 0; g.tl = Math.round((g.tl + (j.maliyet || 0)) * 100) / 100; g.atilan += j.atilan || 0;
@@ -395,3 +399,4 @@ export function kur({ekran, toast, perde, kacis, depo, Paket, kilit, geri, tekli
   }
   return {liste, ac};
 }
+

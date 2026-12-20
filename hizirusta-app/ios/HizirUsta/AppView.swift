@@ -63,6 +63,9 @@ struct AppView: UIViewRepresentable {
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.configuration.userContentController.removeScriptMessageHandler(forName: "em", contentWorld: .page)
         coordinator.stopMag()
+        TelsizSes.shared.durdur()
+        TelsizSes.shared.web = nil
+        YerelTelsiz.shared.kapat()
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
@@ -296,3 +299,4 @@ final class BelgeTara: NSObject, VNDocumentCameraViewControllerDelegate {
         reply(["b64": d.base64EncodedString()], nil)
     }
 }
+

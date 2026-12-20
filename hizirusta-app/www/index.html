@@ -124,6 +124,7 @@ import * as DIL from './i18n.mjs';
 import * as PARA from './para.mjs';
 DIL.baslat();
 import * as H from './hesap.mjs';
+import {yerelTarih} from './tarih.mjs';
 import * as T from './tarama.mjs';
 import * as TRMU from './taramaui.mjs';
 import * as IHL from './ihale.mjs';
@@ -372,7 +373,7 @@ function kalemCiz(){
   $('#kalemler').querySelectorAll('.kalem').forEach(r => {
     const i = +r.dataset.i;
     r.querySelectorAll('input,select').forEach(inp => inp.oninput = () => { const k = taslak.kalemler[i]; k[inp.dataset.k] = inp.value; if (inp.dataset.k === 'ad'){ const m = MALZEME.find(m => m[0] === inp.value); if (m){ k.birim = m[1]; r.querySelector('select').value = m[1]; } } toplamCiz(); otoKaydet(); });
-    r.querySelector('button').onclick = () => { taslak.kalemler.splice(i, 1); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); };
+    r.querySelector('button').onclick = () => { taslak.kalemler.splice(i, 1); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); otoKaydet(); };
   });
   toplamCiz();
 }
@@ -496,7 +497,7 @@ function tahsilatPerde(x, isler, bitti){
 const DURUM_ADI = {T: 'Tam gün', Y: 'Yarım gün', X: 'Gelmedi', I: 'İzinli (ücretli)', R: 'Raporlu / ücretsiz izin'};
 const DURUM_IS = {T: '✓', Y: '½', X: '✗', I: 'İ', R: 'R'};
 const GUN_HARF = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
-let pAy = new Date().toISOString().slice(0, 7);
+let pAy = yerelTarih().slice(0, 7);
 const pKey = () => 'puantaj-' + pAy, aKey = () => 'avans-' + pAy;
 function puantajEkrani(){
   const isciler = depo.al('isciler', []), kayit = depo.al(pKey(), {}), avans = depo.al(aKey(), {});
@@ -518,7 +519,7 @@ function puantajEkrani(){
     <div class="yanyana"><button class="dugme ikincil" id="pPdf">Belge / PDF</button><button class="dugme ikincil" id="pWp">WhatsApp</button></div></div>`;
   $('#ay').onchange = e => { if (e.target.value){ pAy = e.target.value; puantajEkrani(); } };
   $('#bugunTam').onclick = () => {
-    if (bugun.toISOString().slice(0, 7) !== pAy) return toast('Bugün bu ayda değil');
+    if (yerelTarih(bugun).slice(0, 7) !== pAy) return toast('Bugün bu ayda değil');
     const g = bugun.getDate(); for (const i of isciler){ kayit[i.id] = kayit[i.id] || {}; if (!kayit[i.id][g]) kayit[i.id][g] = {d: 'T', m: 0}; }
     depo.koy(pKey(), kayit); puantajEkrani(); toast('Bugün işaretlendi');
   };
@@ -895,3 +896,4 @@ function denemeHatirlat(){
 </script>
 </body>
 </html>
+

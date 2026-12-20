@@ -1,0 +1,82 @@
+name: SantiyeX isolated audit
+on:
+  push:
+    branches: [codex/santiyex-denetim]
+    paths: ['hizirusta-app/www/**', 'hizirusta-app/ios/**', 'hizirusta-app/android/**', 'hizirusta-app/tests/**', 'hizirusta-app/sinama/**', 'santiyex-sunucu/**', '.github/workflows/santiyex-denetim.yml']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: node --test hizirusta-app/tests/*.test.mjs santiyex-sunucu/*.test.mjs
+      - name: Compile Android audio class against installed SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)
+          test -n "$android_jar"
+          javac -cp "$android_jar" -d "$RUNNER_TEMP/sx-audio-classes" hizirusta-app/android/app/src/main/java/com/tusneldax/hizirusta/TelsizSes.java
+  navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [chromium, webkit]
+        kip: [tarayici, uygulama]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: cd hizirusta-app && npm install --ignore-scripts --no-save playwright@1.58.2 && npx playwright install --with-deps ${{ matrix.motor }}
+      - run: cd hizirusta-app && node sinama/gez.mjs ${{ matrix.motor }} ${{ matrix.kip }}
+      - run: cd hizirusta-app && node sinama/denetim.mjs ${{ matrix.motor }}
+        if: always()
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm install --ignore-scripts --no-save wrangler@4
+      - run: npx wrangler d1 execute santiyex-audit-local --local --file santiyex-sunucu/sema.sql -c santiyex-sunucu/wrangler.denetim.toml
+      - name: Local server and two synthetic radio clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler dev --local --ip 127.0.0.1 --port 8799 -c santiyex-sunucu/wrangler.denetim.toml > "$RUNNER_TEMP/sx-local.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8799/saglik >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8799/saglik >/dev/null
+          node santiyex-sunucu/telsiz-test.mjs http://127.0.0.1:8799
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Typecheck audio against iPhone simulator SDK (no signing or upload)
+        run: xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios16.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" hizirusta-app/ios/HizirUsta/TelsizSes.swift
+      - name: Unsigned iPhone simulator build
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          mkdir -p hizirusta-app/ios/HizirUsta/www
+          cp -R hizirusta-app/www/. hizirusta-app/ios/HizirUsta/www/
+          (cd hizirusta-app/ios && xcodegen generate)
+          xcodebuild -project hizirusta-app/ios/HizirUsta.xcodeproj -scheme HizirUsta -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sx-derived" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/sx-build.log" 2>&1 || { tail -100 "$RUNNER_TEMP/sx-build.log"; exit 1; }
+          echo 'Unsigned iPhone simulator build passed; no upload performed.'

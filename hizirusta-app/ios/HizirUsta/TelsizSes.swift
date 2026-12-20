@@ -1,22 +1,21 @@
-// SantiyeX Telsiz — iPhone ses katmanı (30 Kasım 2026).
-// Mikrofon: AVAudioEngine → 8 kHz tek kanal → μ-law → 100 ms parçalar (800 bayt) web sayfasına (window.__telsizSes).
-// Hoparlör: gelen μ-law parçalar 8 kHz olarak AVAudioPlayerNode'da sırayla çalınır.
-// Ses oturumu bas-konuş içindir: Bluetooth kulaklık (HFP/A2DP) desteklenir; varsayılan çıkış hoparlör.
+// SantiyeX iPhone bas-konuş ses katmanı.
+// Motor ve oturum ana iş parçacığında, dönüştürücü/tampon yalnız tap callback'inde kullanılır.
 import AVFoundation
 import AudioToolbox
 import WebKit
+import UIKit
 
 final class TelsizSes {
     static let shared = TelsizSes()
     private let motor = AVAudioEngine()
     private let calici = AVAudioPlayerNode()
     private let calBicim = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 8000, channels: 1, interleaved: false)!
-    private var donustur: AVAudioConverter?
-    private var tampon = [UInt8]()
+    private var baglandi = false
     private var kayitta = false
-    private var hazir = false
+    private var istek: UInt = 0
+    private var gozculer = [NSObjectProtocol]()
     weak var web: WKWebView?
-    var hoparlor = true
+    private var hoparlor = true
 
     private func oturum() throws {
         let s = AVAudioSession.sharedInstance()
@@ -27,100 +26,138 @@ final class TelsizSes {
     private func kulaklikVar() -> Bool {
         AVAudioSession.sharedInstance().currentRoute.outputs.contains { [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .headphones].contains($0.portType) }
     }
-    private var dinleniyor = false
-    // Arama, başka uygulamanın sesi ya da kulaklık değişimi motoru durdurur: dinleyici sökülür, sonraki kullanımda motor yeniden başlar (20 Aralık 2026).
     private func kesintiDinle() {
-        if dinleniyor { return }
-        dinleniyor = true
+        guard gozculer.isEmpty else { return }
         let m = NotificationCenter.default
-        let sifirla: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.async { self?.durdur() } }
-        m.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil, using: sifirla)
-        m.addObserver(forName: .AVAudioEngineConfigurationChange, object: motor, queue: nil, using: sifirla)
+        for ad in [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
+                   Notification.Name.AVAudioEngineConfigurationChange, UIApplication.willResignActiveNotification] {
+            gozculer.append(m.addObserver(forName: ad, object: ad == Notification.Name.AVAudioEngineConfigurationChange ? motor : nil, queue: .main) { [weak self] bildirim in
+                guard let self = self else { return }
+                if ad == AVAudioSession.routeChangeNotification,
+                   let n = bildirim.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                   let neden = AVAudioSession.RouteChangeReason(rawValue: n),
+                   neden == .categoryChange || neden == .override { return }
+                self.durdur()
+                self.motor.stop()
+                self.web?.evaluateJavaScript("window.__telsizKesildi && window.__telsizKesildi()", completionHandler: nil)
+            })
+        }
+    }
+    private func grafHazirla() throws {
+        kesintiDinle()
+        try oturum()
+        if !baglandi {
+            motor.attach(calici)
+            motor.connect(calici, to: motor.mainMixerNode, format: calBicim)
+            // start() hata verse bile düğüm ikinci kez attach edilmez.
+            baglandi = true
+        }
     }
     private func motorHazirla() throws {
-        kesintiDinle()
-        if hazir {
-            if motor.isRunning { return }
-            try oturum(); motor.prepare(); try motor.start(); calici.play(); return
-        }
-        try oturum()
-        motor.attach(calici)
-        motor.connect(calici, to: motor.mainMixerNode, format: calBicim)
+        if motor.isRunning { return }
+        try grafHazirla()
+        try cikisDogrula()
         motor.prepare()
         try motor.start()
         calici.play()
-        hazir = true
     }
-
+    private func cikisDogrula() throws {
+        let bicim = motor.outputNode.outputFormat(forBus: 0)
+        guard bicim.sampleRate.isFinite, bicim.sampleRate > 0, bicim.channelCount > 0 else {
+            throw NSError(domain: "TelsizSes", code: 2)
+        }
+    }
     func mikrofon(ac: Bool, cevap: @escaping (Any?, String?) -> Void) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.mikrofon(ac: ac, cevap: cevap) }; return
+        }
         if !ac { durdur(); cevap(["ok": true], nil); return }
+        if kayitta && motor.isRunning { cevap(["ok": true], nil); return }
+        istek &+= 1
+        let benim = istek
         AVAudioSession.sharedInstance().requestRecordPermission { izin in
             DispatchQueue.main.async {
+                guard benim == self.istek else { cevap(["ok": false, "hata": "Konuşma iptal edildi"], nil); return }
                 guard izin else { cevap(["ok": false, "hata": "Mikrofon izni verilmedi; Ayarlar > SantiyeX > Mikrofon"], nil); return }
-                do { try self.baslat(); cevap(["ok": true], nil) } catch { cevap(["ok": false, "hata": "Mikrofon açılamadı"], nil) }
+                do { try self.baslat(); cevap(["ok": true], nil) }
+                catch { self.durdur(); cevap(["ok": false, "hata": "Mikrofon açılamadı; ses bağlantısını kontrol edip yeniden bas"], nil) }
             }
         }
     }
     private func baslat() throws {
-        try motorHazirla()
-        if kayitta { return }
-        // Motor yalnız çalıcıyla başlamışsa çalışırken takılan mikrofon dinleyicisi ses vermeyebilir: önce durdur, dinleyiciyi tak, yeniden başlat.
+        if kayitta && motor.isRunning { return }
+        if kayitta { durdur() }
+        try grafHazirla()
         motor.stop()
-        let giris = motor.inputNode, gBicim = giris.outputFormat(forBus: 0)
-        guard gBicim.sampleRate > 0, gBicim.channelCount > 0,
-              let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true) else {
-            motor.prepare(); try? motor.start(); calici.play()
+        let giris = motor.inputNode
+        let gBicim = giris.outputFormat(forBus: 0), donanim = giris.inputFormat(forBus: 0)
+        guard AVAudioSession.sharedInstance().isInputAvailable,
+              gBicim.sampleRate.isFinite, gBicim.sampleRate > 0, gBicim.channelCount > 0,
+              donanim.sampleRate.isFinite, donanim.sampleRate > 0, donanim.channelCount > 0,
+              gBicim.sampleRate == donanim.sampleRate,
+              let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true),
+              let d = AVAudioConverter(from: gBicim, to: hedef) else {
             throw NSError(domain: "TelsizSes", code: 1)
         }
-        donustur = AVAudioConverter(from: gBicim, to: hedef)
-        tampon.removeAll()
-        giris.installTap(onBus: 0, bufferSize: 2048, format: gBicim) { [weak self] buf, _ in self?.isle(buf, hedef) }
+        let benim = istek
+        // Her kayıt kendi tamponuna sahiptir. Ana iş parçacığı bu tamponu temizlemez.
+        var tampon = [UInt8]()
+        giris.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buf, _ in
+            guard buf.format.sampleRate == gBicim.sampleRate,
+                  buf.format.channelCount == gBicim.channelCount, buf.frameLength > 0 else { return }
+            let kap = AVAudioFrameCount(Double(buf.frameLength) * 8000 / buf.format.sampleRate) + 32
+            guard let cik = AVAudioPCMBuffer(pcmFormat: hedef, frameCapacity: kap) else { return }
+            var verildi = false
+            var hata: NSError?
+            let sonuc = d.convert(to: cik, error: &hata) { _, durum in
+                if verildi { durum.pointee = .noDataNow; return nil }
+                verildi = true; durum.pointee = .haveData; return buf
+            }
+            guard hata == nil, sonuc != .error, let ornek = cik.int16ChannelData?[0] else { return }
+            for i in 0..<Int(cik.frameLength) { tampon.append(TelsizSes.mulaw(ornek[i])) }
+            while tampon.count >= 800 {
+                let b64 = Data(tampon.prefix(800)).base64EncodedString()
+                tampon.removeFirst(800)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, self.kayitta, self.istek == benim else { return }
+                    self.web?.evaluateJavaScript("window.__telsizSes && window.__telsizSes('\(b64)')", completionHandler: nil)
+                }
+            }
+        }
         kayitta = true
-        do { motor.prepare(); try motor.start(); calici.play() }
-        catch { giris.removeTap(onBus: 0); kayitta = false; throw error }
-    }
-    private func isle(_ buf: AVAudioPCMBuffer, _ hedef: AVAudioFormat) {
-        guard let d = donustur else { return }
-        let kap = AVAudioFrameCount(Double(buf.frameLength) * 8000 / buf.format.sampleRate) + 32
-        guard let cik = AVAudioPCMBuffer(pcmFormat: hedef, frameCapacity: kap) else { return }
-        var verildi = false
-        _ = d.convert(to: cik, error: nil) { _, durum in
-            if verildi { durum.pointee = .noDataNow; return nil }
-            verildi = true; durum.pointee = .haveData; return buf
-        }
-        guard let ornek = cik.int16ChannelData?[0] else { return }
-        for i in 0..<Int(cik.frameLength) { tampon.append(TelsizSes.mulaw(ornek[i])) }
-        while tampon.count >= 800 {
-            let parca = Data(tampon.prefix(800)); tampon.removeFirst(800)
-            let b64 = parca.base64EncodedString()
-            DispatchQueue.main.async { [weak self] in self?.web?.evaluateJavaScript("window.__telsizSes && window.__telsizSes('\(b64)')", completionHandler: nil) }
-        }
+        do { try cikisDogrula(); motor.prepare(); try motor.start(); calici.play() }
+        catch { durdur(); throw error }
     }
     func durdur() {
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.durdur() }; return }
+        istek &+= 1 // bekleyen izin ve kuyruğa alınmış ses parçalarını iptal eder
         if kayitta { motor.inputNode.removeTap(onBus: 0); kayitta = false }
-        tampon.removeAll()
     }
     func cal(_ b64: String) {
-        guard let veri = Data(base64Encoded: b64) else { return }
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.cal(b64) }; return }
+        guard let veri = Data(base64Encoded: b64), !veri.isEmpty, veri.count <= 8000 else { return }
         do { try motorHazirla() } catch { return }
-        guard let buf = AVAudioPCMBuffer(pcmFormat: calBicim, frameCapacity: AVAudioFrameCount(veri.count)) else { return }
+        guard let buf = AVAudioPCMBuffer(pcmFormat: calBicim, frameCapacity: AVAudioFrameCount(veri.count)),
+              let ch = buf.floatChannelData?[0] else { return }
         buf.frameLength = AVAudioFrameCount(veri.count)
-        let ch = buf.floatChannelData![0]
         for (i, u) in veri.enumerated() { ch[i] = Float(TelsizSes.coz(u)) / 32768 }
         calici.scheduleBuffer(buf, completionHandler: nil)
         if !calici.isPlaying { calici.play() }
     }
     func ton(_ tur: String) {
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.ton(tur) }; return }
         do { try motorHazirla() } catch { return }
         let f: Double = ["bas": 880, "bitti": 520, "mesgul": 300, "acil": 1200, "anons": 660][tur] ?? 600
         let sure = tur == "acil" ? 0.9 : 0.12, n = Int(8000 * sure)
-        guard let buf = AVAudioPCMBuffer(pcmFormat: calBicim, frameCapacity: AVAudioFrameCount(n)) else { return }
+        guard let buf = AVAudioPCMBuffer(pcmFormat: calBicim, frameCapacity: AVAudioFrameCount(n)),
+              let ch = buf.floatChannelData?[0] else { return }
         buf.frameLength = AVAudioFrameCount(n)
-        for i in 0..<n { buf.floatChannelData![0][i] = Float(sin(2 * .pi * f * Double(i) / 8000) * 0.25) }
+        for i in 0..<n { ch[i] = Float(sin(2 * .pi * f * Double(i) / 8000) * 0.25) }
         calici.scheduleBuffer(buf, completionHandler: nil)
         if tur == "acil" { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
     }
     func hoparlorAyarla(_ ac: Bool) {
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.hoparlorAyarla(ac) }; return }
         hoparlor = ac
         try? AVAudioSession.sharedInstance().overrideOutputAudioPort(ac && !kulaklikVar() ? .speaker : .none)
     }
@@ -139,3 +176,4 @@ final class TelsizSes {
         return Int16(isaret != 0 ? -s : s)
     }
 }
+

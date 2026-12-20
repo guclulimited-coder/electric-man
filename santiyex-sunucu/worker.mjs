@@ -533,7 +533,11 @@ export default {
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
         const basla = Date.now(); // toplam süre hedefi 55 sn (asıl model 36 sn'ye, yedek model 54 sn'ye kadar): iPhone 60 sn'de bağlantıyı kesiyor (20 Aralık 2026). Her model çağrısı kalan süreyle sınırlanır.
         const gecen = () => Date.now() - basla;
-        const sureli = (soz, ms) => Promise.race([soz, new Promise((_, red) => setTimeout(() => red(new Error('SURE_DOLDU')), Math.max(3000, ms)))]);
+        const sureli = async (soz, ms) => {
+          let zaman;
+          try { return await Promise.race([soz, new Promise((_, red) => { zaman = setTimeout(() => red(new Error('SURE_DOLDU')), Math.max(3000, ms)); })]); }
+          finally { clearTimeout(zaman); }
+        };
         const A = await ayarlar(env), ip = req.headers.get('CF-Connecting-IP') || 'yok';
         const cihaz = /^[\w-]{8,64}$/.test(req.headers.get('X-Cihaz') || '') ? req.headers.get('X-Cihaz') : 'ip:' + ip;
         const kim = k ? 'h:' + k.id : 'c:' + cihaz;
@@ -654,12 +658,17 @@ ${baglam ? '\n[Kullanıcının eklediği proje özeti]\n' + baglam : ''}`;
               const k2 = topla(await sureli(calistir(env, A, {model: A.analiz_model, json: KS, maks: 500, sicaklik: 0, sistem: 'Sen titiz bir elektrik/inşaat denetçisisin. Verilen cevabı doğrulanmış bilgi kartları ve hesap sonucuyla karşılaştır. Kartlarla ya da hesapla çelişen, uydurma formül, yanlış terim (ör. vaviyeni topraklama yöntemi sanmak), tehlikeli öneri ya da yanlış sayı varsa uygun=false ve sorunları kısa yaz. Kartlarda olmayan ama doğru ve zararsız genel bilgi sorun değildir. Yalnız JSON.',
                 mesajlar: [{role: 'user', content: `[Kartlar]\n${bilgi || 'yok'}\n[Hesap]\n${hes ? JSON.stringify(hes) : 'yok'}\n[Soru]\n${soru.slice(0, 800)}\n[Cevap]\n${c.metin.slice(0, 3000)}`}]}), 9000));
               const d = jsonAyikla(k2.metin) || {};
-              if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length && gecen() > 26000) kayit.kontrol = 'süre yetmedi: ' + d.sorunlar.join(' | ').slice(0, 280);
-              else if (d.uygun === false && Array.isArray(d.sorunlar) && d.sorunlar.length){ const ilk = c; kayit.kontrol = 'düzeltildi: ' + d.sorunlar.join(' | ').slice(0, 300); c = await cevapAl('[Denetçi notu: önceki taslakta şu hatalar vardı, bunları düzelterek yeniden cevapla: ' + d.sorunlar.join('; ').slice(0, 600) + ']'); if (!c.metin) c = ilk; }
+              if (d.uygun === false){
+                c = {metin: '', model: 'yok'}; // reddedilmiş taslak hata yolunda da geri dönmez
+                if (gecen() > 26000) kayit.kontrol = 'süre yetmedi';
+                else { kayit.kontrol = 'düzeltme istendi'; const sorunlar = Array.isArray(d.sorunlar) ? d.sorunlar.join('; ').slice(0, 600) : 'Önceki taslak uygun bulunmadı; doğrulanmış bilgi ve hesapla yeniden kontrol et.';
+                  c = await cevapAl('[Denetçi notu: ' + sorunlar + ']'); }
+              }
               else kayit.kontrol = 'uygun';
             } catch(e){ kayit.kontrol = 'yapılamadı'; }
           }
           // sayaçlar ve kayıt
+          if (!c.metin) throw new Error('CEVAP_URETILEMEDI'); // başarısız yanıt soru hakkından düşmez
           const art = (donem, tur) => env.DB.prepare('INSERT INTO yz_sayac (kim, donem, tur, sayi) VALUES (?, ?, ?, 1) ON CONFLICT(kim, donem, tur) DO UPDATE SET sayi = sayi + 1').bind(kim, donem, tur);
           await env.DB.batch([art(gun, 'gun'), ...(String(c.model).startsWith('claude') ? [art(ay, 'gelismis')] : []),
             env.DB.prepare('INSERT INTO yz_kayit (zaman, kim, paket, model, konu, giris, cikis, maliyet, ms, kontrol, hata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(simdi(), kim, paket, c.model, kayit.konu, kayit.giris, kayit.cikis, Math.round(kayit.maliyet * 10000) / 10000, kayit.ms, kayit.kontrol, kayit.hata)]);
@@ -907,3 +916,4 @@ async function izleRapor(env, saat){
     cokmeler: await cok("SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, mesaj, yigin, ekran FROM izle_hata WHERE tur = 'cokme' AND zaman > ? ORDER BY zaman DESC LIMIT 15", bas),
     son_hatalar: await cok('SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, tur, mesaj, substr(yigin, 1, 600) yigin, ekran FROM izle_hata WHERE zaman > ? ORDER BY zaman DESC LIMIT 40', bas)};
 }
+

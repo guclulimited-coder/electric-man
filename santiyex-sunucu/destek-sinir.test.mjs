@@ -103,6 +103,7 @@ for ad, seed, adet, beklenen in [
         ozet[ad] = {'istek': adet, 'izin': len(gercek)}
 print(json.dumps(ozet))
 `;
-  const r = execFileSync('python3', ['-c', program], {input: JSON.stringify(veri), encoding: 'utf8', timeout: 30000});
+  const r = execFileSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', program], {input: JSON.stringify(veri), encoding: 'utf8', timeout: 30000});
   assert.deepEqual(JSON.parse(r), {yeni: {istek: 60, izin: 30}, son: {istek: 20, izin: 1}, suresiDolan: {istek: 60, izin: 30}});
 });
+

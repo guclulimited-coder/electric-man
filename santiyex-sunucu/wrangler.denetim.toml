@@ -1,0 +1,15 @@
+# Yalnız yerel sınama: gerçek hesap, canlı veritabanı veya AI bağlantısı yok.
+name = "santiyex-audit-local"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+workers_dev = false
+[[d1_databases]]
+binding = "DB"
+database_name = "santiyex-audit-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+[[durable_objects.bindings]]
+name = "KANAL"
+class_name = "Kanal"
+[[migrations]]
+tag = "telsiz-v1"
+new_sqlite_classes = ["Kanal"]
