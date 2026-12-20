@@ -176,14 +176,16 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   // parmak düğmeden kayarsa ya da ekran değişirse de konuşma biter
   document.addEventListener('pointerup', () => { if (basili) birak(); }, true);
   document.addEventListener('pointercancel', () => { if (basili) birak(); }, true);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible'){ if (basili) birak(); cepKapat(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible'){ if (basili) birak(); cepKapat(); }
+    // ekrana dönüşte kopmuş internet kanalı hemen yeniden bağlanır
+    else if (kanal && !kanal.yerel && (!ws || ws.readyState > 1)){ clearTimeout(yeniden); baglan(kanal); } });
   // Cep modu: ekran kilitlenmez, kararır ve dokunmaya kapanır; telefon cepteyken ses tuşuyla (Android) konuşulur.
   // Ekran kilidinde arka plan izni gerektirmediği için mağaza beyanı istemez; uygulama açık kalır, dinleme sürer.
   let cep = null;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   function cepKapat(){ if (!cep) return; if (basili) birak(); cep.remove(); cep = null; window.__telsizTus = null; try { window.EMNative.call({action: 'cepModu', ac: false}); } catch(e){} }
   function cepAc(){
-    if (cep) return; if (!kanal || !bagli) return toast('Önce bir kanala bağlan');
+    if (cep) return; if (!kanal || !(ws && ws.readyState === 1)) return toast('Önce bir kanala bağlan');
     cep = document.createElement('div'); cep.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;color:#555;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;touch-action:none;-webkit-user-select:none;user-select:none;font-size:14px';
     cep.innerHTML = `<div id="cepD" style="font-size:18px;font-weight:800;color:#777">📻 Cep modu</div><div>${ios ? 'Konuşmak için ekrana iki parmakla basılı tut.' : 'Konuşmak için ses tuşuna basılı tut.'}<br>Dinleme açık; ekran kilitlenmez.</div><button id="cepC" style="margin-top:30px;padding:14px 22px;border-radius:14px;border:1px solid #333;background:#111;color:#888;font-weight:700">Çıkmak için 2 saniye basılı tut</button>`;
     document.body.appendChild(cep);
@@ -287,7 +289,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
         ${hedef ? `<div style="text-align:center;margin-top:8px">Birebir: <b>${kacis(hedef.ad)}</b> <a href="#" id="tHI" style="color:#93c5fd">kaldır</a></div>` : ''}${anons ? '<div style="text-align:center;margin-top:6px;color:#fbbf24">📢 Anons modu açık</div>' : ''}
         <div style="display:flex;justify-content:center;margin:18px 0 8px"><button id="tB" ${kanal && bagli ? '' : 'disabled'} style="width:170px;height:170px;border-radius:50%;border:10px solid #334155;background:${basili ? '#dc2626' : baskasi ? '#64748b' : '#f59e0b'};color:#fff;font-weight:900;font-size:${basili ? 16 : 20}px;touch-action:none;-webkit-user-select:none;user-select:none">🎙<br>${basili ? 'KONUŞUYORSUN' : 'BAS KONUŞ'}</button></div>
         <div style="text-align:center;font-size:12px;opacity:.7">Basılı tut ve konuş; bırakınca gönderilir. En çok 60 saniye. Uygulama açıkken konuşma alınır.</div>
-        ${yerel && kanal ? '<button class="dugme ikincil" id="tCep" style="width:100%;margin-top:10px;background:#0f172a;color:#fff;border-color:#475569">📴 Cep modu: ekran kararsın, ' + (ios ? 'iki parmakla' : 'ses tuşuyla') + ' konuş</button>' : ''}
+        ${SES.yerel && kanal ? '<button class="dugme ikincil" id="tCep" style="width:100%;margin-top:10px;background:#0f172a;color:#fff;border-color:#475569">📴 Cep modu: ekran kararsın, ' + (ios ? 'iki parmakla' : 'ses tuşuyla') + ' konuş</button>' : ''}
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px">
           <button class="dugme ikincil" id="tG" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">🕘 Geçmiş</button><button class="dugme ikincil" id="tH" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">${hoparlor ? '🔊 Hoparlör' : '🎧 Kulaklık'}</button>
           <button class="dugme ikincil" id="tA" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">📢 Anons</button><button class="dugme" id="tE" style="padding:8px 4px;font-size:12px;background:var(--kotu)">🚨 Acil</button></div></div>
