@@ -133,6 +133,9 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   const kimlik = () => { let c = depo.al('cihazId', ''); if (!c){ c = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); depo.koy('cihazId', c); } return c; };
   const adim = () => depo.al('telsizAd', '') || ((depo.al('firma', {}) || {}).ad || '').split(' ')[0] || 'Usta';
   const vip = () => !!(depo.al('abone', false) || window.HU_TESTFLIGHT);
+  // Kanalda daha önce görülen kişiler bu telefonda saklanır; çevrimdışı olsalar da listede görünür (en çok 60 kişi).
+  const tanidiklar = () => { try { const l = depo.al('telsizTanidik:' + (kanal || ''), []); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const tanidikEkle = () => { if (!kanal || !Array.isArray(uyeler)) return; const m = new Map(tanidiklar().map(t => [t.kim, t])); for (const u of uyeler) if (u && u.kim && u.kim !== ben) m.set(u.kim, {kim: u.kim, ad: String(u.ad || '').slice(0, 40)}); try { depo.koy('telsizTanidik:' + kanal, [...m.values()].slice(-60)); } catch {} };
   const kodUret = () => 'SX-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
   function onay(sonra){
@@ -161,7 +164,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
       if (!o || typeof o !== 'object') return;
       if (o.t === 'hos'){ meta = o.meta || {}; ben = o.ben; if (meta.sifreli && (!anahtar || meta.dogrulayici !== anahtar.dg)){ toast(anahtar ? 'Kanal şifresi yanlış' : 'Bu kanal şifreli; şifreyi gir'); kanalAyar(k, true); kapat(); return; } ciz(); }
       else if (o.t === 'meta'){ meta = o.meta; if (meta.sifreli && (!anahtar || meta.dogrulayici !== anahtar.dg)){ toast(anahtar ? 'Kanal şifresi yanlış' : 'Bu kanal şifreli; şifreyi gir'); kapat(); return; } ciz(); }
-      else if (o.t === 'uyeler'){ uyeler = o.liste; ciz(); }
+      else if (o.t === 'uyeler'){ uyeler = o.liste; tanidikEkle(); ciz(); }
       else if (o.t === 'basladi'){ konusan = o; SES.ton(o.anons ? 'anons' : 'bas'); ciz(); }
       else if (o.t === 'bitti'){ konusan = null; SES.ton('bitti'); ciz(); }
       else if (o.t === 'izin'){ if (izinCoz){ izinCoz(!!o.ok); izinCoz = null; } if (!o.ok){ SES.ton('mesgul'); toast(`${o.konusan} konuşuyor; bekle`); if (basili){ basili = false; durdurma = SES.durdur(); } ciz(); } }
@@ -326,7 +329,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px">
           <button class="dugme ikincil" id="tG" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">🕘 Geçmiş</button><button class="dugme ikincil" id="tH" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">${hoparlor ? '🔊 Hoparlör' : '🎧 Kulaklık'}</button>
           <button class="dugme ikincil" id="tA" style="background:#334155;color:#fff;border-color:#475569;padding:8px 4px;font-size:12px">📢 Anons</button><button class="dugme" id="tE" style="padding:8px 4px;font-size:12px;background:var(--kotu)">🚨 Acil</button></div></div>
-      ${kanal ? `<div class="kart"><h3 style="margin:0 0 6px">Bağlı olanlar</h3><p class="not" style="margin:0 0 6px">Birine dokun: yalnız ona konuş (birebir).</p>${uyeler.map(u => `<button class="secim" data-u="${kacis(u.kim)}" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px">${u.kim === ben ? '🙂 ' : '👷 '}${kacis(u.ad)}${u.kim === ben ? ' (sen)' : ''}${meta.sahip === u.kim ? ' · kanal sahibi' : ''}</button>`).join('')}</div>` : ''}`;
+      ${kanal ? `<div class="kart"><h3 style="margin:0 0 6px">Bağlı olanlar</h3><p class="not" style="margin:0 0 6px">Birine dokun: yalnız ona konuş (birebir).</p>${uyeler.map(u => `<button class="secim" data-u="${kacis(u.kim)}" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px">${u.kim === ben ? '🙂 ' : '👷 '}${kacis(u.ad)}${u.kim === ben ? ' (sen)' : ''}${meta.sahip === u.kim ? ' · kanal sahibi' : ''}</button>`).join('')}${tanidiklar().filter(t => !uyeler.some(u => u.kim === t.kim)).map(t => `<div class="secim" style="width:100%;text-align:left;padding:8px 10px;margin-bottom:4px;opacity:.55">👷 ${kacis(t.ad)} · çevrimdışı</div>`).join('')}</div>` : ''}`;
     const B = ekran.querySelector('#tB');
     if (B){ const bas = e => { e.preventDefault(); if (!basili) basla(); }, birakE = e => { e.preventDefault(); birak(); };
       B.addEventListener('pointerdown', bas); B.addEventListener('pointerup', birakE); B.addEventListener('pointercancel', birakE); B.addEventListener('pointerleave', e => { if (basili) birakE(e); }); B.oncontextmenu = e => e.preventDefault(); }

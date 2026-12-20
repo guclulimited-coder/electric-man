@@ -21,7 +21,7 @@ final class TelsizSes {
         let s = AVAudioSession.sharedInstance()
         try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker])
         try s.setActive(true)
-        try s.overrideOutputAudioPort(hoparlor && !kulaklikVar() ? .speaker : .none)
+        try? s.overrideOutputAudioPort(hoparlor && !kulaklikVar() ? .speaker : .none) // çıkış yönlendirmesi başarısız olsa da mikrofon açılır
     }
     private func kulaklikVar() -> Bool {
         AVAudioSession.sharedInstance().currentRoute.outputs.contains { [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .headphones].contains($0.portType) }
@@ -80,7 +80,12 @@ final class TelsizSes {
                 guard benim == self.istek else { cevap(["ok": false, "hata": "Konuşma iptal edildi"], nil); return }
                 guard izin else { cevap(["ok": false, "hata": "Mikrofon izni verilmedi; Ayarlar > SantiyeX > Mikrofon"], nil); return }
                 do { try self.baslat(); cevap(["ok": true], nil) }
-                catch { self.durdur(); cevap(["ok": false, "hata": "Mikrofon açılamadı; ses bağlantısını kontrol edip yeniden bas"], nil) }
+                catch {
+                    // Bir kez daha dene: ses oturumu başka bir uygulamadan yeni devralınmış olabilir.
+                    self.durdur(); self.motor.stop()
+                    do { try self.baslat(); cevap(["ok": true], nil) }
+                    catch let e as NSError { self.durdur(); cevap(["ok": false, "hata": "Mikrofon açılamadı (kod " + String(e.code) + "); telefon görüşmesi ya da başka bir ses uygulaması açıksa kapatıp yeniden bas"], nil) }
+                }
             }
         }
     }
@@ -90,21 +95,26 @@ final class TelsizSes {
         try grafHazirla()
         motor.stop()
         let giris = motor.inputNode
-        let gBicim = giris.outputFormat(forBus: 0), donanim = giris.inputFormat(forBus: 0)
-        guard AVAudioSession.sharedInstance().isInputAvailable,
-              gBicim.sampleRate.isFinite, gBicim.sampleRate > 0, gBicim.channelCount > 0,
-              donanim.sampleRate.isFinite, donanim.sampleRate > 0, donanim.channelCount > 0,
-              gBicim.sampleRate == donanim.sampleRate,
-              let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true),
-              let d = AVAudioConverter(from: gBicim, to: hedef) else {
+        // Donanımın o anki biçimi esas alınır. Oturum yeni etkinleştiyse biçim bir an için boş gelebilir: bir kez yeniden etkinleştirip bakılır.
+        var donanim = giris.inputFormat(forBus: 0)
+        if !(donanim.sampleRate > 0 && donanim.channelCount > 0) {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try oturum(); motor.reset(); donanim = giris.inputFormat(forBus: 0)
+        }
+        guard AVAudioSession.sharedInstance().isInputAvailable else { throw NSError(domain: "TelsizSes", code: 3) }
+        guard donanim.sampleRate.isFinite, donanim.sampleRate > 0, donanim.channelCount > 0,
+              let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true) else {
             throw NSError(domain: "TelsizSes", code: 1)
         }
         let benim = istek
-        // Her kayıt kendi tamponuna sahiptir. Ana iş parçacığı bu tamponu temizlemez.
+        // Her kayıt kendi tamponuna ve dönüştürücüsüne sahiptir; dönüştürücü gelen sesin gerçek biçimine göre kurulur
+        // (motorun bildirdiği biçim ile donanımın verdiği biçim ayrışabildiği için önceden karşılaştırma yapılmaz).
         var tampon = [UInt8]()
+        var d: AVAudioConverter? = nil
         giris.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buf, _ in
-            guard buf.format.sampleRate == gBicim.sampleRate,
-                  buf.format.channelCount == gBicim.channelCount, buf.frameLength > 0 else { return }
+            guard buf.frameLength > 0, buf.format.sampleRate > 0, buf.format.channelCount > 0 else { return }
+            if d == nil || d?.inputFormat != buf.format { d = AVAudioConverter(from: buf.format, to: hedef) }
+            guard let d = d else { return }
             let kap = AVAudioFrameCount(Double(buf.frameLength) * 8000 / buf.format.sampleRate) + 32
             guard let cik = AVAudioPCMBuffer(pcmFormat: hedef, frameCapacity: kap) else { return }
             var verildi = false
