@@ -27,8 +27,22 @@ final class TelsizSes {
     private func kulaklikVar() -> Bool {
         AVAudioSession.sharedInstance().currentRoute.outputs.contains { [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .headphones].contains($0.portType) }
     }
+    private var dinleniyor = false
+    // Arama, başka uygulamanın sesi ya da kulaklık değişimi motoru durdurur: dinleyici sökülür, sonraki kullanımda motor yeniden başlar (20 Aralık 2026).
+    private func kesintiDinle() {
+        if dinleniyor { return }
+        dinleniyor = true
+        let m = NotificationCenter.default
+        let sifirla: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.async { self?.durdur() } }
+        m.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil, using: sifirla)
+        m.addObserver(forName: .AVAudioEngineConfigurationChange, object: motor, queue: nil, using: sifirla)
+    }
     private func motorHazirla() throws {
-        if hazir { return }
+        kesintiDinle()
+        if hazir {
+            if motor.isRunning { return }
+            try oturum(); motor.prepare(); try motor.start(); calici.play(); return
+        }
         try oturum()
         motor.attach(calici)
         motor.connect(calici, to: motor.mainMixerNode, format: calBicim)
@@ -50,12 +64,20 @@ final class TelsizSes {
     private func baslat() throws {
         try motorHazirla()
         if kayitta { return }
+        // Motor yalnız çalıcıyla başlamışsa çalışırken takılan mikrofon dinleyicisi ses vermeyebilir: önce durdur, dinleyiciyi tak, yeniden başlat.
+        motor.stop()
         let giris = motor.inputNode, gBicim = giris.outputFormat(forBus: 0)
-        guard let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true) else { return }
+        guard gBicim.sampleRate > 0, gBicim.channelCount > 0,
+              let hedef = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 8000, channels: 1, interleaved: true) else {
+            motor.prepare(); try? motor.start(); calici.play()
+            throw NSError(domain: "TelsizSes", code: 1)
+        }
         donustur = AVAudioConverter(from: gBicim, to: hedef)
         tampon.removeAll()
         giris.installTap(onBus: 0, bufferSize: 2048, format: gBicim) { [weak self] buf, _ in self?.isle(buf, hedef) }
         kayitta = true
+        do { motor.prepare(); try motor.start(); calici.play() }
+        catch { giris.removeTap(onBus: 0); kayitta = false; throw error }
     }
     private func isle(_ buf: AVAudioPCMBuffer, _ hedef: AVAudioFormat) {
         guard let d = donustur else { return }
