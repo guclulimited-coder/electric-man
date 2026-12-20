@@ -29,12 +29,11 @@ final class Durum: ObservableObject {
 struct Kok: View {
     @StateObject private var d = Durum()
     @Environment(\.scenePhase) private var evre
-    @State private var ayar = false
     private let zemin = Color(red: 10 / 255, green: 17 / 255, blue: 28 / 255)
     var body: some View {
         ZStack {
             zemin.ignoresSafeArea()
-            Sayfa(d: d).ignoresSafeArea(.container, edges: .bottom).opacity(d.hata == nil ? 1 : 0)
+            Sayfa(d: d).ignoresSafeArea().opacity(d.hata == nil ? 1 : 0)
             if d.yukleniyor && d.hata == nil { ProgressView().tint(.mint) }
             if let h = d.hata {
                 VStack(spacing: 14) {
@@ -53,15 +52,6 @@ struct Kok: View {
                 }
             }
         }
-        .overlay(alignment: .top) {
-            if !d.kilitli { Button { ayar = true } label: { Image(systemName: "lock.circle").font(.title3).padding(10) }.tint(.mint).opacity(0.7) }
-        }
-        .confirmationDialog("Uygulama kilidi", isPresented: $ayar, titleVisibility: .visible) {
-            Button(d.kilitAcik ? "Açılışta kilidi kapat" : "Açılışta Face ID / parola iste") { d.kilitAcik.toggle() }
-            Button("Şimdi kilitle") { d.kilitli = true }
-            Button("Sayfayı yenile") { d.hata = nil; d.yenile?() }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { Text("Kilit yalnız bu telefondaki ekranı korur; hesap doğrulaması değildir.") }
         .onAppear { if d.kilitli { d.ac() } }
         .onChange(of: evre) { e in if e == .background && d.kilitAcik { d.kilitli = true } else if e == .active && d.kilitli { d.ac() } }
     }
@@ -72,10 +62,32 @@ struct Sayfa: UIViewRepresentable {
     func makeCoordinator() -> Yonetici { Yonetici(d) }
     func makeUIView(context: Context) -> WKWebView {
         let a = WKWebViewConfiguration(); a.websiteDataStore = .default(); a.allowsInlineMediaPlayback = true
+        a.userContentController.add(context.coordinator, name: "kilit")
+        let betik = """
+        (function(){
+          var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+          document.documentElement.classList.add('uygulama');
+          function satir(){
+            var s=document.getElementById('settings'); if(!s||document.getElementById('uygKilit')) return;
+            var p=document.createElement('div'); p.className='panel p20'; p.id='uygKilit';
+            var h=document.createElement('h3'); h.textContent='Uygulama kilidi';
+            var y=document.createElement('p'); y.textContent='Açıkken uygulama her açılışta Face ID ya da telefon parolası ister. Yalnız bu telefondaki ekranı korur.';
+            var b=document.createElement('button'); b.className='primary';
+            function yaz(){ b.textContent=window.__kilitAcik?'Kilidi kapat':'Kilidi aç'; }
+            b.onclick=function(){ window.__kilitAcik=!window.__kilitAcik; yaz(); window.webkit.messageHandlers.kilit.postMessage(window.__kilitAcik?'ac':'kapat'); };
+            var k=document.createElement('button'); k.textContent='Şimdi kilitle'; k.style.marginLeft='8px'; k.onclick=function(){ window.webkit.messageHandlers.kilit.postMessage('simdi'); };
+            yaz(); p.appendChild(h); p.appendChild(y); p.appendChild(b); p.appendChild(k); s.insertBefore(p, s.children[1]||null);
+          }
+          document.addEventListener('DOMContentLoaded', satir); setTimeout(satir, 1500);
+        })();
+        """
+        a.userContentController.addUserScript(WKUserScript(source: "window.__kilitAcik=" + (d.kilitAcik ? "true" : "false") + ";", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        a.userContentController.addUserScript(WKUserScript(source: betik, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: a)
         w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator
         w.isOpaque = false; w.backgroundColor = UIColor(red: 10 / 255, green: 17 / 255, blue: 28 / 255, alpha: 1); w.scrollView.backgroundColor = w.backgroundColor
-        w.allowsBackForwardNavigationGestures = true; w.scrollView.contentInsetAdjustmentBehavior = .always
+        w.allowsBackForwardNavigationGestures = false; w.scrollView.contentInsetAdjustmentBehavior = .never
+        w.scrollView.alwaysBounceHorizontal = false; w.scrollView.showsHorizontalScrollIndicator = false; w.scrollView.bouncesZoom = false; w.scrollView.minimumZoomScale = 1; w.scrollView.maximumZoomScale = 1
         let y = UIRefreshControl(); y.tintColor = .systemMint; y.addTarget(context.coordinator, action: #selector(Yonetici.cek(_:)), for: .valueChanged); w.scrollView.refreshControl = y
         context.coordinator.w = w; d.yenile = { [weak w] in guard let w else { return }; if w.url == nil { w.load(URLRequest(url: ADRES)) } else { w.reload() } }
         w.load(URLRequest(url: ADRES, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
@@ -83,7 +95,11 @@ struct Sayfa: UIViewRepresentable {
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
 
-    final class Yonetici: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Yonetici: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+            guard m.name == "kilit", let k = m.body as? String else { return }
+            if k == "ac" { d.kilitAcik = true } else if k == "kapat" { d.kilitAcik = false } else if k == "simdi" { d.kilitli = true }
+        }
         let d: Durum; weak var w: WKWebView?
         init(_ d: Durum) { self.d = d }
         @objc func cek(_ y: UIRefreshControl) { d.hata = nil; if w?.url == nil { w?.load(URLRequest(url: ADRES)) } else { w?.reload() }; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { y.endRefreshing() } }
