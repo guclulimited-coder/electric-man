@@ -1,0 +1,41 @@
+name: SantiyeX isolated audit
+on:
+  push:
+    branches: [codex/santiyex-denetim]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: node --test hizirusta-app/tests/*.test.mjs santiyex-sunucu/*.test.mjs
+  navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [chromium, webkit]
+        kip: [tarayici, uygulama]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: cd hizirusta-app && npm install --ignore-scripts --no-save playwright@1.58.2 && npx playwright install --with-deps ${{ matrix.motor }}
+      - run: cd hizirusta-app && node sinama/gez.mjs ${{ matrix.motor }} ${{ matrix.kip }}
+      - run: cd hizirusta-app && node sinama/denetim.mjs ${{ matrix.motor }}
+        if: always()
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Typecheck audio against iPhone simulator SDK (no signing or upload)
+        run: xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios16.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" hizirusta-app/ios/HizirUsta/TelsizSes.swift

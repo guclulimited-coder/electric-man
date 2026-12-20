@@ -372,7 +372,7 @@ function kalemCiz(){
   $('#kalemler').querySelectorAll('.kalem').forEach(r => {
     const i = +r.dataset.i;
     r.querySelectorAll('input,select').forEach(inp => inp.oninput = () => { const k = taslak.kalemler[i]; k[inp.dataset.k] = inp.value; if (inp.dataset.k === 'ad'){ const m = MALZEME.find(m => m[0] === inp.value); if (m){ k.birim = m[1]; r.querySelector('select').value = m[1]; } } toplamCiz(); otoKaydet(); });
-    r.querySelector('button').onclick = () => { taslak.kalemler.splice(i, 1); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); };
+    r.querySelector('button').onclick = () => { taslak.kalemler.splice(i, 1); if (!taslak.kalemler.length) taslak.kalemler.push({ad: '', miktar: 1, birim: 'adet', fiyat: ''}); kalemCiz(); otoKaydet(); };
   });
   toplamCiz();
 }
@@ -895,3 +895,4 @@ function denemeHatirlat(){
 </script>
 </body>
 </html>
+

@@ -22,6 +22,7 @@ final class TelsizSes {
     private AudioTrack calici;
     private Thread is;
     private volatile boolean kayitta = false;
+    private volatile long nesil = 0;
     private boolean hoparlor = true;
 
     TelsizSes(Context ctx, WebView web) { this.ctx = ctx; this.web = web; }
@@ -49,34 +50,37 @@ final class TelsizSes {
     }
 
     @SuppressWarnings("MissingPermission")
-    boolean baslat() {
+    synchronized boolean baslat() {
         if (kayitta) return true;
         int min = AudioRecord.getMinBufferSize(ORAN, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         try {
             kayit = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, ORAN, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
-            if (kayit.getState() != AudioRecord.STATE_INITIALIZED) return false;
+            if (kayit.getState() != AudioRecord.STATE_INITIALIZED) { kayit.release(); kayit = null; return false; }
             sesModu();
             kayit.startRecording();
-        } catch (Exception e) { return false; }
+        } catch (Exception e) { if (kayit != null) { try { kayit.release(); } catch (Exception ignored) {} kayit = null; } return false; }
         kayitta = true;
+        final long benim = ++nesil;
         final AudioRecord k = kayit; // durdur() alanı boşaltsa da bu iş parçası kendi kopyasıyla güvenle biter
         is = new Thread(() -> {
             short[] b = new short[800];
-            while (kayitta) {
+            while (kayitta && benim == nesil) {
                 int n = 0;
-                while (n < 800 && kayitta) { int r; try { r = k.read(b, n, 800 - n); } catch (Exception e) { r = -1; } if (r <= 0) break; n += r; }
-                if (n < 800) continue;
+                while (n < 800 && kayitta && benim == nesil) { int r; try { r = k.read(b, n, 800 - n); } catch (Exception e) { r = -1; } if (r <= 0) break; n += r; }
+                if (n < 800) break;
                 byte[] u = new byte[800];
                 for (int i = 0; i < 800; i++) u[i] = mulaw(b[i]);
                 final String b64 = Base64.encodeToString(u, Base64.NO_WRAP);
-                web.post(() -> web.evaluateJavascript("window.__telsizSes&&window.__telsizSes('" + b64 + "')", null));
+                web.post(() -> { if (kayitta && benim == nesil) web.evaluateJavascript("window.__telsizSes&&window.__telsizSes('" + b64 + "')", null); });
             }
+            synchronized (TelsizSes.this) { if (benim == nesil) durdur(); }
         });
         is.start();
         return true;
     }
-    void durdur() {
+    synchronized void durdur() {
         kayitta = false;
+        ++nesil;
         final AudioRecord k = kayit; final Thread t = is; kayit = null; is = null;
         if (k == null) return;
         new Thread(() -> { try { if (t != null) t.join(500); } catch (Exception ignored) {} try { k.stop(); } catch (Exception ignored) {} try { k.release(); } catch (Exception ignored) {} }).start();
@@ -111,3 +115,4 @@ final class TelsizSes {
         return (short) (isaret != 0 ? -s : s);
     }
 }
+

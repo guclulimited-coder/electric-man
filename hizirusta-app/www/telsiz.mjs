@@ -21,44 +21,70 @@ async function sifrele(k, veri){ const iv = crypto.getRandomValues(new Uint8Arra
 async function coz(k, veri){ return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: veri.slice(0, 12)}, k, veri.slice(12))); }
 
 /* ---------- ses katmanı: uygulamada yerel, tarayıcıda Web Audio ---------- */
-function sesKatmani(toast){
+export function sesKatmani(toast){
   const yerel = !!(window.EMNative && window.EMNative.call);
-  let ctx = null, kaynak = null, isleyici = null, akis = null, calZaman = 0, alici = null;
-  const calCtx = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
-  window.__telsizSes = b64 => { if (!alici) return; const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); alici(u); };
+  let ctx = null, kaynak = null, isleyici = null, akis = null, calZaman = 0, alici = null, nesil = 0;
+  const hata = () => toast('Ses bağlantısı kullanılamıyor; tekrar dene');
+  const yerelCagir = o => Promise.resolve().then(() => window.EMNative.call(o));
+  const calCtx = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume().catch(hata); return ctx; };
+  const ilet = (cb, u) => { try { Promise.resolve(cb(u)).catch(hata); } catch(e){ hata(); } };
+  const temizle = () => {
+    if (isleyici) { isleyici.onaudioprocess = null; try { isleyici.disconnect(); } catch(e){} }
+    try { kaynak && kaynak.disconnect(); } catch(e){}
+    if (akis) akis.getTracks().forEach(t => t.stop());
+    isleyici = kaynak = akis = null;
+  };
+  window.__telsizSes = b64 => {
+    if (!alici) return;
+    try { const s = atob(b64), u = Uint8Array.from(s, c => c.charCodeAt(0)); ilet(alici, u); } catch(e){ hata(); }
+  };
   return {
     yerel,
-    async baslat(cb){ // cb(Uint8Array μ-law, 100 ms parçalar)
-      alici = cb;
-      if (yerel){ const r = await window.EMNative.call({action: 'telsizMikrofon', ac: true}); if (r && r.ok === false) throw new Error(r.hata || 'Mikrofon izni verilmedi'); return; }
-      const c = calCtx(); akis = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
-      kaynak = c.createMediaStreamSource(akis); isleyici = c.createScriptProcessor(4096, 1, 1);
-      const adim = c.sampleRate / ORAN; let tampon = [], konum = 0;
-      isleyici.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0);
-        for (; konum < d.length; konum += adim){ const v = Math.max(-1, Math.min(1, d[Math.floor(konum)])); tampon.push(mulawKodla(Math.round(v * 32767))); }
-        konum -= d.length;
-        while (tampon.length >= 800){ cb(new Uint8Array(tampon.splice(0, 800))); } };
-      kaynak.connect(isleyici); isleyici.connect(c.destination);
+    async baslat(cb){
+      const benim = ++nesil; alici = cb;
+      try {
+        if (yerel){
+          const r = await yerelCagir({action: 'telsizMikrofon', ac: true});
+          if (!r || r.ok !== true) throw new Error(r?.hata || 'Mikrofon açılamadı');
+          return;
+        }
+        const c = calCtx();
+        const yeniAkis = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+        if (benim !== nesil){ yeniAkis.getTracks().forEach(t => t.stop()); return; }
+        temizle(); akis = yeniAkis;
+        kaynak = c.createMediaStreamSource(akis); isleyici = c.createScriptProcessor(4096, 1, 1);
+        const adim = c.sampleRate / ORAN; let tampon = [], konum = 0;
+        isleyici.onaudioprocess = e => {
+          if (benim !== nesil) return;
+          const d = e.inputBuffer.getChannelData(0);
+          for (; konum < d.length; konum += adim){ const v = Math.max(-1, Math.min(1, d[Math.floor(konum)])); tampon.push(mulawKodla(Math.round(v * 32767))); }
+          konum -= d.length;
+          while (tampon.length >= 800) ilet(cb, new Uint8Array(tampon.splice(0, 800)));
+        };
+        kaynak.connect(isleyici); isleyici.connect(c.destination);
+      } catch(e){ if (benim === nesil){ alici = null; temizle(); } throw e; }
     },
     async durdur(){
-      alici = null;
-      if (yerel){ try { await window.EMNative.call({action: 'telsizMikrofon', ac: false}); } catch(e){} return; }
-      try { isleyici && isleyici.disconnect(); kaynak && kaynak.disconnect(); akis && akis.getTracks().forEach(t => t.stop()); } catch(e){}
-      isleyici = kaynak = akis = null;
+      ++nesil; alici = null;
+      if (yerel){ try { await yerelCagir({action: 'telsizMikrofon', ac: false}); } catch(e){} return; }
+      temizle();
     },
-    cal(u){ // μ-law parçayı çal
-      if (yerel){ let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); window.EMNative.call({action: 'telsizCal', veri: btoa(s)}); return; }
-      const c = calCtx(), b = c.createBuffer(1, u.length, ORAN), d = b.getChannelData(0);
-      for (let i = 0; i < u.length; i++) d[i] = mulawCoz(u[i]) / 32768;
-      if (calZaman - c.currentTime > 1.2) calZaman = c.currentTime + 0.05; // gecikmiş ses birikmesin: 1,2 sn'den fazla birikirse baştan al
-      const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); const t = Math.max(c.currentTime + 0.05, calZaman); s.start(t); calZaman = t + b.duration;
+    cal(u){
+      if (!u.length) return;
+      if (yerel){ let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); yerelCagir({action: 'telsizCal', veri: btoa(s)}).catch(hata); return; }
+      try {
+        const c = calCtx(), b = c.createBuffer(1, u.length, ORAN), d = b.getChannelData(0);
+        for (let i = 0; i < u.length; i++) d[i] = mulawCoz(u[i]) / 32768;
+        if (calZaman - c.currentTime > 1.2) calZaman = c.currentTime + 0.05;
+        const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); const t = Math.max(c.currentTime + 0.05, calZaman); s.start(t); calZaman = t + b.duration;
+      } catch(e){ hata(); }
     },
-    ton(tur){ // kısa uyarı sesleri: bas, bitti, mesgul, acil, anons
-      if (yerel){ window.EMNative.call({action: 'telsizTon', tur}); return; }
+    ton(tur){
+      if (yerel){ yerelCagir({action: 'telsizTon', tur}).catch(hata); return; }
       try { const c = calCtx(), o = c.createOscillator(), g = c.createGain(); const f = {bas: 880, bitti: 520, mesgul: 300, acil: 1200, anons: 660}[tur] || 600;
         o.frequency.value = f; g.gain.value = 0.15; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + (tur === 'acil' ? 0.9 : 0.12)); } catch(e){}
     },
-    hoparlor(ac){ if (yerel) window.EMNative.call({action: 'telsizHoparlor', ac}); }
+    hoparlor(ac){ if (yerel) yerelCagir({action: 'telsizHoparlor', ac}).catch(hata); }
   };
 }
 
@@ -131,7 +157,8 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     ws.onclose = () => { clearInterval(pingZ); if (kanal === k){ ciz(); if (k.yerel){ toast('Yerel ağ bağlantısı koptu'); kanal = null; ws = null; ciz(); return; } yeniden = setTimeout(() => kanal === k && baglan(k), 3000); } };
     ws.onmessage = async e => {
       if (typeof e.data !== 'string'){ let u = new Uint8Array(e.data); if (anahtar){ try { u = await coz(anahtar.k, u); } catch(er){ return; } } SES.cal(u); return; }
-      const o = JSON.parse(e.data);
+      let o; try { o = JSON.parse(e.data); } catch(er){ return; }
+      if (!o || typeof o !== 'object') return;
       if (o.t === 'hos'){ meta = o.meta || {}; ben = o.ben; if (meta.sifreli && (!anahtar || meta.dogrulayici !== anahtar.dg)){ toast(anahtar ? 'Kanal şifresi yanlış' : 'Bu kanal şifreli; şifreyi gir'); kanalAyar(k, true); kapat(); return; } ciz(); }
       else if (o.t === 'meta'){ meta = o.meta; if (meta.sifreli && (!anahtar || meta.dogrulayici !== anahtar.dg)){ toast(anahtar ? 'Kanal şifresi yanlış' : 'Bu kanal şifreli; şifreyi gir'); kapat(); return; } ciz(); }
       else if (o.t === 'uyeler'){ uyeler = o.liste; ciz(); }
@@ -153,11 +180,13 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   // Konuşma: önce kanal izni beklenir, mikrofon izin gelince açılır. Her basış ayrı oturumdur; eski kaydın
   // geç gelen parçaları ya da geç biten kapatma işlemi yeni konuşmaya karışmaz.
   async function basla(){
+    if (basili) return;
     if (!ws || ws.readyState !== 1){ toast(mod === 'yerel' ? 'Yerel ağ bağlantısı yok' : 'Bağlantı yok; internetini kontrol et'); return; }
     if (konusan && konusan.kim !== ben){ SES.ton('mesgul'); toast(`${konusan.ad} konuşuyor; bekle`); return; }
     const benim = ++oturum; basili = true; tusGoster(); SES.ton('bas');
     const izin = new Promise(ok => { izinCoz = ok; setTimeout(() => ok(null), 2500); });
-    ws.send(JSON.stringify({t: 'bas', hedef: hedef ? hedef.kim : null, anons}));
+    try { ws.send(JSON.stringify({t: 'bas', hedef: hedef ? hedef.kim : null, anons})); }
+    catch(e){ birak(); toast('Bağlantı koptu; tekrar bağlan'); return; }
     const r = await izin; if (izinCoz) izinCoz = null;
     if (benim !== oturum || !basili){ if (r) try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} return; } // bu arada bırakıldı
     if (r === null){ basili = false; toast('Bağlantı yavaş; tekrar bas'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} ciz(); return; }
@@ -166,11 +195,14 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
     if (benim !== oturum || !basili){ try { ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} return; }
     try { await SES.baslat(async u => { if (benim !== oturum || !basili || !ws || ws.readyState !== 1) return; ws.send(anahtar ? await sifrele(anahtar.k, u) : u); }); }
     catch(e){ if (benim === oturum){ basili = false; toast(e.message || 'Mikrofon açılamadı'); try { ws.send(JSON.stringify({t: 'bitti'})); } catch(er){} ciz(); } return; }
-    if (benim !== oturum || !basili){ durdurma = SES.durdur(); return; } // mikrofon açılırken bırakıldıysa hemen kapat
+    if (benim !== oturum || !basili) return; // bırakma ses katmanındaki bekleyen açılışı zaten iptal etti
     setTimeout(() => { if (basili && benim === oturum) birak(); }, 60000);
   }
   function birak(){ if (!basili) return; basili = false; oturum++; if (izinCoz){ izinCoz(false); izinCoz = null; } durdurma = SES.durdur(); SES.ton('bitti'); try { ws && ws.send(JSON.stringify({t: 'bitti'})); } catch(e){} tusGoster(); }
   // bas-konuş düğmesi konuşma sırasında yeniden çizilmez (parmağı bırakma olayı kaybolmasın); yalnız görünümü değişir
+  window.__telsizKesildi = () => { birak(); toast('Ses bağlantısı değişti; konuşmak için yeniden bas'); };
+  // Menüye geçişte de kayıt kesilir; dinleme bağlantısı korunur.
+  document.addEventListener('click', e => { if (e.target.closest?.('#altMenu button, .geri')) birak(); }, true);
   function tusGoster(){ const B = ekran.querySelector('#tB'); if (!B) return ciz(); const baskasi = konusan && konusan.kim !== ben;
     B.style.background = basili ? '#dc2626' : baskasi ? '#64748b' : '#f59e0b'; B.style.fontSize = (basili ? 16 : 20) + 'px'; B.innerHTML = '🎙<br>' + (basili ? 'KONUŞUYORSUN' : 'BAS KONUŞ'); }
   // parmak düğmeden kayarsa ya da ekran değişirse de konuşma biter
@@ -274,6 +306,7 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   /* ---------- ekran ---------- */
   function ciz(){
     if (!ekran.querySelector('#telsiz')) return;
+    if (basili && ekran.querySelector('#tB')){ tusGoster(); return; }
     const bagli = ws && ws.readyState === 1, baskasi = konusan && konusan.kim !== ben;
     ekran.querySelector('#telsiz').innerHTML = `
       <div class="kart" style="background:#1f2937;color:#fff;border-color:#1f2937">
@@ -325,3 +358,4 @@ export function kur({ekran, toast, kacis, depo, perde, Paket, geri, wp, cagir}){
   }
   return {ac, kapat, katil};
 }
+

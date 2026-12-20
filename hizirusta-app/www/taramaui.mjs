@@ -310,7 +310,9 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   async function ciz(){
     if (!ekran.querySelector('#trmKok')) return;
     if (arayaYer !== null && M.sira.length){ /* araya eklenen sayfa sona düştüyse yerine al */ const son = M.sira[M.sira.length - 1], s = S.get(son); if (s && Date.now() - (s.zaman || 0) < 60000 && arayaYer < M.sira.length - 1){ M.sira.pop(); M.sira.splice(arayaYer, 0, son); metaYaz(); } arayaYer = null; }
+    const kok = ekran.querySelector('#trmKok');
     let arsiv = []; try { arsiv = (await VT.hepsi('arsiv')).sort((a, b) => b.zaman - a.zaman); } catch(e){}
+    if (!kok || ekran.querySelector('#trmKok') !== kok) return;
     const N = M.sira.length, G = belgelereBol(M.sira, M.cikti, M.bol), grupNo = id => G.findIndex(g => g.includes(id)) + 1;
     ekran.querySelector('#trmKok').innerHTML = `<div class="kart"><h2>Belge tarama</h2><p class="alt-baslik">Kamerayı kâğıda tut: kâğıt yeşil çerçeveyle gösterilir, düğmeye basınca çekilir ve düzeltilir. Art arda istediğin kadar sayfa çek; hepsi aynı belgeye eklenir.</p>
       <div class="satir"><button class="dugme" id="trCek">${N ? '📄 Sayfa ekle (tara)' : '📄 Belge tara'}</button><button class="dugme ikincil" id="trGal">${N ? 'Galeriden ekle' : 'Galeriden seç'}</button></div>
@@ -357,3 +359,4 @@ export function kur({ekran, toast, perde, kacis, depo, Reklam, santiyeler = asyn
   const arsivListe = async () => { try { return (await VT.hepsi('arsiv')).sort((x, y) => y.zaman - x.zaman); } catch(e){ return []; } };
   return {ekranAc, arsivListe, arsivAc: async a => { await ekranAc(); arsivMenu(a); }, taslakSayisi: () => (depo.al('taramaTaslak', null) || {sira: []}).sira.length};
 }
+

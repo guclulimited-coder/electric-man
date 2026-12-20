@@ -68,23 +68,25 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
     if (!soru && (foto || proje)) soru = foto ? 'Bu fotoğrafa bak; ne görüyorsun, hata ya da eksik var mı?' : 'Bu projeyi yorumla: sayımlar tutarlı mı, eksik görünen ne var, keşif için ne önerirsin?';
     if (!soru || bekliyor) return;
     let geriSoru = '';
+    const c = new AbortController(), z = setTimeout(() => c.abort(), 90000);
     const G = [...gecmis(), {rol: 'kullanici', metin: soru.slice(0, 2000), ...(foto ? {foto} : {}), ...(proje ? {proje: proje.ad} : {})}];
     const gorsel = foto, baglam = proje && proje.ozet; foto = null; proje = null;
     depo.koy('asistanGecmis', kisalt(G)); bekliyor = true; ac();
     try {
-      const c = new AbortController(), z = setTimeout(() => c.abort(), 90000);
       const r = await fetch(SUNUCU + '/asistan', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, signal: c.signal,
-        body: JSON.stringify({mesajlar: G.slice(-8).map(m => ({rol: m.rol, metin: temizle(m.metin)})), dil: (document.documentElement.lang || 'tr').slice(0, 2), paket: paketAd(), model: modelSecim(), konu: depo.al('mhKonu', ''), ...(gorsel ? {gorsel} : {}), ...(baglam ? {baglam} : {})})}); clearTimeout(z);
+        body: JSON.stringify({mesajlar: G.slice(-8).map(m => ({rol: m.rol, metin: temizle(m.metin)})), dil: (document.documentElement.lang || 'tr').slice(0, 2), paket: paketAd(), model: modelSecim(), konu: depo.al('mhKonu', ''), ...(gorsel ? {gorsel} : {}), ...(baglam ? {baglam} : {})})});
       const j = await r.json().catch(() => ({}));
       if (j.kalan) depo.koy('mhKalan', {...j.kalan, g: gun()});
-      if (!r.ok){ if (j.sinir){ depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); bekliyor = false; ac(); return kilit('Günde daha çok Mühendise sor'); } throw new Error(j.hata || 'Mühendis şu an cevap veremiyor'); }
+      if (!r.ok){ if (j.sinir){ depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); bekliyor = false; if (ekran.querySelector('#aS')){ ac(); kilit('Günde daha çok Mühendise sor'); } return; } throw new Error(j.hata || 'Mühendis şu an cevap veremiyor'); }
       if (!j.metin) throw new Error('Mühendis şu an cevap veremiyor');
       const yeniG = kisalt([...G, {rol: 'asistan', metin: j.metin, soru: soru.slice(0, 600), gelismis: !!j.gelismis, model: j.model || '', ...(j.gelismis_hata ? {dusus: 1} : {})}]);
       // yer dolduysa fotoğraflar atılıp yeniden yazılır; cevap kaybolmasın
       if (depo.koy('asistanGecmis', yeniG) === false && depo.koy('asistanGecmis', yeniG.map(m => m.foto ? {...m, foto: undefined} : m)) === false) toast('Telefonda yer kalmadı; cevap kaydedilemedi');
     } catch(e){ try { window.__izleHata && window.__izleHata(e.name === 'AbortError' ? 'zaman' : 'ag', 'Mühendise sor: ' + (e.message || e.name)); } catch(_){}
       toast(e.name === 'AbortError' ? 'Cevap gecikti; tekrar dene' : e instanceof TypeError ? 'Sunucuya ulaşılamadı; bağlantını kontrol edip tekrar dene' : e.message || 'İnternet bağlantını kontrol et'); depo.koy('asistanGecmis', kisalt(G.slice(0, -1))); geriSoru = soru; }
-    bekliyor = false; ac();
+    finally { clearTimeout(z); bekliyor = false; }
+    if (!ekran.querySelector('#aS')) return;
+    ac();
     // hata olduysa soru silinmesin: yazı kutusuna geri konur
     if (geriSoru){ const k2 = ekran.querySelector('#aS'); if (k2 && !k2.value) k2.value = geriSoru; }
   }
@@ -108,3 +110,4 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
   }
   return {ac};
 }
+

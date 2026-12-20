@@ -16,6 +16,7 @@ const tarayici = await pw[MOTOR].launch();
 const baglam = await tarayici.newContext({viewport: {width: 390, height: 844}, locale: 'tr-TR', permissions: MOTOR === 'chromium' ? ['microphone', 'camera', 'geolocation'] : []});
 // dış ağ yok: sunucu çağrıları sahte yanıt alır (uygulama "ulaşılamadı" yolunu da hatasız işlemeli)
 await baglam.route(u => !u.href.startsWith(ADRES), r => r.request().resourceType() === 'websocket' ? r.abort() : r.fulfill({status: 503, contentType: 'application/json', body: '{"hata":"sınama: ağ kapalı"}'}));
+await baglam.routeWebSocket('**/*', s => s.close());
 if (KIP === 'uygulama') await baglam.addInitScript(() => { // telefondaki köprünün taklidi: her eylem "tamam" döner
   window.EMNative = {call: a => Promise.resolve({ok: true, var: false, eylem: a && a.action}), listen(){}, platform: 'ios'}; });
 await baglam.addInitScript(() => { window.confirm = () => false; window.alert = () => {}; window.prompt = () => null; window.open = () => null; window.print = () => {};
@@ -30,7 +31,7 @@ const SEKME = await sayfa.evaluate(() => [...document.querySelectorAll('#altMenu
 let basilan = 0; const GORULEN = new Set();
 const dugmeler = () => sayfa.evaluate(() => [...document.querySelectorAll('main button, main .secim, main [data-a], main [data-s], main [data-p], .perde button, .perde .secim')]
   .filter(b => b.offsetParent && !b.disabled).map((b, i) => { b.dataset.sn = i; return {i, ad: (b.innerText || b.getAttribute('aria-label') || b.id || '').trim().replace(/\s+/g, ' ').slice(0, 40)}; }));
-const TEHLIKE = /sil|kaldır|çıkış|sıfırla|satın|abone|paylaş|whatsapp|gönder|yedekten|geri yükle|hesabı/i;
+const TEHLIKE = /sil|kaldır|çıkış|sıfırla|satın|abone|paylaş|whatsapp|gönder|yedekten|geri yükle|hesabı|anladım|kabul|onay/i;
 async function gez(sekme, derinlik, yol){
   const L = await dugmeler();
   for (const d of L){
@@ -46,9 +47,11 @@ async function gez(sekme, derinlik, yol){
     if (derinlik > 0 && !(await sayfa.evaluate(() => !!document.querySelector('.perde')))) await gez(sekme, derinlik - 1, [...yol, d.ad]);
   }
 }
+if (SEKME.length !== 6) HATA.push({konum: 'açılış', hata: 'Altı sekme yüklenmedi: ' + SEKME.length});
 for (const s of SEKME){ konum = s; await sayfa.evaluate(s => document.querySelector('#altMenu button[data-s="' + s + '"]').click(), s); await sayfa.waitForTimeout(300); await gez(s, 1, []); }
 await tarayici.close(); sunucu.close();
 const tekil = [...new Map(HATA.map(h => [h.hata, h])).values()];
 console.log(`SantiyeX gezinti (${MOTOR}, ${KIP}): ${SEKME.length} sekme, ${basilan} basış, ${tekil.length} farklı hata`);
 for (const h of tekil) console.log('HATA | ' + h.konum + ' | ' + h.hata);
 process.exit(tekil.length ? 1 : 0);
+
