@@ -8,12 +8,53 @@ import LocalAuthentication
 import AuthenticationServices
 import Speech
 import AVFoundation
+import UserNotifications
 
 private let ADRES = URL(string: "https://tusneldax-token.omerguclu17081987.chatgpt.site/cryptoal/")!
 private let IZINLI_SUNUCULAR: Set<String> = ["tusneldax-token.omerguclu17081987.chatgpt.site", "www.tusneldax.com", "tusneldax.com", "auth.openai.com", "chatgpt.com", "accounts.google.com", "appleid.apple.com"]
 
 @main struct KriptoApp: App {
+    @UIApplicationDelegateAdaptor(Bildirimci.self) private var bildirimci
     var body: some Scene { WindowGroup { Kok() } }
+}
+
+// Fiyat alarmı bildirimleri: cihaz kaydı Apple'dan alınır, sayfaya verilir; sayfa onu hesap sunucusuna kaydeder.
+// Bildirime dokununca ilgili coin açılır. Uygulama açıkken de bildirim şeridi ve ses gösterilir.
+final class Bildirimci: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static var belirtec: String?
+    static var bekleyenSimge: String?
+    static var sonuc: (([String: Any]) -> Void)?
+    static var ac: ((String) -> Void)?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let t = deviceToken.map { String(format: "%02x", $0) }.joined()
+        Bildirimci.belirtec = t
+        Bildirimci.sonuc?(["izin": true, "belirtec": t])
+    }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Bildirimci.sonuc?(["izin": true, "hata": "Bildirim kaydı alınamadı."])
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound, .list])
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let s = response.notification.request.content.userInfo["simge"] as? String, s.range(of: "^[A-Z0-9]{1,20}$", options: .regularExpression) != nil {
+            if let ac = Bildirimci.ac { ac(s) } else { Bildirimci.bekleyenSimge = s }
+        }
+        completionHandler()
+    }
+    static func iste() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { izin, _ in
+            DispatchQueue.main.async {
+                guard izin else { sonuc?(["izin": false]); return }
+                if let t = belirtec { sonuc?(["izin": true, "belirtec": t]) }
+                UIApplication.shared.registerForRemoteNotifications()
+            }
+        }
+    }
 }
 
 final class Durum: ObservableObject {
@@ -74,6 +115,7 @@ struct Sayfa: UIViewRepresentable {
         a.userContentController.add(context.coordinator, name: "ses")
         a.userContentController.add(context.coordinator, name: "borsa")
         a.userContentController.add(context.coordinator, name: "cuzdan")
+        a.userContentController.add(context.coordinator, name: "bildirim")
         let betik = """
         (function(){
           var m=document.querySelector('meta[name=viewport]'); if(m) m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -133,6 +175,7 @@ struct Sayfa: UIViewRepresentable {
         }
         func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
             if m.name == "giris" { if (m.body as? String) == "apple" { appleGiris() }; return }
+            if m.name == "bildirim" { bildirimIstek(m); return }
             if m.name == "borsa" { borsaIstek(m); return }
             if m.name == "cuzdan" { cuzdanIstek(m); return }
             if m.name == "ses" { let k = (m.body as? String) ?? ""; if k.hasPrefix("basla") { let p = k.split(separator: ":"); dinleyici.basla(dil: p.count > 1 ? String(p[1]) : "tr-TR", sonuc: { [weak self] t, b in self?.sesBildir(["metin": t, "bitti": b]) }, hata: { [weak self] h in self?.sesBildir(["hata": h]) }) } else { dinleyici.bitir() }; return }
@@ -142,6 +185,19 @@ struct Sayfa: UIViewRepresentable {
         }
         let d: Durum; weak var w: WKWebView?
         let dinleyici = Dinleyici()
+        // Bildirim köprüsü: yalnız uygulamanın kendi sayfasından gelen istek kabul edilir.
+        private func bildirimIstek(_ m: WKScriptMessage) {
+            guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == ADRES.host else { return }
+            let gonder: (String, String) -> Void = { [weak self] ad, veri in self?.w?.evaluateJavaScript("window." + ad + " && window." + ad + "(" + veri + ")", completionHandler: nil) }
+            Bildirimci.sonuc = { v in
+                guard let d = try? JSONSerialization.data(withJSONObject: v), let j = String(data: d, encoding: .utf8) else { return }
+                gonder("__bildirimSonuc", j)
+            }
+            Bildirimci.ac = { s in gonder("__bildirimAc", "\"" + s + "\"") }
+            let k = (m.body as? String) ?? ""
+            if k == "iste" { Bildirimci.iste() }
+            else if k == "hazir", let s = Bildirimci.bekleyenSimge { Bildirimci.bekleyenSimge = nil; Bildirimci.ac?(s) }
+        }
         // Cüzdan köprüsü: sayfaya yalnız açık adres verilir; kurtarma ifadesi yerel pencerede kalır.
         private func cuzdanIstek(_ m: WKScriptMessage) {
             guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.host?.lowercased() == ADRES.host?.lowercased(), let g = m.body as? [String: Any], let isAd = g["is"] as? String else { return }

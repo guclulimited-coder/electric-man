@@ -98,6 +98,9 @@ jobs:
                   api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid['id']}}}}})
                   print('::notice::Apple ile giris yetenegi acildi')
               else: print('::notice::Apple ile giris yetenegi zaten acik')
+              if not any(c['attributes']['capabilityType'] == 'PUSH_NOTIFICATIONS' for c in yet):
+                  api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'PUSH_NOTIFICATIONS'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid['id']}}}}})
+                  print('::notice::Bildirim yetenegi acildi')
           except Exception as e: print('::warning::yetenek denetimi: ' + str(e)[:200])
           # shared persistent CI distribution certificate (ci-signing branch, sealed with a key derived from the ASC API key).
           # No certificate is created or revoked here any more: one app's upload can no longer invalidate another app's build.
