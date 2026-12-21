@@ -50,6 +50,10 @@ jobs:
           else:
               api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
               print('::notice::Apple ile giriş yetkisi açıldı')
+          if any(c['attributes']['capabilityType'] == 'PUSH_NOTIFICATIONS' for c in yet): print('::notice::Bildirim yetkisi zaten açık')
+          else:
+              api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'PUSH_NOTIFICATIONS'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
+              print('::notice::Bildirim yetkisi açıldı')
           sert = env.get('SERTIFIKA', '')
           if sert:
               if not re.fullmatch(r'[A-Z0-9]{10}', sert): print('::error::Sertifika kimliği geçersiz'); sys.exit(1)
