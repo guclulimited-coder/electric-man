@@ -1,7 +1,14 @@
-name: TestFlight durumu (yalnız okur)
-# Elle çalışır. Seçilen uygulamaların son derlemelerinin TestFlight durumunu okur; hiçbir şeyi değiştirmez.
+name: TestFlight durumu
+# Elle çalışır. Uygulamaların son derlemelerinin TestFlight durumunu okur. 'grupla' seçilirse, verilen paketin en yeni
+# derlemesini o uygulamanın iç deneme gruplarına ekler (derleme deneme kullanıcılarına görünür olur); başka şey değiştirmez.
 on:
   workflow_dispatch:
+    inputs:
+      grupla:
+        description: 'En yeni derlemesi iç gruplara eklenecek paket (boş: yalnız oku)'
+        type: choice
+        options: ['', com.tusneldax.learnworld, com.tusneldax.cryptoai]
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -14,6 +21,7 @@ jobs:
           API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
           KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
           ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
+          GRUPLA: ${{ inputs.grupla }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install 'PyJWT[crypto]==2.10.1'
@@ -22,6 +30,12 @@ jobs:
           env = os.environ
           body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', env['API_PRIVATE_KEY'].replace('\\n', '\n')))
           key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
+          def yaz(path, govde):
+              tok = jwt.encode({'iss': env['ISSUER'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': env['KEY_ID'], 'typ': 'JWT'})
+              try:
+                  urllib.request.urlopen(urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method='POST', data=json.dumps(govde).encode(), headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'}), timeout=60); return True
+              except urllib.error.HTTPError as e:
+                  print('::warning::POST ' + path + ' -> ' + str(e.code)); return False
           def api(path):
               tok = jwt.encode({'iss': env['ISSUER'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': env['KEY_ID'], 'typ': 'JWT'})
               try:
@@ -34,6 +48,13 @@ jobs:
               kimlik = uyg[0]['id']
               gruplar = api('/v1/apps/' + kimlik + '/betaGroups?limit=20')['data']
               g = '; '.join(x['attributes']['name'] + (' (iç)' if x['attributes'].get('isInternalGroup') else ' (dış)') + (' tüm derlemeler' if x['attributes'].get('hasAccessToAllBuilds') else '') for x in gruplar) or 'grup yok'
+              if env.get('GRUPLA') == paket:
+                  son = api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=1')['data']
+                  for x in gruplar:
+                      if son and x['attributes'].get('isInternalGroup') and not x['attributes'].get('hasAccessToAllBuilds'):
+                          ok = yaz('/v1/betaGroups/' + x['id'] + '/relationships/builds', {'data': [{'type': 'builds', 'id': son[0]['id']}]})
+                          print('::notice::' + paket + ' derleme ' + son[0]['attributes']['version'] + ' -> grup ' + x['attributes']['name'] + ': ' + ('eklendi' if ok else 'eklenemedi'))
+                  time.sleep(5)
               ds = api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=3&include=preReleaseVersion,buildBetaDetail')
               ek = {(i['type'], i['id']): i['attributes'] for i in ds.get('included', [])}
               for b in ds['data']:
