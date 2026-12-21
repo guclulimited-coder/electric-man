@@ -2,7 +2,7 @@
 """Learn World VIP abonelik paketlerini App Store Connect'te hazırlar (haftalık, aylık, yıllık).
 Kullanım: lw_vip.py <AuthKey.p8> <anahtar kimliği> <yayıncı kimliği>
 İncelemeye GÖNDERMEZ; yalnız paketleri, adlarını ve fiyatlarını oluşturur. Yeniden çalıştırmak güvenlidir."""
-import json, sys, time, urllib.error, urllib.request
+import hashlib, json, os, sys, time, urllib.error, urllib.request
 import jwt
 
 KEY, KID, ISS = sys.argv[1:4]
@@ -94,5 +94,17 @@ for pid, ad, sure, tl, seviye in PAKETLER:
             except ApiError: pass
         return f'{n} ülke eklendi (önce {len(have)})'
     adim(pid + ' diğer ülke fiyatları', esitle)
+    def gorsel():
+        # İnceleme görseli olmadan paket 'eksik bilgi' durumunda kalır ve deneme sürümünde de görünmez.
+        try:
+            if api('GET', f'/v1/subscriptions/{SUB}/appStoreReviewScreenshot').get('data'): return 'zaten var'
+        except ApiError: pass
+        yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'learnworld-magaza', 'vip-inceleme.png'); veri = open(yol, 'rb').read()
+        r = api('POST', '/v1/subscriptionAppStoreReviewScreenshots', {'data': {'type': 'subscriptionAppStoreReviewScreenshots', 'attributes': {'fileName': 'vip-inceleme.png', 'fileSize': len(veri)}, 'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}}}})
+        for op in r['data']['attributes']['uploadOperations']:
+            urllib.request.urlopen(urllib.request.Request(op['url'], method=op['method'], data=veri[op['offset']:op['offset'] + op['length']], headers={h['name']: h['value'] for h in op.get('requestHeaders', [])}), timeout=120).read()
+        api('PATCH', f"/v1/subscriptionAppStoreReviewScreenshots/{r['data']['id']}", {'data': {'type': 'subscriptionAppStoreReviewScreenshots', 'id': r['data']['id'], 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(veri).hexdigest()}}})
+        time.sleep(8); return 'yüklendi'
+    adim(pid + ' inceleme görseli', gorsel)
     adim(pid + ' durum', lambda: api('GET', f'/v1/subscriptions/{SUB}')['data']['attributes'].get('state'))
 print('::notice::' + '%0A'.join(LOG))
