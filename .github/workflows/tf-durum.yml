@@ -1,0 +1,44 @@
+name: TestFlight durumu (yalnız okur)
+# Elle çalışır. Seçilen uygulamaların son derlemelerinin TestFlight durumunu okur; hiçbir şeyi değiştirmez.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  durum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Durumu oku
+        env:
+          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
+          ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install 'PyJWT[crypto]==2.10.1'
+          "$RUNNER_TEMP/asc/bin/python" - <<'PY'
+          import json, os, re, sys, textwrap, time, urllib.request, urllib.error, jwt
+          env = os.environ
+          body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', env['API_PRIVATE_KEY'].replace('\\n', '\n')))
+          key = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n'
+          def api(path):
+              tok = jwt.encode({'iss': env['ISSUER'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': env['KEY_ID'], 'typ': 'JWT'})
+              try:
+                  with urllib.request.urlopen(urllib.request.Request('https://api.appstoreconnect.apple.com' + path, headers={'Authorization': 'Bearer ' + tok}), timeout=60) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  print('::warning::GET ' + path.split('?')[0] + ' -> ' + str(e.code)); return {'data': []}
+          for paket in ['com.tusneldax.cryptoai', 'com.tusneldax.learnworld', 'com.tusneldax.hizirusta']:
+              uyg = api('/v1/apps?filter[bundleId]=' + paket)['data']
+              if not uyg: print('::notice::' + paket + ': uygulama kaydı bulunamadı'); continue
+              kimlik = uyg[0]['id']
+              gruplar = api('/v1/apps/' + kimlik + '/betaGroups?limit=20')['data']
+              g = '; '.join(x['attributes']['name'] + (' (iç)' if x['attributes'].get('isInternalGroup') else ' (dış)') + (' tüm derlemeler' if x['attributes'].get('hasAccessToAllBuilds') else '') for x in gruplar) or 'grup yok'
+              ds = api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=3&include=preReleaseVersion,buildBetaDetail')
+              ek = {(i['type'], i['id']): i['attributes'] for i in ds.get('included', [])}
+              for b in ds['data']:
+                  a = b['attributes']; rel = b['relationships']
+                  s = ek.get(('preReleaseVersions', (rel.get('preReleaseVersion', {}).get('data') or {}).get('id')), {}).get('version', '?')
+                  bd = ek.get(('buildBetaDetails', (rel.get('buildBetaDetail', {}).get('data') or {}).get('id')), {})
+                  print('::notice::' + paket + ' ' + s + ' (' + a['version'] + '): işlem ' + str(a.get('processingState')) + ', süresi dolmuş ' + str(a.get('expired')) + ', şifreleme beyanı ' + str(a.get('usesNonExemptEncryption')) + ', iç deneme ' + str(bd.get('internalBuildState')) + ', dış deneme ' + str(bd.get('externalBuildState')) + ' | gruplar: ' + g)
+          PY
