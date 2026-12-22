@@ -1,0 +1,40 @@
+name: Ses deneme
+on:
+  workflow_dispatch:
+    inputs:
+      konusmacilar:
+        description: Konuşmacı numaraları (boşlukla)
+        default: "0 5 12 30 60"
+permissions:
+  contents: read
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q piper-tts huggingface_hub
+      - name: Modeli indir
+        run: |
+          python - <<'P'
+          from huggingface_hub import snapshot_download
+          import os
+          d = snapshot_download("atenax/kurmanci-tts-piper", local_dir="model")
+          for k, _, fs in os.walk(d):
+              for f in fs:
+                  if ".git" not in k and ".cache" not in k: print(os.path.join(k, f), os.path.getsize(os.path.join(k, f)))
+          P
+          cat model/README.md | head -60 || true
+          ls model/LICENSE* 2>/dev/null && head -5 model/LICENSE* || true
+      - name: Seslendir
+        run: |
+          M=$(find model -name '*.onnx' | head -1); echo "model: $M"; mkdir cikti
+          for k in ${{ inputs.konusmacilar }}; do
+            python -m piper -m "$M" -s $k -f cikti/kurtce-$k.wav -- "Rojbaş, tu çawa yî? Ez baş im, spas. Navê min Alî ye û ez elektrîkvan im." || echo "HATA $k"
+          done
+          ls -la cikti
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kurtce-ses
+          path: cikti
