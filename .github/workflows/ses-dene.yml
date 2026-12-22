@@ -40,6 +40,6 @@ jobs:
       - name: Örnekleri dala koy
         run: |
           cd depo && git checkout --orphan ses-ornek && git rm -rfq . && mkdir -p ornek
-          for f in ../cikti/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "ornek/$(basename "${f%.wav}").mp3"; done
+          cp ../cikti/*.wav ornek/
           git config user.name "ses" && git config user.email "ses@users.noreply.github.com"
           git add ornek && git commit -qm "Ses örnekleri" && git push -f origin ses-ornek
