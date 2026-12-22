@@ -9,7 +9,9 @@ KEY, KID, ISS = sys.argv[1:4]
 BUNDLE = 'com.tusneldax.learnworld'
 BASE = 'https://api.appstoreconnect.apple.com'
 # Fiyatlar Ömer'in 21 Aralık 2026'da verdiği Türkiye fiyatlarıdır; diğer ülkelere Apple'ın eşdeğeri yazılır.
-PAKETLER = [('lw_vip_haftalik', 'VIP Haftalık', 'ONE_WEEK', 149.99, 3), ('lw_vip_aylik', 'VIP Aylık', 'ONE_MONTH', 249.99, 2), ('lw_vip_yillik', 'VIP Yıllık', 'ONE_YEAR', 1499.99, 1)]
+# VIP Gold (22 Aralık 2026): sınırsız çeviri içeren üst paket, fiyatı VIP'in üç katı. Gold üst seviyededir (1), VIP alt seviyede (2).
+PAKETLER = [('lw_gold_haftalik', 'VIP Gold Haftalık', 'ONE_WEEK', 449.99, 1), ('lw_gold_aylik', 'VIP Gold Aylık', 'ONE_MONTH', 749.99, 1), ('lw_gold_yillik', 'VIP Gold Yıllık', 'ONE_YEAR', 4499.99, 1),
+            ('lw_vip_haftalik', 'VIP Haftalık', 'ONE_WEEK', 149.99, 2), ('lw_vip_aylik', 'VIP Aylık', 'ONE_MONTH', 249.99, 2), ('lw_vip_yillik', 'VIP Yıllık', 'ONE_YEAR', 1499.99, 2)]
 LOG = []
 def note(m): LOG.append(str(m).replace('\n', ' ')); print(m, flush=True)
 _tok = [None, 0]
@@ -50,18 +52,22 @@ def grup():
 GID = adim('abonelik grubu', grup)
 if not GID: sys.exit(1)
 ULKELER = [t['id'] for t in get_all('/v1/territories?limit=200')]
-NOT = 'VIP removes the daily lesson limit and ads and unlocks message translation and profile viewers. Purchase screen: Profile tab > VIP. It shows the three plans with price and period, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.'
+NOT = 'VIP removes the daily lesson limit and ads and unlocks profile viewers with a daily translation allowance; VIP Gold adds unlimited translation. Purchase screen: Profile tab > VIP. It shows the three plans with price and period, auto-renew terms, Terms of Use, Privacy Policy and Restore Purchases.'
 for pid, ad, sure, tl, seviye in PAKETLER:
     def urun():
         s = next((x for x in get_all(f'/v1/subscriptionGroups/{GID}/subscriptions') if x['attributes'].get('productId') == pid), None)
         if not s: s = api('POST', '/v1/subscriptions', {'data': {'type': 'subscriptions', 'attributes': {'name': ad, 'productId': pid, 'subscriptionPeriod': sure, 'familySharable': False, 'groupLevel': seviye, 'reviewNote': NOT}, 'relationships': {'group': {'data': {'type': 'subscriptionGroups', 'id': GID}}}}})['data']
+        elif s['attributes'].get('groupLevel') != seviye:
+            try: api('PATCH', f"/v1/subscriptions/{s['id']}", {'data': {'type': 'subscriptions', 'id': s['id'], 'attributes': {'groupLevel': seviye}}})
+            except ApiError as e: note(f'seviye değişmedi {pid}: {e}')
         return s['id']
     SUB = adim(pid + ' ürün', urun)
     if not SUB: continue
     def yazi():
-        en = {'ONE_WEEK': 'VIP Weekly', 'ONE_MONTH': 'VIP Monthly', 'ONE_YEAR': 'VIP Yearly'}[sure]
+        gold = 'gold' in pid
+        en = ('VIP Gold ' if gold else 'VIP ') + {'ONE_WEEK': 'Weekly', 'ONE_MONTH': 'Monthly', 'ONE_YEAR': 'Yearly'}[sure]
         var = {x['attributes']['locale']: x for x in get_all(f'/v1/subscriptions/{SUB}/subscriptionLocalizations')}
-        for lc, (nm, ds) in {'tr': (ad, 'Sınırsız bölüm, reklamsız, çeviri'), 'en-US': (en, 'Unlimited lessons, no ads, translation')}.items():
+        for lc, (nm, ds) in {'tr': (ad, 'VIP özellikleri ve sınırsız çeviri' if gold else 'Sınırsız bölüm, reklamsız, günde 50 çeviri'), 'en-US': (en, 'All VIP features, unlimited translation' if gold else 'Unlimited lessons, no ads, 50 translations a day')}.items():
             attrs = {'name': nm[:30], 'description': ds[:55]}
             if lc in var:
                 try: api('PATCH', f"/v1/subscriptionLocalizations/{var[lc]['id']}", {'data': {'type': 'subscriptionLocalizations', 'id': var[lc]['id'], 'attributes': attrs}})
@@ -73,10 +79,10 @@ for pid, ad, sure, tl, seviye in PAKETLER:
     def fiyat():
         cur = api('GET', f'/v1/subscriptions/{SUB}/prices?include=subscriptionPricePoint&filter[territory]=TUR&limit=5')
         if cur.get('data'): return 'zaten var ' + ','.join(x['attributes']['customerPrice'] for x in cur.get('included', []) if x['type'] == 'subscriptionPricePoints')
-        url, pt = f'/v1/subscriptions/{SUB}/pricePoints?filter[territory]=TUR&limit=200', None
-        while url and not pt:
-            r = api('GET', url); pt = next((p for p in r['data'] if abs(float(p['attributes']['customerPrice']) - tl) < 0.001), None); url = (r.get('links') or {}).get('next')
-        if not pt: raise ApiError(f'{tl} TL fiyat basamağı yok')
+        hepsi = get_all(f'/v1/subscriptions/{SUB}/pricePoints?filter[territory]=TUR&limit=200')
+        if not hepsi: raise ApiError('fiyat basamağı okunamadı')
+        pt = min(hepsi, key=lambda p: abs(float(p['attributes']['customerPrice']) - tl))
+        if abs(float(pt['attributes']['customerPrice']) - tl) > 0.001: note(f"{tl} TL basamağı yok; en yakın {pt['attributes']['customerPrice']} TL kullanıldı")
         api('POST', '/v1/subscriptionPrices', {'data': {'type': 'subscriptionPrices', 'attributes': {'startDate': None, 'preserveCurrentPrice': False}, 'relationships': {'subscription': {'data': {'type': 'subscriptions', 'id': SUB}}, 'subscriptionPricePoint': {'data': {'type': 'subscriptionPricePoints', 'id': pt['id']}}, 'territory': {'data': {'type': 'territories', 'id': 'TUR'}}}}})
         return pt['attributes']['customerPrice'] + ' TL'
     adim(pid + ' Türkiye fiyatı', fiyat)
