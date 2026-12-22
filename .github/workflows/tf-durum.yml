@@ -49,7 +49,7 @@ jobs:
               gruplar = api('/v1/apps/' + kimlik + '/betaGroups?limit=20')['data']
               g = '; '.join(x['attributes']['name'] + (' (iç)' if x['attributes'].get('isInternalGroup') else ' (dış)') + (' tüm derlemeler' if x['attributes'].get('hasAccessToAllBuilds') else '') for x in gruplar) or 'grup yok'
               if env.get('GRUPLA') == paket:
-                  son = api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=1')['data']
+                  son = sorted(api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=8')['data'], key=lambda b: int(b['attributes']['version']) if str(b['attributes']['version']).isdigit() else 0, reverse=True)[:1]
                   for x in gruplar:
                       if son and x['attributes'].get('isInternalGroup') and not x['attributes'].get('hasAccessToAllBuilds'):
                           ok = yaz('/v1/betaGroups/' + x['id'] + '/relationships/builds', {'data': [{'type': 'builds', 'id': son[0]['id']}]})
