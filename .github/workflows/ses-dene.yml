@@ -6,7 +6,7 @@ on:
         description: Konuşmacı numaraları (boşlukla)
         default: "0 5 12 30 60"
 permissions:
-  contents: read
+  contents: write
 jobs:
   dene:
     runs-on: ubuntu-latest
@@ -34,7 +34,12 @@ jobs:
             python -m piper -m "$M" -s $k -f cikti/kurtce-$k.wav -- "Rojbaş, tu çawa yî? Ez baş im, spas. Navê min Alî ye û ez elektrîkvan im." || echo "HATA $k"
           done
           ls -la cikti
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: kurtce-ses
-          path: cikti
+          path: depo
+      - name: Örnekleri dala koy
+        run: |
+          cd depo && git checkout --orphan ses-ornek && git rm -rfq . && mkdir -p ornek
+          for f in ../cikti/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 96k "ornek/$(basename "${f%.wav}").mp3"; done
+          git config user.name "ses" && git config user.email "ses@users.noreply.github.com"
+          git add ornek && git commit -qm "Ses örnekleri" && git push -f origin ses-ornek
