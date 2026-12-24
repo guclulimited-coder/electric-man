@@ -1,0 +1,42 @@
+name: Learn World App Store kaydi ve gonderimi
+# Sahip onayi: 24 Aralik 2026 18:42 (iki magazaya da yukle). learnworld-magaza/istek.json degisince calisir; gonder true ise incelemeye yollar.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['learnworld-magaza/istek.json']
+permissions:
+  contents: read
+concurrency:
+  group: lw-magaza
+  cancel-in-progress: false
+jobs:
+  kayit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: lw-magaza-gorsel
+          path: gorsel
+          persist-credentials: false
+      - name: Magaza kaydi
+        env:
+          API_PRIVATE_KEY: ${{ secrets.EM_ASC_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets.EM_ASC_KEY_ID || 'AMWHRWY3U4' }}
+          ISSUER: ${{ secrets.EM_ASC_ISSUER_ID || 'cab75b07-a305-412b-a205-a91b4280d965' }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          python3 - "$KEY" <<'PY'
+          import os, re, sys, textwrap
+          raw = os.environ['API_PRIVATE_KEY'].replace('\\n', '\n')
+          body = re.sub(r'[^A-Za-z0-9+/=]', '', re.sub(r'-----(BEGIN|END)[A-Z ]*-----', '', raw))
+          open(sys.argv[1], 'w').write('-----BEGIN PRIVATE KEY-----\n' + '\n'.join(textwrap.wrap(body, 64)) + '\n-----END PRIVATE KEY-----\n')
+          PY
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install 'PyJWT[crypto]==2.10.1'
+          "$RUNNER_TEMP/v/bin/python" scripts/lw_magaza.py gorsel "$KEY" "$KEY_ID" "$ISSUER"
+          rm -f "$KEY"
