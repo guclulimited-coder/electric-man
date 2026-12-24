@@ -1,12 +1,12 @@
 name: Paket kimliği – Apple ile giriş yetkisi
-# Yalnız elle çalışır. Seçilen paket kimliğinde "Apple ile giriş" yetkisini açar; istenirse aynı paket için
+# Yalnız elle çalışır. Ana ekran kutucuğunun kimliği (…learnworld.kutucuk) yoksa açılır; giriş ve bildirim yetkisi yalnız uygulamanındır. Seçilen paket kimliğinde "Apple ile giriş" yetkisini açar; istenirse aynı paket için
 # var olan dağıtım sertifikasıyla yeni bir App Store profili üretir. Sertifikaya ve başka paketlere dokunmaz.
 on:
   workflow_dispatch:
     inputs:
       paket:
         type: choice
-        options: [com.tusneldax.learnworld]
+        options: [com.tusneldax.learnworld, com.tusneldax.learnworld.kutucuk]
         default: com.tusneldax.learnworld
       profil_sertifika:
         description: 'Boş değilse: bu sertifika kimliğiyle yeni App Store profili üret'
@@ -43,21 +43,27 @@ jobs:
                   print('::error::' + method + ' ' + path.split('?')[0] + ' -> ' + str(e.code)); sys.exit(1)
           ad = env['PAKET']
           bulunan = [b for b in api('GET', '/v1/bundleIds?filter[identifier]=' + ad)['data'] if b['attributes']['identifier'] == ad]
+          kutucuk = ad.endswith('.kutucuk')
+          if kutucuk and not bulunan:
+              bulunan = [api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': ad, 'name': 'Tusneldax Learn World Widget', 'platform': 'IOS'}}})['data']]
+              print('::notice::Kutucuk kimliği açıldı')
           if len(bulunan) != 1: print('::error::Paket kimliği bulunamadı'); sys.exit(1)
           kimlik = bulunan[0]['id']
           yet = api('GET', '/v1/bundleIds/' + kimlik + '/bundleIdCapabilities')['data']
-          if any(c['attributes']['capabilityType'] == 'APPLE_ID_AUTH' for c in yet): print('::notice::Apple ile giriş yetkisi zaten açık')
+          if kutucuk: pass
+          elif any(c['attributes']['capabilityType'] == 'APPLE_ID_AUTH' for c in yet): print('::notice::Apple ile giriş yetkisi zaten açık')
           else:
               api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'APPLE_ID_AUTH', 'settings': [{'key': 'APPLE_ID_AUTH_APP_CONSENT', 'options': [{'key': 'PRIMARY_APP_CONSENT'}]}]}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
               print('::notice::Apple ile giriş yetkisi açıldı')
-          if any(c['attributes']['capabilityType'] == 'PUSH_NOTIFICATIONS' for c in yet): print('::notice::Bildirim yetkisi zaten açık')
+          if kutucuk: pass
+          elif any(c['attributes']['capabilityType'] == 'PUSH_NOTIFICATIONS' for c in yet): print('::notice::Bildirim yetkisi zaten açık')
           else:
               api('POST', '/v1/bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': 'PUSH_NOTIFICATIONS'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}}}})
               print('::notice::Bildirim yetkisi açıldı')
           sert = env.get('SERTIFIKA', '')
           if sert:
               if not re.fullmatch(r'[A-Z0-9]{10}', sert): print('::error::Sertifika kimliği geçersiz'); sys.exit(1)
-              ad2 = 'Tusneldax Learn World App Store ' + time.strftime('%Y%m%d%H%M', time.gmtime())
+              ad2 = 'Tusneldax Learn World ' + ('Widget ' if kutucuk else '') + 'App Store ' + time.strftime('%Y%m%d%H%M', time.gmtime())
               yeni = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {'name': ad2, 'profileType': 'IOS_APP_STORE'}, 'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': kimlik}}, 'certificates': {'data': [{'type': 'certificates', 'id': sert}]}}}})['data']
               print('::notice::Yeni profil üretildi: ' + ad2 + ' (' + yeni['attributes']['profileState'] + ')')
           PY

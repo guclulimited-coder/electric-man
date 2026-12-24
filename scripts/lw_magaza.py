@@ -95,7 +95,7 @@ def yas():
     x = api('GET', f'/v1/appInfos/{INFO}/ageRatingDeclaration')['data']
     yok = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic']
     v = {**{k: 'NONE' for k in yok}, 'medicalOrTreatmentInformation': 'INFREQUENT_OR_MILD', 'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'sharedLocation': False, 'datingAndRelationships': False, 'healthOrWellnessTopics': False, 'ageAssurance': False, 'advertising': False,
-         'messagingAndChat': True, 'userGeneratedContent': True, 'socialMedia': True, 'socialMediaAgeRestricted': True, 'parentalControls': True}
+         'messagingAndChat': True, 'userGeneratedContent': True, 'socialMedia': True, 'socialMediaAgeRestricted': False, 'parentalControls': True}
     yama('ageRatingDeclarations', x['id'], {k: n for k, n in v.items() if k in x['attributes']})
     return 'formda olup cevaplanmayan: ' + ','.join(k for k in x['attributes'] if k not in v)
 yas()
