@@ -1,0 +1,31 @@
+# Learn World Android mağaza paketini imzalar: imzasız paket lw-android-girdi dalından gelir, imzalısı lw-android-imzali dalına gider. Mağazaya bir şey göndermez.
+name: Learn World Android imza
+on:
+  push:
+    branches: [lw-android-girdi]
+permissions:
+  contents: write
+jobs:
+  imza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Imzala
+        env:
+          KEYSTORE_B64: ${{ secrets.EM_ANDROID_KEYSTORE_B64 }}
+          PASS: ${{ secrets.EM_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/i"; mkdir -p "$D"; cat paket.aab.p* > "$D/app-release.aab"; (cd "$D" && sha256sum -c "$GITHUB_WORKSPACE/ozet.txt")
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/k.jks"
+          AD=$(keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass "$PASS" | grep -i PrivateKeyEntry | head -1 | cut -d, -f1)
+          jarsigner -keystore "$RUNNER_TEMP/k.jks" -storepass:env PASS -keypass:env PASS -sigalg SHA256withRSA -digestalg SHA-256 "$D/app-release.aab" "$AD" > /dev/null
+          rm -f "$RUNNER_TEMP/k.jks"; jarsigner -verify "$D/app-release.aab" | tail -2
+          O="$RUNNER_TEMP/o"; mkdir -p "$O"; (cd "$D" && sha256sum app-release.aab) > "$O/ozet.txt"; cp istek.json "$O/"; split -b 45m -d "$D/app-release.aab" "$O/paket.aab.p"; cd "$O"
+          git init -q -b lw-android-imzali && git config user.name "github-actions[bot]" && git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Learn World Android imzali paket"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lw-android-imzali
