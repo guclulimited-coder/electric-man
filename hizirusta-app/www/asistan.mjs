@@ -10,6 +10,17 @@ const ORNEK = ['3x2,5 NYM kabloyla 40 metrede 16 A için gerilim düşümü nedi
 const KONU = [['', 'Genel'], ['elektrik', 'Elektrik'], ['insaat', 'İnşaat'], ['mekanik', 'Mekanik'], ['mimari', 'Mimari'], ['isg', 'İSG'], ['hakedis', 'Hakediş'], ['ihale', 'İhale'], ['finans', 'Finans']];
 const ARAC = {kesif: '📐 Projeden keşif çıkar', hazirkesif: '📋 Hazır keşiften fiyat çıkar', incele: '🔍 Proje klasörünü incele', teklif: '📝 Teklif hazırla', santiye: '🏗 Şantiye ve hakediş', pdf: '📄 PDF yap'};
 
+// Use the already-existing ŞantiyeX account only for an exact, fresh public concept.
+export function ortakBilgiBasliklari(soru, G, gorsel, baglam, hesap) {
+  const basliklar = new Set(['elektrik mühendisliği','topraklama','transformatör','trafo','elektrik dağıtımı','şantiye yönetimi','metraj','hakediş','iş güvenliği','proje yönetimi']);
+  if (G.length !== 1 || gorsel || baglam || typeof soru !== 'string' || soru.length > 100) return {};
+  const q = soru.trim().toLocaleLowerCase('tr-TR').normalize('NFC').replace(/\s+/g,' ').replace(/[?.!]+$/,'').trim();
+  const m = /^(.+) (?:nedir|ne demek|ne demektir)$/.exec(q);
+  const a = hesap?.anahtar;
+  if (!m || !basliklar.has(m[1]) || typeof a !== 'string' || !/^[a-f0-9]{16}\.[a-f0-9]{48}$/i.test(a)) return {};
+  return {Authorization:'Bearer '+a};
+}
+
 export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perde, araclar = {}}){
   const gecmis = () => depo.al('asistanGecmis', []) || [];
   const gun = () => new Date().toISOString().slice(0, 10);
@@ -73,7 +84,7 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
     const gorsel = foto, baglam = proje && proje.ozet; foto = null; proje = null;
     depo.koy('asistanGecmis', kisalt(G)); bekliyor = true; ac();
     try {
-      const r = await fetch(SUNUCU + '/asistan', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz()}, signal: c.signal,
+      const r = await fetch(SUNUCU + '/asistan', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cihaz': cihaz(), ...ortakBilgiBasliklari(soru, G, gorsel, baglam, depo.al('sxHesap', null))}, signal: c.signal,
         body: JSON.stringify({mesajlar: G.slice(-8).map(m => ({rol: m.rol, metin: temizle(m.metin)})), dil: (document.documentElement.lang || 'tr').slice(0, 2), paket: paketAd(), model: modelSecim(), konu: depo.al('mhKonu', ''), ...(gorsel ? {gorsel} : {}), ...(baglam ? {baglam} : {})})});
       const j = await r.json().catch(() => ({}));
       if (j.kalan) depo.koy('mhKalan', {...j.kalan, g: gun()});
@@ -110,4 +121,5 @@ export function kur({ekran, toast, kacis, depo, Paket, kilit, geri, yazdir, perd
   }
   return {ac};
 }
+
 

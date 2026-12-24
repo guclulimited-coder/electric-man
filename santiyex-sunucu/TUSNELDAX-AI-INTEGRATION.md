@@ -1,0 +1,7 @@
+# Tusneldax AI / ŞantiyeX — review branch
+ 
+The existing `/asistan` endpoint now recognizes exact first-message Turkish definitions from the nine public concepts. Only an existing verified account may use the bridge; the app attaches its existing account credential to its own existing ŞantiyeX server only when this exact no-history/no-attachment definition matches. The shared server receives only a fixed topic ID. The key is never bundled with the native/web client.
+ 
+Set a unique matching `TUSNELDAX_SANTIYEX_TOKEN` in the central Netlify production function and the ŞantiyeX Worker secret store, **after** owner approval of network accessibility. Never commit or log it, and never use the owner token. No route changes have been deployed. After configuration, preview with an existing authenticated account: start a new engineer chat and ask “Topraklama nedir?”. The source should say Tusneldax AI. No external model calls are made for this route, including on quota/outage. Twenty bridge questions/day per authenticated account, subject to central cap of 60 calls/app/day. The existing routing for other queries, legacy models, tools, project/attachments, safety checks and push-to-talk is unchanged. Full independent replacement of those models is not claimed.
+ 
+Run `node --test santiyex-sunucu/tusneldax-bridge.test.mjs santiyex-sunucu/asistan-denetim.test.mjs`. Review deployment with the existing release owner; this branch does not trigger a release.

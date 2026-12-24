@@ -5,6 +5,7 @@ import {KARTLAR, SEMALAR, ara, terimler} from './bilgi.mjs';
 import {HESAPLAR, hesapla} from './hesap.mjs';
 import {ayarlar, calistir, jsonAyikla, claudeVar, claudeCagir} from './yz.mjs';
 import {destekYolu} from './destek-http.mjs';
+import {santiyeTopic, sharedSantiyeKnowledge, santiyeAnswer} from './tusneldax-bridge.mjs';
 import {SISTEM as IHALE_SISTEM, girdiHazirla as ihaleGirdi, kullaniciMetni as ihaleMetni, bulgulariDogrula, EN_COK_CIKTI as IHALE_CIKTI} from './ihale-incele.mjs';
 export {sinirDeger};
 // SantiyeX sunucusu (Cloudflare Worker + D1), 29 Kasım 2026.
@@ -532,6 +533,15 @@ export default {
         return json(await ihaleCek(env));
       }
       if (yol === '/asistan' && M === 'POST'){ // "Mühendise sor": bilgi tabanı + doğrulanmış hesap + hazır şema + ikinci kontrol
+        // Authenticated, exact educational definitions only. No private data leaves this app.
+        const ortakKonu = santiyeTopic(govde);
+        if (ortakKonu && k) {
+          const ortak = sharedSantiyeKnowledge(env, true);
+          if (!ortak) return hata('Tusneldax AI henüz yapılandırılmadı. Ek ücretli modele otomatik geçilmedi.', 503);
+          if (!await sinirla(env, 'tusneldax-asistan:' + k.id, [20, 86400])) return hata('Bugünkü ortak bilgi soru hakkın doldu.', 429);
+          const cevap = await santiyeAnswer(ortak, ortakKonu);
+          return json(cevap.body, cevap.status); // success or outage, never fall through to a paid model
+        }
         if (!env.AI) return hata('Asistan şu an kullanılamıyor', 503);
         const basla = Date.now(); // toplam süre hedefi 55 sn (asıl model 36 sn'ye, yedek model 54 sn'ye kadar): iPhone 60 sn'de bağlantıyı kesiyor (20 Aralık 2026). Her model çağrısı kalan süreyle sınırlanır.
         const gecen = () => Date.now() - basla;
@@ -918,4 +928,5 @@ async function izleRapor(env, saat){
     cokmeler: await cok("SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, mesaj, yigin, ekran FROM izle_hata WHERE tur = 'cokme' AND zaman > ? ORDER BY zaman DESC LIMIT 15", bas),
     son_hatalar: await cok('SELECT zaman, substr(cihaz, 1, 10) cihaz, platform, surum, tur, mesaj, substr(yigin, 1, 600) yigin, ekran FROM izle_hata WHERE zaman > ? ORDER BY zaman DESC LIMIT 40', bas)};
 }
+
 
