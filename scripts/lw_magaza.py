@@ -27,13 +27,14 @@ def api(method, path, body=None):
             raw = r.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
-        txt = e.read().decode(errors='replace')
+        txt = e.read().decode(errors='replace'); ek = ''
         try:
             errs = json.loads(txt).get('errors', [])
+            ek = ' // '.join(f"{k.split('/')[-2] if '/' in k else k}: {y.get('detail') or y.get('title')}" for x in errs for k, v in ((x.get('meta') or {}).get('associatedErrors') or {}).items() for y in v)
             txt = ' | '.join(f"{x.get('code')}: {x.get('detail') or x.get('title')}" + (f" ({x['source'].get('pointer') or x['source'].get('parameter')})" if x.get('source') else '') for x in errs) or txt
         except Exception:
             pass
-        raise ApiError(f'{method} {path.split("?")[0]} -> {e.code} {txt[:600]}')
+        raise ApiError(f'{method} {path.split("?")[0]} -> {e.code} {txt[:600]} {ek[:3000]}')
 
 def get_all(path):
     out, url = [], path
