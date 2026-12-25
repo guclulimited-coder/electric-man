@@ -55,6 +55,8 @@ jobs:
                           ok = yaz('/v1/betaGroups/' + x['id'] + '/relationships/builds', {'data': [{'type': 'builds', 'id': son[0]['id']}]})
                           print('::notice::' + paket + ' derleme ' + son[0]['attributes']['version'] + ' -> grup ' + x['attributes']['name'] + ': ' + ('eklendi' if ok else 'eklenemedi'))
                   time.sleep(5)
+              for v in api('/v1/apps/' + kimlik + '/appStoreVersions?limit=5')['data']:
+                  print('::notice::' + paket + ' MAGAZA ' + str(v['attributes'].get('versionString')) + ': ' + str(v['attributes'].get('appVersionState') or v['attributes'].get('appStoreState')) + ', yayın ' + str(v['attributes'].get('releaseType')))
               ds = api('/v1/builds?filter[app]=' + kimlik + '&sort=-uploadedDate&limit=3&include=preReleaseVersion,buildBetaDetail')
               ek = {(i['type'], i['id']): i['attributes'] for i in ds.get('included', [])}
               for b in ds['data']:
