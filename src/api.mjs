@@ -94,14 +94,21 @@ export function normalizeEmail(v){
 }
 async function mac(secret, value){ const key = await crypto.subtle.importKey('raw', enc.encode(secret), {name:'HMAC', hash:'SHA-256'}, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', key, enc.encode(value))); }
 function otp(){ let n; do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4200000000); return String(n % 1000000).padStart(6, '0'); }
-async function sendEmailCode(db, env, nonceId, email, expires, fetcher = fetch, lang = 'tr'){
-  const m = MAIL[lang] || MAIL.tr || {subject:'Electric Man giriş kodun: {code}', body:'Electric Man\n\nGiriş kodun: {code}\n\nKod 5 dakika geçerlidir. Kimseyle paylaşma. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.\n\nTusneldaX'};
+/* Learn World girişi (26 Aralık 2026): kod aynı posta hattından, Learn World adıyla gider. Yalnız kendi hesap sunucumuz (kripto-veri) çağırır; oyuncu hesabı açılmaz. */
+const LW_MAIL = {tr: ['Learn World giriş kodun: {code}', 'Learn World\n\nGiriş kodun: {code}\n\nKod 10 dakika geçerlidir. Kimseyle paylaşma. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.\n\nTUSNELDAX'],
+  en: ['Your Learn World sign-in code: {code}', 'Learn World\n\nYour sign-in code: {code}\n\nThe code is valid for 10 minutes. Do not share it with anyone. If you did not request it, you can ignore this email.\n\nTUSNELDAX'],
+  de: ['Dein Learn World Anmeldecode: {code}', 'Learn World\n\nDein Anmeldecode: {code}\n\nDer Code ist 10 Minuten gültig. Gib ihn nicht weiter. Wenn du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren.\n\nTUSNELDAX'],
+  es: ['Tu código de acceso a Learn World: {code}', 'Learn World\n\nTu código de acceso: {code}\n\nEl código es válido durante 10 minutos. No lo compartas con nadie. Si no lo has solicitado, ignora este correo.\n\nTUSNELDAX'],
+  fr: ['Ton code de connexion Learn World : {code}', 'Learn World\n\nTon code de connexion : {code}\n\nLe code est valable 10 minutes. Ne le partage avec personne. Si tu n’as pas fait cette demande, ignore cet e-mail.\n\nTUSNELDAX'],
+  ar: ['رمز الدخول إلى Learn World: {code}', 'Learn World\n\nرمز الدخول: {code}\n\nالرمز صالح لمدة 10 دقائق. لا تشاركه مع أحد. إذا لم تطلبه فتجاهل هذه الرسالة.\n\nTUSNELDAX']};
+async function sendEmailCode(db, env, nonceId, email, expires, fetcher = fetch, lang = 'tr', lw = false){
+  const m = lw ? {subject: (LW_MAIL[lang] || LW_MAIL.en)[0], body: (LW_MAIL[lang] || LW_MAIL.en)[1]} : MAIL[lang] || MAIL.tr || {subject:'Electric Man giriş kodun: {code}', body:'Electric Man\n\nGiriş kodun: {code}\n\nKod 5 dakika geçerlidir. Kimseyle paylaşma. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.\n\nTusneldaX'};
   const id = random(), code = otp(), emailHash = await hash(email), digest = await mac(env.EM_EMAIL_OTP_SECRET, id + ':' + nonceId + ':' + emailHash + ':' + code);
   await db.batch([db.prepare('DELETE FROM em_email_codes WHERE expires<? OR nonce=?').bind(Date.now(), nonceId),
-    db.prepare('INSERT INTO em_email_codes(id,nonce,email_hash,digest,attempts,expires) VALUES(?,?,?,?,0,?)').bind(id, nonceId, emailHash, digest, Math.min(expires, Date.now() + 300000))]);
+    db.prepare('INSERT INTO em_email_codes(id,nonce,email_hash,digest,attempts,expires) VALUES(?,?,?,?,0,?)').bind(id, nonceId, emailHash, digest, Math.min(expires, Date.now() + (lw ? 600000 : 300000)))]);
   try {
     const r = await fetcher('https://api.resend.com/emails', {method:'POST', headers:{Authorization:'Bearer ' + env.EM_RESEND_API_KEY, 'Content-Type':'application/json', 'Idempotency-Key':'em-otp-' + id},
-      body: JSON.stringify({from: env.EM_EMAIL_FROM, to:[email], subject: m.subject.replaceAll('{code}', code), text: m.body.replaceAll('{code}', code)}), signal: AbortSignal.timeout(10000)});
+      body: JSON.stringify({from: lw ? env.EM_EMAIL_FROM.replace(/^[^<]*(?=<)/, 'Learn World ') : env.EM_EMAIL_FROM, to:[email], subject: m.subject.replaceAll('{code}', code), text: m.body.replaceAll('{code}', code)}), signal: AbortSignal.timeout(10000)});
     await r.body?.cancel?.(); if (!r.ok) fail('EMAIL_UNAVAILABLE', 503);
   } catch { await run(db, 'DELETE FROM em_email_codes WHERE id=?', id); fail('EMAIL_UNAVAILABLE', 503); }
   return {challenge:id};
@@ -324,6 +331,13 @@ export async function emAPI(req, env, deps = {}){
       await ensureSchema(db);
       const id = await resolveIdentity(db, 'review', 'app-review');
       return Response.json({ok:true}, {headers:{'Cache-Control':'no-store','Set-Cookie': await newSession(db, id)}});
+    }
+    if ((path === '/auth/lw/kod' || path === '/auth/lw/dogrula') && req.method === 'POST'){
+      if (!emailEnabled(env)) fail('LOGIN_NOT_CONFIGURED', 503);
+      const email = normalizeEmail(body.email), nonceId = await hash('lw-giris:' + email);
+      if (path.endsWith('/dogrula')){ await quota(db, 'lw-dogrula:' + email, 20, 3600000); await verifyEmailCode(db, env, nonceId, body); return reply({ok:true, email}); }
+      await quota(db, 'lw-hepsi', 400, 3600000); await quota(db, 'email-minute:' + email, 1, 60000); await quota(db, 'email-hour:' + email, 6, 3600000);
+      return reply(await sendEmailCode(db, env, nonceId, email, Date.now() + 600000, fetcher, body.lang, true));
     }
     if (path === '/auth/email/request' && req.method === 'POST'){
       if (!emailEnabled(env)) fail('LOGIN_NOT_CONFIGURED', 503);

@@ -69,6 +69,17 @@ assert.deepEqual((await anon.call('/config')).body, {googleClientId:'client-123'
 assert.equal((await anon.call('/progress')).status, 401); ok('progress needs login');
 assert.equal((await anon.call('/auth/nonce', {}, {origin:'https://evil.example'})).status, 403); ok('cross-origin POST refused');
 
+// Learn World kodu: kendi adıyla gider, oyuncu hesabı açmaz, kod bir kez geçer
+{ const l = new Client('2.2.2.9'), r = await l.call('/auth/lw/kod', {email:'Lw@Example.com', lang:'en'}); assert.equal(r.status, 200, JSON.stringify(r.body));
+  const m = sentMail.at(-1); assert.match(m.from, /^Learn World <giris@/); assert.match(m.subject, /^Your Learn World sign-in code: \d{6}$/); assert.deepEqual(m.to, ['lw@example.com']);
+  const code = m.text.match(/code: (\d{6})/)[1], once = (await env.DB.prepare('SELECT count(*) n FROM em_players').first()).n;
+  assert.equal((await l.call('/auth/lw/kod', {email:'lw@example.com', lang:'en'})).status, 429);
+  assert.equal((await l.call('/auth/lw/dogrula', {email:'baska@example.com', challenge:r.body.challenge, code})).status, 401);
+  assert.equal((await l.call('/auth/lw/dogrula', {email:'lw@example.com', challenge:r.body.challenge, code:code === '000000' ? '000001' : '000000'})).status, 401);
+  assert.deepEqual((await l.call('/auth/lw/dogrula', {email:'lw@example.com', challenge:r.body.challenge, code})).body, {ok:true, email:'lw@example.com'});
+  assert.equal((await l.call('/auth/lw/dogrula', {email:'lw@example.com', challenge:r.body.challenge, code})).status, 401);
+  assert.equal((await env.DB.prepare('SELECT count(*) n FROM em_players').first()).n, once); ok('learn world code'); }
+
 // email login
 const a = new Client('2.2.2.2');
 await a.call('/auth/nonce', {});
