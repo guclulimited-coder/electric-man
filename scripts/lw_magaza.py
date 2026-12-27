@@ -89,9 +89,11 @@ if I.get('yalnizEk') is True: # inceleme sürerken yalnız not ve ekran kaydı y
     v = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')[0]; note('sürüm ' + str(v['attributes'].get('appStoreState')))
     r = api('GET', f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail")['data']
     step('not')(lambda: yama('appStoreReviewDetails', r['id'], {'notes': M['inceleme']}) and None)()
-    eski = get_all(f"/v1/appStoreReviewDetails/{r['id']}/appStoreReviewAttachments"); yeni = step('ek')(lambda: upload_asset('appStoreReviewAttachments', 'appStoreReviewDetail', 'appStoreReviewDetails', r['id'], f'{SHOTS}/inceleme.mp4'))()
-    if yeni:
-        for e in eski: step('eski ek')(lambda e=e: api('DELETE', f"/v1/appStoreReviewAttachments/{e['id']}") and None)()
+    for e in get_all(f"/v1/appStoreReviewDetails/{r['id']}/appStoreReviewAttachments"): step('eski ek')(lambda e=e: api('DELETE', f"/v1/appStoreReviewAttachments/{e['id']}") and None)() # Apple tek eke izin verir
+    for _ in range(3):
+        if step('ek')(lambda: upload_asset('appStoreReviewAttachments', 'appStoreReviewDetail', 'appStoreReviewDetails', r['id'], f'{SHOTS}/inceleme.mp4'))(): break
+        time.sleep(5)
+    time.sleep(20)
     note('ekler ' + str([(e['attributes'].get('fileName'), e['attributes'].get('fileSize'), (e['attributes'].get('assetDeliveryState') or {}).get('state')) for e in get_all(f"/v1/appStoreReviewDetails/{r['id']}/appStoreReviewAttachments")])); sys.exit(0)
 step('içerik hakları')(lambda: yama('apps', APP, {'contentRightsDeclaration': 'DOES_NOT_USE_THIRD_PARTY_CONTENT'}) and None)()
 INFO = next(i for i in get_all(f'/v1/apps/{APP}/appInfos') if (i['attributes'].get('state') or i['attributes'].get('appStoreState')) not in ('READY_FOR_DISTRIBUTION', 'READY_FOR_SALE', 'REPLACED_WITH_NEW_INFO'))['id']
