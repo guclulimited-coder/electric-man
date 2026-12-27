@@ -171,7 +171,7 @@ ulke()
 
 @step('derleme')
 def derleme():
-    b = next((x for x in api('GET', f"/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={C['version']}&sort=-uploadedDate&limit=10")['data'] if x['attributes'].get('processingState') == 'VALID'), None)
+    b = next((x for x in api('GET', f"/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={C['version']}&sort=-uploadedDate&limit=10")['data'] if x['attributes'].get('processingState') == 'VALID' and (not I.get('derleme') or x['attributes'].get('version') == I['derleme'])), None)
     if not b: raise ApiError(C['version'] + ' için hazır derleme yok')
     yama('appStoreVersions', VER, rel={'build': {'data': {'type': 'builds', 'id': b['id']}}}); return b['attributes']['version']
 DERLEME = derleme()
