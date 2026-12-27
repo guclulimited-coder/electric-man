@@ -95,13 +95,25 @@ for d, t in T.items():
 def yas():
     x = api('GET', f'/v1/appInfos/{INFO}/ageRatingDeclaration')['data']
     yok = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic']
-    v = {**{k: 'NONE' for k in yok}, 'medicalOrTreatmentInformation': 'INFREQUENT_OR_MILD', 'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'sharedLocation': False, 'datingAndRelationships': False, 'healthOrWellnessTopics': False, 'ageAssurance': False, 'advertising': False,
+    v = {**{k: 'NONE' for k in yok}, 'medicalOrTreatmentInformation': 'INFREQUENT_OR_MILD', 'gambling': False, 'unrestrictedWebAccess': False, 'lootBox': False, 'sharedLocation': True, 'datingAndRelationships': False, 'healthOrWellnessTopics': False, 'ageAssurance': False, 'advertising': False,
          'messagingAndChat': True, 'userGeneratedContent': True, 'socialMedia': True, 'socialMediaAgeRestricted': False, 'parentalControls': True}
     yama('ageRatingDeclarations', x['id'], {k: n for k, n in v.items() if k in x['attributes']})
     return 'formda olup cevaplanmayan: ' + ','.join(k for k in x['attributes'] if k not in v)
 yas()
 
-S = [v for v in get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')]
+# geriCek: inceleme bekleyen gönderim geri çekilir (sahip onayı 27 Aralık 2026 15:05); inceleme başladıysa dokunulmaz
+def surumler(): return [v for v in get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')]
+@step('geri çek')
+def geri():
+    B = [x for x in api('GET', f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&limit=20')['data'] if x['attributes'].get('state') == 'WAITING_FOR_REVIEW']
+    if not B: return 'bekleyen gönderim yok'
+    for x in B: api('PATCH', f"/v1/reviewSubmissions/{x['id']}", {'data': {'type': 'reviewSubmissions', 'id': x['id'], 'attributes': {'canceled': True}}})
+    for _ in range(40):
+        time.sleep(6); d = [v['attributes'].get('appStoreState') for v in surumler()]
+        if any(k in ('DEVELOPER_REJECTED', 'PREPARE_FOR_SUBMISSION') for k in d): return str(d)
+    raise ApiError('geri çekme tamamlanmadı: ' + str(d))
+if I.get('geriCek') is True: geri()
+S = surumler()
 ver = next((v for v in S if v['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), None)
 if not ver: note('düzenlenebilir sürüm yok: ' + str([(v['attributes']['versionString'], v['attributes'].get('appStoreState')) for v in S]), 'warning'); sys.exit(1)
 VER = ver['id']; ilk = len(S) == 1
@@ -126,11 +138,15 @@ for d, t in T.items():
 
 @step('inceleme notu')
 def inceleme():
-    a = {'contactFirstName': 'Ömer', 'contactLastName': 'Güçlü', 'contactPhone': '+905300529563', 'contactEmail': 'info@tusneldaenerji.com', 'demoAccountRequired': False, 'notes': M['inceleme']}
+    a = {'contactFirstName': 'Ömer', 'contactLastName': 'Güçlü', 'contactPhone': '+905300529563', 'contactEmail': 'info@tusneldaenerji.com', 'demoAccountRequired': True, 'demoAccountName': 'review@tusneldax.com', 'demoAccountPassword': '123456', 'notes': M['inceleme']}
     try: x = api('GET', f'/v1/appStoreVersions/{VER}/appStoreReviewDetail').get('data')
     except ApiError: x = None
     if x: yama('appStoreReviewDetails', x['id'], a)
-    else: api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': a, 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VER}}}}})
+    else: x = api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': a, 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VER}}}}})['data']
+    K = next((f'{SHOTS}/{n}' for n in ('inceleme.mov', 'inceleme.mp4') if os.path.exists(f'{SHOTS}/{n}')), None)
+    if not K: return 'ekran kaydı yok'
+    for e in get_all(f"/v1/appStoreReviewDetails/{x['id']}/appStoreReviewAttachments"): api('DELETE', f"/v1/appStoreReviewAttachments/{e['id']}")
+    return 'ekran kaydı ' + upload_asset('appStoreReviewAttachments', 'appStoreReviewDetail', 'appStoreReviewDetails', x['id'], K)
 inceleme()
 
 @step('fiyat: ücretsiz')
