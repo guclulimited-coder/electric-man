@@ -82,7 +82,7 @@ def upload_asset(create_type, rel_name, rel_type, rel_id, path):
     return aid
 
 
-T = M['metin']; DIL = {'tr': 'tr', 'en-US': 'en', 'de-DE': 'de', 'es-ES': 'es', 'fr-FR': 'fr', 'ar-SA': 'ar'}
+T = M['metin']; DIL = {'tr': 'tr', 'en-US': 'en', 'de-DE': 'de', 'es-ES': 'es', 'fr-FR': 'fr', 'ar-SA': 'ar', 'ru': 'ru'}
 def yama(tur, kimlik, attrs=None, rel=None): return api('PATCH', f'/v1/{tur}/{kimlik}', {'data': {'type': tur, 'id': kimlik, **({'attributes': attrs} if attrs else {}), **({'relationships': rel} if rel else {})}})
 
 if I.get('yalnizEk') is True: # inceleme sürerken yalnız not ve ekran kaydı yenilenir; başka hiçbir şeye dokunulmaz
