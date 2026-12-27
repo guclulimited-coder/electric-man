@@ -85,6 +85,14 @@ def upload_asset(create_type, rel_name, rel_type, rel_id, path):
 T = M['metin']; DIL = {'tr': 'tr', 'en-US': 'en', 'de-DE': 'de', 'es-ES': 'es', 'fr-FR': 'fr', 'ar-SA': 'ar'}
 def yama(tur, kimlik, attrs=None, rel=None): return api('PATCH', f'/v1/{tur}/{kimlik}', {'data': {'type': tur, 'id': kimlik, **({'attributes': attrs} if attrs else {}), **({'relationships': rel} if rel else {})}})
 
+if I.get('yalnizEk') is True: # inceleme sürerken yalnız not ve ekran kaydı yenilenir; başka hiçbir şeye dokunulmaz
+    v = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')[0]; note('sürüm ' + str(v['attributes'].get('appStoreState')))
+    r = api('GET', f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail")['data']
+    step('not')(lambda: yama('appStoreReviewDetails', r['id'], {'notes': M['inceleme']}) and None)()
+    eski = get_all(f"/v1/appStoreReviewDetails/{r['id']}/appStoreReviewAttachments"); yeni = step('ek')(lambda: upload_asset('appStoreReviewAttachments', 'appStoreReviewDetail', 'appStoreReviewDetails', r['id'], f'{SHOTS}/inceleme.mp4'))()
+    if yeni:
+        for e in eski: step('eski ek')(lambda e=e: api('DELETE', f"/v1/appStoreReviewAttachments/{e['id']}") and None)()
+    note('ekler ' + str([(e['attributes'].get('fileName'), e['attributes'].get('fileSize'), (e['attributes'].get('assetDeliveryState') or {}).get('state')) for e in get_all(f"/v1/appStoreReviewDetails/{r['id']}/appStoreReviewAttachments")])); sys.exit(0)
 step('içerik hakları')(lambda: yama('apps', APP, {'contentRightsDeclaration': 'DOES_NOT_USE_THIRD_PARTY_CONTENT'}) and None)()
 INFO = next(i for i in get_all(f'/v1/apps/{APP}/appInfos') if (i['attributes'].get('state') or i['attributes'].get('appStoreState')) not in ('READY_FOR_DISTRIBUTION', 'READY_FOR_SALE', 'REPLACED_WITH_NEW_INFO'))['id']
 step('kategori')(lambda: yama('appInfos', INFO, rel={'primaryCategory': {'data': {'type': 'appCategories', 'id': M['kategori'][0]}}, 'secondaryCategory': {'data': {'type': 'appCategories', 'id': M['kategori'][1]}}}) and None)()
